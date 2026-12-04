@@ -69,6 +69,22 @@ class InferencePolicyTests(unittest.TestCase):
                         endpoint.get("request_body_credential_rewrite", False)
                     )
 
+    def test_claude_code_cli_allows_api_and_platform_without_telemetry(self) -> None:
+        profile = yaml.safe_load(
+            (ROOT / "provider-profiles/provider-claude-code-cli.yaml").read_text()
+        )
+        hosts = [endpoint["host"] for endpoint in profile["endpoints"]]
+        self.assertEqual(hosts, ["api.anthropic.com", "platform.claude.com"])
+        for endpoint in profile["endpoints"]:
+            with self.subTest(host=endpoint["host"]):
+                self.assertEqual(endpoint["port"], 443)
+                self.assertEqual(endpoint["protocol"], "rest")
+                self.assertEqual(endpoint["access"], "read-write")
+                self.assertEqual(endpoint["enforcement"], "enforce")
+        self.assertIn("/usr/bin/claude", profile["binaries"])
+        self.assertIn("/usr/local/bin/claude", profile["binaries"])
+        self.assertIn("/usr/bin/node", profile["binaries"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,9 @@
 # Claude Code with provider-backed Anthropic API-key authentication.
+# platform.claude.com serves Console/OAuth auth; Claude Code's connectivity
+# check requires it alongside api.anthropic.com. Telemetry (statsig, sentry)
+# and GitHub raw content are intentionally omitted here: telemetry is
+# non-blocking and must not receive the API key, and raw content is already
+# covered credential-free by the baseline policy.
 id: exoshell-claude-code-cli
 annotations:
   exoshell-origin: ExOShell
@@ -21,6 +26,12 @@ endpoints:
     protocol: rest
     access: read-write
     enforcement: enforce
+  - host: platform.claude.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
 binaries:
   - /usr/bin/claude
   - /usr/local/bin/claude
+  - /usr/bin/node
