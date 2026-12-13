@@ -1,21 +1,85 @@
 # Troubleshooting
 
-Start with `./run-exoshell-agent.sh --verbose /path/to/project` on the host.
-It reports the selected configuration and effective paths before provisioning.
-For a retained sandbox, inspect its logs:
+Run the checks below on the gateway host, in order. Each step rules out one
+layer before moving to the next. The symptom sections afterwards refer back to
+these steps instead of repeating commands.
+
+## Health check in order
+
+### 1. Gateway reachable?
+
+```bash
+openshell status
+```
+
+`status` reports the CLI/gateway version, gateway reachability, and
+authentication in one call. If it fails, fix gateway connectivity and auth
+before investigating sandboxes or policies.
+
+### 2. Gateway config valid?
+
+```bash
+openshell-gateway config preflight
+```
+
+This validates the merged gateway configuration: `~/.config/openshell/gateway.toml`
+plus the auto-merged `gateway.d/*.toml` drop-ins next to `--config` (since
+v0.1.12). Audit that directory when the merged result surprises you; set
+`OPENSHELL_GATEWAY_CONFIG_DIR=` or `--config-dir ""` for a strict single file.
+
+Restart the gateway through your installation's normal service management
+after changing settings. Stopping the gateway stops its sandboxes via the
+driver, so finish active sessions first.
+
+### 3. Launcher selection correct?
+
+```bash
+./run-exoshell-agent.sh --verbose /path/to/project
+```
+
+The runner reports the absolute selected config path, or that built-in defaults
+are in use, followed by the effective launcher settings on stderr. These values
+include CLI overrides, the composed provider list, and resolved host and
+container paths. See [launcher configuration](../guide/configuration.md) for
+discovery rules.
+
+### 4. Retained sandbox triage
+
+For a retained sandbox (for example one launched with `--keep`):
 
 ```bash
 openshell sandbox list --selector managed-by=exoshell
+openshell sandbox get <sandbox-name> -o json
 openshell logs <sandbox-name> --tail --source sandbox
 openshell policy get <sandbox-name> --full
 ```
+
+`list` finds the sandbox, `get` shows its recorded metadata (including
+`exoshell.policy-source-file`), `logs` shows firewall and credential decisions
+such as `credential_endpoint_mismatch`, and `policy get --full` shows the
+effective policy.
+
+### 5. Offline validation before restart
+
+```bash
+openshell policy lint policies/policy.yaml
+openshell provider profile lint -f provider-profiles/provider-codex-cli.yaml
+```
+
+Lint catches `auth_style` and placement, `allow-encoded-slash`, symlink,
+IP-literal, and `^` errors before a gateway restart. Lint each changed profile
+file; for an already-imported profile, an `already exists` report from
+`lint -f` is expected and is not a placement failure. See
+[custom policies](../customize/policies.md) and
+[provider lifecycle](../integrations/index.md#provider-lifecycle).
 
 ## No policy selected or configuration not found
 
 Pass `--policy policies/policy.yaml` from the checkout, or set `policy` in the
 selected TOML file. The launcher does not discover configuration beside itself
 or inside the positional project unless that is also the caller's current
-directory. Use `--config PATH` to select it explicitly.
+directory. Use `--config PATH` to select it explicitly. Confirm with step 3
+above.
 
 `--no-policy` delegates to OpenShell, which may choose an environment or image
 policy. See [configuration](../guide/configuration.md).
@@ -47,10 +111,11 @@ Attach the appropriate [registry provider](../integrations/registries.md).
 Having npm or uv installed does not grant registry access. Explicit `--provider`
 options replace the full configured list, so include the inference provider too.
 
-For other failures, check the destination, resolved binary, method, and path
-against the effective policy. A `credential_endpoint_mismatch` must be resolved
-in the owning provider profile for an intended recipient; widening user policy
-alone does not widen the credential binding.
+For other failures, use step 4 to check the destination, resolved binary,
+method, and path against the effective policy. A `credential_endpoint_mismatch`
+must be resolved in the owning provider profile for an intended recipient;
+widening user policy alone does not widen the credential binding. Use step 5 to
+lint the policy and profiles before changing them.
 
 See [custom policies](../customize/policies.md) and
 [provider lifecycle](../integrations/index.md#provider-lifecycle).
@@ -58,8 +123,9 @@ See [custom policies](../customize/policies.md) and
 ## Inference fails after changing a provider
 
 Start a fresh session so it receives the current provider placeholders and
-startup configuration. Verify the CLI, gateway, supervisor, and driver versions
-match (0.1.12 lockstep; v0.1.6 changed the sandbox control direction).
+startup configuration. Use step 1 to verify the CLI, gateway, supervisor, and
+driver versions match (0.1.12 lockstep; v0.1.6 changed the sandbox control
+direction).
 Do not attach providers exporting the same credential variable together. See
 [inference providers](../integrations/inference.md) for backend-specific checks.
 Since v0.1.8, `auth_style` selects credential placement: header credentials
@@ -84,5 +150,6 @@ same-name cleanup (~70s vs 10s fail-fast). This is expected; pass
 ## Histories or credentials disappeared after exit
 
 This is the default lifecycle: agent state belongs to the disposable container.
-Mounted project edits survive. Use `--keep` for investigation and delete the
-sandbox afterward; see [sessions and credentials](../guide/sessions.md).
+Mounted project edits survive. Use `--keep` for investigation, then triage with
+step 4 and delete the sandbox afterward; see
+[sessions and credentials](../guide/sessions.md).
