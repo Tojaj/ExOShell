@@ -55,7 +55,7 @@ userns = "keep-id"
 enabled = false
 ```
 
-Run `openshell-gateway config preflight` (or `openshell config preflight`)
+Run `openshell-gateway config preflight`
 after editing: since v0.1.12 the gateway auto-merges `gateway.d/*.toml`
 drop-ins next to `--config`, so verify no unexpected fragment changes the
 result. Set `OPENSHELL_GATEWAY_CONFIG_DIR=` or `--config-dir ""` to disable

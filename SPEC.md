@@ -29,7 +29,7 @@ operators must trust gateway users to select host paths. See
 [gateway setup](docs/get-started.md#2-configure-the-gateway) and ADR-0025.
 Driver binaries ship alongside the gateway since OpenShell v0.1.11; set
 `driver_dir` under `[openshell.gateway]` only when customized and run
-`config preflight` to confirm the merged `gateway.d/` result.
+`openshell-gateway config preflight` to confirm the merged `gateway.d/` result.
 Private trust roots and extra client defaults belong in derived images.
 OpenShell v0.1.12 is required (exclusive target; v0.1.5 support dropped).
 Inspected egress uses a separate supervisor container; private CA trust uses

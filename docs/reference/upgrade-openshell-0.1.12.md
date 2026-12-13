@@ -25,7 +25,7 @@ supervisor/sandbox runtime images together to 0.1.12, then restart the gateway:
 ```bash
 openshell --version  # expect 0.1.12
 openshell status
-openshell-gateway config preflight  # or: openshell config preflight
+openshell-gateway config preflight
 ```
 
 Lockstep is required: v0.1.6 changed the sandbox→supervisor control connection,
@@ -35,9 +35,10 @@ pre-upgrade sandboxes must be recreated. Stopping the gateway now stops its
 sandboxes via the driver.
 
 Since v0.1.12, `gateway.d/*.toml` next to `--config` auto-merges over
-`gateway.toml`. Audit that directory before restarting; `preflight` reports the
-merged result. Set `OPENSHELL_GATEWAY_CONFIG_DIR=` or `--config-dir ""` to
-disable drop-ins for a strict single file.
+`gateway.toml`. If that directory is absent there is nothing to audit.
+Otherwise audit it before restarting; `openshell-gateway config preflight`
+reports the merged result. Set `OPENSHELL_GATEWAY_CONFIG_DIR=` or
+`--config-dir ""` to disable drop-ins for a strict single file.
 
 Since v0.1.6, gateways refuse to start without OIDC, mTLS user/operator auth,
 or gateway JWTs. For trusted local development only, set
@@ -52,8 +53,9 @@ and custom proxy commands (`sandbox connect --editor`, fresh
 
 ## CA trust to the new canonical key
 
-Set the new canonical key (v0.1.7+), keeping the old Podman key only as
-fallback during transition:
+Skip this section if sandboxes do not need a private CA. Otherwise set the
+new canonical key (v0.1.7+), keeping the old Podman key only as fallback
+during transition:
 
 ```toml
 [openshell.supervisor.network]
@@ -83,16 +85,19 @@ openshell policy lint policies/policy.yaml
 For imported profiles, use the resource-version update procedure
 (`export` → carry `resource_version` → `update`), not create-only import.
 Editing example YAML alone does not update the gateway catalog; upgrade the
-gateway before the supervisor for non-`Authorization` placements. Note
+gateway before the supervisor for non-`Authorization` placements.
 `scripts/update-provider-profiles.sh` refreshes only `description`,
 `endpoints`, and `binaries` — credential/`auth_style` changes need manual
-export, edit, and update.
+export, edit, and update. `lint -f` on an already-imported ID reports
+`already exists`; that is expected and tolerated by the script, not a
+placement failure. After rotating a provider credential, launch a fresh
+sandbox — retained sandboxes keep their creation-time placeholders.
 
-Confirm Tavily against the live API: `provider-tavily-search.yaml` assumes
-Bearer in `Authorization`; if Tavily requires body placement, switch to the
-`request_body_credential_rewrite` pattern used by `provider-gws-cli.yaml`.
+Tavily is verified on 0.1.12: Bearer in `Authorization` returns `200` on
+`POST /search` and `/extract` with no `credential_endpoint_mismatch`, so no
+`request_body_credential_rewrite` change is needed.
 
-Also on this step:
+Verified absent in the ExOShell baseline — no action unless customizing:
 
 - REST returns `403` for HTTP upgrade in enforce+audit — use
   `protocol: websocket` with handshake/message rules; `websocket_credential_rewrite`
@@ -123,18 +128,20 @@ retry + same-name wait; `--no-create-retry` only for fail-fast CI).
 
 ## Acceptance on the gateway host
 
-- `openshell --version` = 0.1.12, `status` authenticated, `preflight` clean.
-- `python3 -m unittest discover -s tests -v` passes.
-- `policy lint` + `provider profile lint -f` pass for all 18 profiles.
+- `openshell --version` = 0.1.12, `status` authenticated, `openshell-gateway config preflight` clean.
+- `python3 -m unittest discover -s tests -v` passes in the checkout.
+- `policy lint` passes offline; `provider profile lint -f` passes for
+  unimported profiles and reports expected `already exists` for imported ones.
 - `policy get <sandbox> --full` shows one GraphQL per host; no
   `credential_endpoint_mismatch` in `openshell logs --tail --source sandbox`.
 - Inference smokes per backend (unknown + valid same/foreign placeholders,
-  no secret printing); `gh`/`glab` auth + `git ls-remote` over HTTPS.
+  no secret printing); `gh`/`glab` auth + `git ls-remote` over HTTPS (after
+  rotation, test in a fresh sandbox).
 - Overlay apply/revert incl. unannotated `--base-file` case; `--no-policy`
   delegates explicitly.
 - Identity (`sandbox`, `/sandbox`, `/workspace`), skills/instructions imports +
   markers, `--no-share`, `--keep` vs default cleanup, recreate → history absent.
-- Inspected public + private-CA HTTPS with verification on.
+- If a private CA is used: inspected public + private-CA HTTPS with verification on.
 
 ## Other release notes
 
