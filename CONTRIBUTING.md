@@ -68,6 +68,11 @@ are labeled "Overview".
 
 The [Documentation workflow](.github/workflows/docs.yaml) validates pull
 requests and publishes pushes to `main` at <https://tojaj.github.io/ExOShell/>.
+On pull requests, the built site is also uploaded as the
+`docs-preview-pr-<number>` workflow artifact: open the workflow run from the
+pull request checks, download the artifact under Artifacts, unzip it, and serve
+it locally (for example with `python3 -m http.server --directory
+<unzipped-artifact>`), then open the printed URL.
 Automatic runs are limited to changes in `docs/**`, `zensical.toml`,
 `requirements-docs.txt`, or the documentation workflow itself. General CI
 still runs on every pull request. Manual documentation runs remain available.
