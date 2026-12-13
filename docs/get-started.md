@@ -12,11 +12,16 @@ supervises *sandboxes*: the disposable containers your agent runs in. The
 You need:
 
 - Rootless Podman, Git, and Python **3.11 or newer**.
-- NVIDIA OpenShell **0.1.5 or newer**, with an authenticated, running gateway.
+- NVIDIA OpenShell **0.1.12** (exclusive target; v0.1.5 support dropped),
+  with an authenticated, running gateway.
 - An API key for the inference provider you choose below.
 
-Install OpenShell using its [upstream documentation](https://docs.nvidia.com/openshell/).
-If upgrading an existing installation, follow the [migration guide](reference/upgrade-openshell-0.1.5.md).
+Install OpenShell 0.1.12 from `ai-openshell/openshell` (the repository moved
+from `NVIDIA/OpenShell`; install from
+`raw.githubusercontent.com/ai-openshell/openshell/main/install.sh`).
+If upgrading an existing installation, follow the [0.1.12 migration
+guide](reference/upgrade-openshell-0.1.12.md) (the [0.1.5
+guide](reference/upgrade-openshell-0.1.5.md) remains for history only).
 
 ```bash
 git clone https://github.com/Tojaj/ExOShell.git
@@ -37,6 +42,9 @@ version = 2
 
 [openshell.gateway]
 compute_driver = "podman"
+# Set driver_dir here only when customized (v0.1.11 moved it from the
+# driver table to the gateway scope). Do not set gateway_port or
+# guest_tls_ca in [openshell.drivers.*] — v0.1.11 rejects them.
 
 [openshell.drivers.podman]
 allow_driver_config = true
@@ -47,13 +55,31 @@ userns = "keep-id"
 enabled = false
 ```
 
+Run `openshell-gateway config preflight` (or `openshell config preflight`)
+after editing: since v0.1.12 the gateway auto-merges `gateway.d/*.toml`
+drop-ins next to `--config`, so verify no unexpected fragment changes the
+result. Set `OPENSHELL_GATEWAY_CONFIG_DIR=` or `--config-dir ""` to disable
+drop-ins when a strict single file is required.
+
+The gateway refuses to start without OIDC, mTLS user/operator auth, or
+gateway JWTs since v0.1.6. For trusted local development only, set
+`allow_unauthenticated_users = true` under `[openshell.gateway.auth]`.
+Upgrade gateway, CLI, driver binaries (`compute-driver-podman`), and
+supervisor/sandbox runtime images together — v0.1.6 changed the sandbox
+control connection direction and v0.1.11 runs drivers as separate binaries,
+so old/new mixes are rejected. Restart the gateway through your
+installation's normal service management after changing settings. Stopping
+the gateway now stops its sandboxes via the driver.
+
 !!! warning "Use a trusted local gateway"
     These settings permit caller-selected host bind mounts and disable Podman
     resource admission. Use this setup only where gateway users are trusted to
     choose host paths. See [ADR-0025](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0025-podman-bind-mount-admission.md).
 
-If sandboxes must reach services behind a private certificate authority, add
-`additional_ca_bundle` to the same `[openshell.drivers.podman]` table now; see
+If sandboxes must reach services behind a private certificate authority, set
+`additional_ca_bundle` in the canonical `[openshell.supervisor.network]` table
+(v0.1.7+; old `[openshell.drivers.podman]` key deprecated, rejected in driver
+JSON on v0.1.12 — keep it only as fallback during transition); see
 [private CA trust](customize/images.md#private-ca-for-inspected-podman-https-egress).
 
 ## 3. Build the images

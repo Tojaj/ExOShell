@@ -52,3 +52,5 @@ base image.
 - [Launcher implementation](../scripts/exoshell_agent.py)
 - [Derived image configuration](../docs/customize/images.md)
 - [OpenCode configuration](https://opencode.ai/docs/config/)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: same create-retry/SSH notes as ADR-0018; `suspend`/`resume` deferred (capability-gated, Podman unproven).

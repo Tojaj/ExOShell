@@ -54,6 +54,12 @@ deployment metadata, credential definitions, and discovery settings, are
 preserved. The script runs lint before submitting the update and tolerates
 the expected diagnostic that the profile ID already exists.
 
+On 0.1.12, credential placement changes (`auth_style`, `header_name`,
+`query_param`, `path_template`) are NOT applied by this script — use the manual
+export/edit/update workflow for those fields and re-import via resource-version
+(editing YAML alone does not update the gateway catalog; upgrade the gateway
+before the supervisor for non-`Authorization` placements).
+
 This refresh keeps existing provider instances and their stored credentials.
 Changes to other profile fields need a
 [manual export, edit, and update](../customize/providers.md#lint-and-import-profiles).

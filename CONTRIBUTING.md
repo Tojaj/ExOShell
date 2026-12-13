@@ -36,6 +36,10 @@ python scripts/run-unit-tests.py .agents/skills/bump-exoshell-base-versions/test
 
 `--allow-missing-clients` permits selected installed-agent tests to skip when
 their required clients are unavailable. Omit it to require zero skips.
+On a gateway host with OpenShell 0.1.12, also run `openshell policy lint`
+for `policies/policy.yaml` and `openshell provider profile lint -f` for
+changed profiles (offline preflight for placement, websocket, symlink, and
+IP-literal errors).
 
 See the [CI workflow](.github/workflows/ci.yaml) for hosted checks and
 [ADR-0045](adrs/adr0045-unprivileged-first-phase-ci.md) for CI design decisions.

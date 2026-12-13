@@ -67,3 +67,5 @@ when a sandbox must remain after the agent exits.
 - [Launcher documentation](../docs/reference/launcher.md)
 - [ADR-0016: Multi-agent launcher and ephemeral state](adr0016-multi-agent-launcher-and-ephemeral-state.md)
 - [OpenShell sandbox management](https://docs.nvidia.com/openshell/sandboxes/manage-sandboxes)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: default `sandbox create` now retries 60s on mutation lock plus same-name wait; `--no-create-retry` only for fail-fast CI. SSH retained sandboxes need regenerated host keys/config.

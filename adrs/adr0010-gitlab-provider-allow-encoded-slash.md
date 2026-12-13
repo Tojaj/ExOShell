@@ -45,3 +45,5 @@ We will add `allow_encoded_slash: true` to the `gitlab.com:443` endpoint in
 
 - [`provider-profiles/provider-gitlab-cli.yaml`](../provider-profiles/provider-gitlab-cli.yaml)
 - [ADR 9](adr0009-gitlab-provider-graphql-in-user-policy.md) — GitLab provider design
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: `openshell policy update --add-endpoint --allow-encoded-slash` (v0.1.8) is an alternative to hand-editing YAML.

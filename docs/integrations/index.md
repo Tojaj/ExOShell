@@ -55,10 +55,12 @@ read-only. `-publish` is reserved for future publishing profiles.
 Use the [secret rotation helper](rotate-provider-secrets.md) to replace stored
 credentials on an existing provider instance.
 
-Lint a profile before its first import:
+Lint a profile before its first import (on 0.1.12, also lint `policies/policy.yaml`
+with `openshell policy lint`):
 
 ```bash
 openshell provider profile lint -f provider-profiles/provider-example.yaml
+openshell policy lint policies/policy.yaml
 openshell provider profile import -f provider-profiles/provider-example.yaml
 ```
 

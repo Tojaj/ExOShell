@@ -145,3 +145,5 @@ read-only in the baseline, write overlay in `policy-overlays/`, documented in
 - [`policy-overlays/github-issues-prs.yaml`](../policy-overlays/github-issues-prs.yaml) — GitHub issue/PR write overlay
 - [`policy-overlays/github-push.yaml`](../policy-overlays/github-push.yaml) — GitHub push overlay
 - [ADR 1](adr0001-graphql-endpoint-declared-once-in-user-policy.md) — single `/graphql` endpoint invariant (prerequisite for overlay-based GraphQL toggling)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: composition unchanged; add optional `openshell policy lint` preflight (v0.1.10) and note `gateway.d/` drop-in merge.

@@ -28,7 +28,7 @@ boundaries. Mounted project files remain writable by the agent.
 
 ## Prerequisites
 
-A Linux gateway host with rootless Podman, Git, Python 3.11+, OpenShell 0.1.5+,
+A Linux gateway host with rootless Podman, Git, Python 3.11+, OpenShell 0.1.12,
 and an API key for your chosen inference backend. Follow the
 [setup guide](docs/get-started.md) to configure the gateway, build images,
 and create your first provider.
@@ -45,7 +45,7 @@ Once configured:
 
 - [Integrations](docs/integrations/index.md): inference, forges, packages, and MCP.
 - [Customize](docs/customize/index.md): images, policies, and private infrastructure.
-- [Troubleshooting](docs/reference/troubleshooting.md) and [upgrade guide](docs/reference/upgrade-openshell-0.1.5.md).
+- [Troubleshooting](docs/reference/troubleshooting.md) and [upgrade guides](docs/reference/upgrade-openshell-0.1.12.md).
 - [Architecture](ARCHITECTURE.md), [specification](SPEC.md), and [ADRs](adrs/).
 - [Contributing and documentation preview](CONTRIBUTING.md).
 

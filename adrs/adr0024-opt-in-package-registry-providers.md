@@ -47,3 +47,5 @@ use those endpoints.
 - [ExOShell provider setup](../docs/integrations/index.md)
 - [ExOShell baseline policy](../policies/policy.yaml)
 - [ExOShell policy overlays](../policy-overlays/README.md)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: verify non-`Authorization` placements under #4886 via `provider profile lint`; registry move to `quay.io/ai-openshell` may require Quay provider for gateway pulls.

@@ -72,3 +72,5 @@ neither prefix nor origin alone will authorize deletion.
 - [Provider guide](../docs/integrations/index.md)
 - [ADR-0024](adr0024-opt-in-package-registry-providers.md)
 - [ADR-0027](adr0027-separate-customization-repository.md)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: re-import via resource-version after #4886; editing YAML alone does not update gateway catalog (upgrade gateway before supervisor).

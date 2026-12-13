@@ -10,7 +10,7 @@ The main extension points are:
 | Need | Extension point |
 |---|---|
 | Additional CLIs, workload CA certificates, or managed agent defaults | [Derived sandbox image](images.md) |
-| Private CA for inspected Podman HTTPS egress | [Gateway host PEM file and Podman `additional_ca_bundle`](images.md#private-ca-for-inspected-podman-https-egress) |
+| Private CA for inspected Podman HTTPS egress | [Gateway host PEM file and `supervisor.network.additional_ca_bundle`](images.md#private-ca-for-inspected-podman-https-egress) |
 | Filesystem and network access | [Sandbox policy](policies.md) |
 | A temporary extra capability, such as opening a pull request | [Policy overlay](overlays.md) |
 | Credential injection and provider-owned endpoint access | [Provider profile and provider instance](providers.md) |
@@ -47,7 +47,8 @@ explicit baseline. It records provenance, not a copy of the file.
 
 For image builds, build the public base first, then the organization-specific
 workload, and finally use the upstream local-user build script to remap identity.
-Configure private supervisor trust through the gateway's `additional_ca_bundle`;
+Configure private supervisor trust through the gateway's
+`[openshell.supervisor.network] additional_ca_bundle` (canonical on 0.1.12);
 no custom supervisor image is needed. Record the reviewed public revision only
 after downstream compatibility checks pass.
 

@@ -27,12 +27,15 @@ The Podman gateway must enable bind mounts and caller-supplied driver config.
 The documented setup disables resource admission and uses `userns = "keep-id"`;
 operators must trust gateway users to select host paths. See
 [gateway setup](docs/get-started.md#2-configure-the-gateway) and ADR-0025.
+Driver binaries ship alongside the gateway since OpenShell v0.1.11; set
+`driver_dir` under `[openshell.gateway]` only when customized and run
+`config preflight` to confirm the merged `gateway.d/` result.
 Private trust roots and extra client defaults belong in derived images.
-OpenShell v0.1.5 or newer is required. Inspected egress uses a separate
-supervisor container; private CA trust uses the Podman driver's
-`additional_ca_bundle`. The
+OpenShell v0.1.12 is required (exclusive target; v0.1.5 support dropped).
+Inspected egress uses a separate supervisor container; private CA trust uses
+the canonical `[openshell.supervisor.network] additional_ca_bundle`. The
 [private CA guide](docs/customize/images.md#private-ca-for-inspected-podman-https-egress)
-and ADR-0043 document its configuration.
+and ADR-0050 document its configuration.
 
 Shared operational guidance lives in the base image's `agent-instructions/`
 and is installed under `/etc/exoshell/instructions/`. The build combines the
@@ -278,6 +281,7 @@ path and existing CLI/configuration interfaces; no organization-specific
 launcher logic is required. See ADR-0027.
 
 Run `python3 -m unittest discover -s tests -v` and the version-check skill tests.
-Lint profiles and policies using the installed OpenShell CLI. On a capable
-host, build the images and perform the identity, filesystem, inference, forge,
-and lifecycle smoke checks described in [acceptance checks](docs/reference/acceptance.md).
+Lint profiles and policies using the installed OpenShell 0.1.12 CLI
+(`provider profile lint`, `policy lint`). On a capable host, build the images
+and perform the identity, filesystem, inference, forge, and lifecycle smoke
+checks described in [acceptance checks](docs/reference/acceptance.md).

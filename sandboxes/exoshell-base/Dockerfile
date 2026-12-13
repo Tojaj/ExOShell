@@ -3,6 +3,11 @@
 # Generic OpenShell sandbox image: community `base` plus the extra CLIs
 # this setup runs. Reuses community user `sandbox` (home /sandbox).
 #
+# OpenShell 0.1.12: community `base` (ghcr.io/nvidia/openshell-community/...)
+# is frozen by community retirement (no updates, still pullable). See ADR-0050
+# base investigation: probe quay.io/ai-openshell successor → digest-pin current
+# base → worst case own Fedora-minimal base. Keep this ARG until successor found.
+#
 # Build (Podman):  podman build -t exoshell-base .
 # OpenShell:       openshell sandbox create --from localhost/exoshell-base:latest ...
 # OpenShell 0.1.0 `--from` accepts a built image reference, not a build directory.

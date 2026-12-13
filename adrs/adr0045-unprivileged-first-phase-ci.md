@@ -71,3 +71,5 @@ content. Both tools will use their upstream hooks with immutable commit pins.
 - [New vulnerability patterns](https://securitylab.github.com/resources/github-actions-new-patterns-and-mitigations/)
 - [Pre-commit](https://pre-commit.com/)
 - [Zizmor operating modes](https://docs.zizmor.sh/usage/#operating-modes)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: add `policy lint` + version-check skill updates for 0.1.12.
