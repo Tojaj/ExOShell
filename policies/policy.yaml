@@ -143,6 +143,12 @@ network_policies:
       # GitHub raw content (not in the GitHub provider profile)
       - { host: "**.githubusercontent.com", port: 443, protocol: rest, enforcement: audit, access: full }
 
+      # GitHub Pages (project docs, e.g. tojaj.github.io/ExOShell).
+      # `**.github.io` does not match the apex, so list both.
+      # User-controlled content: audit-only for discovery (D7).
+      - { host: github.io, port: 443, protocol: rest, enforcement: audit, access: full }
+      - { host: "**.github.io", port: 443, protocol: rest, enforcement: audit, access: full }
+
       # OpenAI apex only (api/auth/chatgpt hosts come from the Codex provider)
       - { host: openai.com, port: 443, protocol: rest, enforcement: audit, access: full }
 
