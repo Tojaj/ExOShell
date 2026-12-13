@@ -20,6 +20,7 @@ NPM = {
     "GWS_VERSION": "@googleworkspace/cli",
     "CODEX_VERSION": "@openai/codex",
     "OPENCODE_VERSION": "@opencode/cli",
+    "OPENCODE_DOUBLE_CTRL_C_VERSION": "opencode-v2-double-ctrl-c",
     "AST_GREP_VERSION": "@ast-grep/cli",
 }
 GITHUB = {
@@ -49,6 +50,7 @@ PINS = tuple(
             "CODEX_VERSION",
             "CLAUDE_VERSION",
             "OPENCODE_VERSION",
+            "OPENCODE_DOUBLE_CTRL_C_VERSION",
             "GLAB_VERSION",
             "OC_VERSION",
             "ORAS_VERSION",
@@ -191,7 +193,15 @@ def npm_release(pin, lag, get=fetch):
     )
     entry = versions[candidate]
     date = data.get("time", {}).get(candidate)
-    if not entry.get("dist", {}).get("tarball") or not entry.get("bin"):
+    if pin == "OPENCODE_DOUBLE_CTRL_C_VERSION":
+        if not entry.get("dist", {}).get("tarball"):
+            raise AssetError(
+                "npm package is missing tarball metadata",
+                candidate,
+                date,
+                url,
+            )
+    elif not entry.get("dist", {}).get("tarball") or not entry.get("bin"):
         raise AssetError(
             "npm package is missing tarball or executable metadata",
             candidate,

@@ -106,7 +106,16 @@ disabled by global `/sandbox/.config/opencode/opencode.json` configuration
 (`"update": "disable"`).
 Projects can override those OpenCode defaults with their own `opencode.json`.
 TUI settings are in `/sandbox/.config/opencode/cli.json`; there is no
-project-level TUI file.
+project-level TUI file. The image also vendors the pinned
+`opencode-v2-double-ctrl-c` TUI plugin into global discovery at
+`/sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c/` (version pin
+`OPENCODE_DOUBLE_CTRL_C_VERSION`, upstream defaults: the first `Ctrl+C` never
+quits — it stashes typed text or interrupts a running turn — and a second
+press within 1500ms exits). No `cli.json` plugin entry is needed; discovery
+loads it locally with no registry lookup at startup. If a single `Ctrl+C`
+still quits because another binding wins, remap the exit binding without
+touching the image, e.g.
+`{ "keybinds": { "app.exit": "ctrl+d,<leader>q" } }`.
 
 For OpenCode launches through `exoshell-agent`, a non-empty `TAVILY_API_KEY`
 selects Tavily web search through disposable `OPENCODE_CONFIG_CONTENT`, without

@@ -39,7 +39,7 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(
             set(checker.parse_pins()), set(checker.PINS) | {checker.BASE_PIN}
         )
-        self.assertEqual(len(checker.PINS), 14)
+        self.assertEqual(len(checker.PINS), 15)
 
     def test_stable_filter_and_lag(self):
         versions = ["v1.2.0", "v1.3.0-rc.1", "v1.1.0", "v1.3.0"]

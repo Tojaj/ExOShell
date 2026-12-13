@@ -31,6 +31,7 @@ ARG GWS_VERSION=0.22.5
 ARG CODEX_VERSION=0.177.4
 ARG CLAUDE_VERSION=2.1.332
 ARG OPENCODE_VERSION=2.5.1
+ARG OPENCODE_DOUBLE_CTRL_C_VERSION=0.3.2
 ARG GLAB_VERSION=1.138.0
 ARG OC_VERSION=4.15.59
 ARG ORAS_VERSION=1.4.0
@@ -263,6 +264,23 @@ RUN touch /etc/exoshell/skills-import-v1 /etc/exoshell/instructions-import-v1
 # allowing project configuration to override them.
 COPY --chown=sandbox:sandbox --chmod=0644 opencode.json /sandbox/.config/opencode/opencode.json
 COPY --chown=sandbox:sandbox --chmod=0644 cli.json /sandbox/.config/opencode/cli.json
+# OpenCode TUI safety: first Ctrl+C never quits (stashes text, interrupts a
+# running turn, double-press to exit). Vendored as a global discovery plugin
+# so the TUI loads it locally with no registry lookup at startup: a bare
+# "plugins" npm spec in cli.json re-resolves hundreds of registry packages
+# and stalls on "Loading plugins…". Upstream defaults apply (no config entry
+# needed; ~/.config/opencode/plugins/ is auto-discovered).
+RUN set -eux; \
+    tmp=$(mktemp -d); \
+    npm pack "opencode-v2-double-ctrl-c@${OPENCODE_DOUBLE_CTRL_C_VERSION}" --pack-destination "$tmp" >/dev/null; \
+    rm -rf /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c; \
+    mkdir -p /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c; \
+    tar -xzf "$tmp"/opencode-v2-double-ctrl-c-*.tgz -C /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c --strip-components=1; \
+    rm -rf "$tmp"; \
+    npm cache clean --force; \
+    chown -R sandbox:sandbox /sandbox/.config/opencode/plugins; \
+    test -f /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c/package.json; \
+    node -p "require('/sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c/package.json').version" | grep -F "${OPENCODE_DOUBLE_CTRL_C_VERSION}"
 # Keep Claude's mutable user configuration within the writable agent directory.
 # Atlassian is registered by exoshell-agent only with a provider credential.
 ENV CLAUDE_CONFIG_DIR=/sandbox/.claude
