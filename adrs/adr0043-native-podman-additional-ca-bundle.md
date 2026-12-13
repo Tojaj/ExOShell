@@ -1,13 +1,19 @@
 ---
-status: accepted
+status: superseded
 date: 2026-10-22
 topics:
   - podman
   - supervisor
   - tls
+superseded-by: adr0050-target-openshell-0-1-12.md
 ---
 
 # 43. Configure private Podman CA trust through the gateway
+
+> **Superseded by [ADR-0050](adr0050-target-openshell-0-1-12.md).** OpenShell
+> v0.1.7 adds canonical `[openshell.supervisor.network] additional_ca_bundle`
+> for all first-party drivers; the Podman-table key below is deprecated and
+> rejected in v0.1.12 driver JSON. Keep it only as fallback during transition.
 
 ## Context
 

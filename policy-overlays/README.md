@@ -27,6 +27,10 @@ OpenShell.
 2. An endpoint cannot contain both `access` and `rules`.
 3. Two GraphQL endpoints cannot select the same `(host, effective port, path)`.
 
+Run `openshell policy lint` on the composed result (or the baseline) as an
+optional preflight since v0.1.10; it does not replace the strict duplicate-key
+loader or `--base-file`/annotation fallback.
+
 The GraphQL check prevents the known intersection problem without requiring a
 GitHub endpoint, so GitLab-only and other valid baselines work. OpenShell remains
 the authority for endpoint-overlap, metadata, and ambiguity validation.
@@ -75,8 +79,9 @@ instruction to supply `--base-file`; the helper never guesses from launcher
 configuration or its own checkout. Use an explicit baseline after moving the
 source file or when managing the sandbox from another host. Relative explicit
 paths resolve from the caller's directory. Ordinary overlay application and
-explicit baselines do not request sandbox metadata. OpenShell v0.1.5 or newer
-is required. See [ADR-0044](../adrs/adr0044-sandbox-policy-source-annotations.md).
+explicit baselines do not request sandbox metadata. OpenShell v0.1.12 is required
+(exclusive target). See [ADR-0044](../adrs/adr0044-sandbox-policy-source-annotations.md) and
+[ADR-0050](../adrs/adr0050-target-openshell-0-1-12.md).
 
 ## GitHub overlays
 

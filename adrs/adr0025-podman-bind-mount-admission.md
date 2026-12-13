@@ -39,3 +39,5 @@ resource admission for the selected driver.
 - [OpenShell external resource admission](https://docs.nvidia.com/openshell/how-it-works/gateways/configuration#external-resource-admission)
 - [OpenShell Podman mounts](https://docs.nvidia.com/openshell/how-it-works/sandboxes/runtimes#podman-mounts)
 - [ADR-0015](adr0015-host-uid-remap-not-keep-id.md)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: keys survive driver split except rejected `gateway_port`/`guest_tls_ca`; custom `driver_dir` moves to `[openshell.gateway]`; run `config preflight` for merged `gateway.d/`.

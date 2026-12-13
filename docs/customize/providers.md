@@ -2,7 +2,16 @@
 
 A provider profile defines a reusable provider type: credential environment
 variables, endpoint bindings, allowed request shapes, and permitted binaries.
-A provider instance stores the actual local credential for that type.
+A provider instance stores the actual local credential for that type. ExOShell
+targets OpenShell 0.1.12: `auth_style` selects credential placement and other
+style fields are ignored. Static credentials without placement metadata resolve
+only in the `Authorization` header (or via explicit body/WebSocket rewrite);
+a client using another header (for example `x-api-key`), a query parameter, or
+a path slot needs an explicit `auth_style` + `header_name`/`query_param`/
+`path_template` declaration. Upgrade the gateway before the supervisor when
+clients use non-`Authorization` locations, and re-import profiles via the
+resource-version procedure — editing example YAML alone does not update the
+gateway catalog. See [ADR-0050](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0050-target-openshell-0-1-12.md).
 
 Provider profile hosts are not parameterized when an instance is created. Make
 one profile YAML and one unique profile ID for each source-control host.
@@ -118,7 +127,10 @@ binaries:
 
 `allow_encoded_slash` is needed for common GitLab API paths. GitLab REST and
 Git HTTPS share one host, so explicit request rules are used instead of an
-`access` preset. Keep `/api/graphql` in the user policy.
+`access` preset. Keep `/api/graphql` in the user policy. Since OpenShell v0.1.8,
+`openshell policy update --add-endpoint --allow-encoded-slash` can add such an
+endpoint via CLI as an alternative to hand-editing YAML (see ADR-0010 companion
+note in ADR-0050).
 
 Set the launcher host in `.exoshell.local.toml`:
 
@@ -155,7 +167,9 @@ other fields.
 
 Profile import is create-only. To update an imported profile, export it first,
 preserve its `resource_version`, apply the edits to that exported document, and
-submit an update:
+submit an update (required on 0.1.12 for `auth_style`/placement changes —
+editing example YAML alone does not update the gateway catalog; upgrade the
+gateway before the supervisor for non-`Authorization` placements):
 
 ```bash
 openshell provider profile export github-enterprise-cli -o yaml \

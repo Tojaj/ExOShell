@@ -97,7 +97,9 @@ does not merge recursively with the live or baseline entry. Repeat every field
 the replacement entry needs. Entries with distinct names compose. For another
 GitLab or GitHub Enterprise instance, add a separate provider profile, baseline
 policy key, and host-specific overlays instead of substituting hostnames, so
-each instance's grants stay auditable.
+each instance's grants stay auditable. Since v0.1.10, run
+`openshell policy lint` on the composed result as an optional preflight
+(see ADR-0050); it does not replace the strict loader or `--base-file` fallback.
 
 For the complete composition rules, local validation checks, and instructions
 for contributing an overlay, see

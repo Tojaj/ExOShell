@@ -68,6 +68,17 @@ class InferencePolicyTests(unittest.TestCase):
                     self.assertFalse(
                         endpoint.get("request_body_credential_rewrite", False)
                     )
+                # v0.1.8 placement hardening: static credentials must declare
+                # auth_style so the supervisor knows the request location.
+                # Bearer/header profiles resolve only in the declared header;
+                # without placement metadata only Authorization (or explicit
+                # body/WebSocket rewrite) is allowed.
+                for cred in profile.get("credentials", []):
+                    self.assertIn("auth_style", cred)
+                    style = str(cred.get("auth_style", "")).lower()
+                    self.assertIn(style, ("bearer", "header", "basic"))
+                    if style in ("bearer", "header", "basic"):
+                        self.assertTrue(str(cred.get("header_name", "")).strip())
 
     def test_claude_code_cli_allows_api_and_platform_without_telemetry(self) -> None:
         profile = yaml.safe_load(

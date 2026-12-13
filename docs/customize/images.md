@@ -158,14 +158,22 @@ rather than technical enforcement.
 
 ## Private CA for inspected Podman HTTPS egress
 
-OpenShell v0.1.5 supports private CA trust in the stock Podman supervisor.
-Place an operator-owned PEM bundle at an absolute, gateway-readable path on the
-**gateway host**, then add this setting to the existing
-`[openshell.drivers.podman]` table in `~/.config/openshell/gateway.toml`:
+OpenShell v0.1.12 supports private CA trust in the stock supervisor through the
+canonical gateway key. Place an operator-owned PEM bundle at an absolute,
+gateway-readable path on the **gateway host**, then set it in
+`~/.config/openshell/gateway.toml`:
 
 ```toml
+[openshell.supervisor.network]
 additional_ca_bundle = "/etc/openshell/tls/additional-ca.pem"
 ```
+
+The `[openshell.drivers.podman] additional_ca_bundle` key from v0.1.5 still
+works on Podman-only gateways but is deprecated; v0.1.12 driver JSON rejects it
+(trust is staged via the global key and delivered to drivers through
+`Configure`/argv). Keep the old key only as fallback during transition and
+migrate to the supervisor-network key. See [ADR-0050](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0050-target-openshell-0-1-12.md)
+(new canonical decision) and ADR-0043 (historical Podman-only decision).
 
 The file must contain at least one valid certificate. OpenShell validates it
 when the driver starts; unreadable or certificate-free bundles prevent gateway
@@ -182,9 +190,10 @@ For remote gateways, install the PEM on the remote gateway host.
 Derived workload images can still install their own roots for build-time
 requests and clients that use the image's trust store. Keep private certificate
 sources and host paths in the customization repository or machine-local setup.
-See [ADR-0043](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0043-native-podman-additional-ca-bundle.md) and the
-[upgrade guide](../reference/upgrade-openshell-0.1.5.md). `proxy_ca_bundle` remains the
-separate option for corporate forward proxies.
+See ADR-0050 and the
+[0.1.12 upgrade guide](../reference/upgrade-openshell-0.1.12.md) (`proxy_ca_bundle` remains the
+separate option for corporate forward proxies; [0.1.5
+guide](../reference/upgrade-openshell-0.1.5.md) retained for history).
 
 ## Image requirements
 

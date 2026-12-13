@@ -51,3 +51,5 @@ cache. Existing package rules and agent binaries will remain available.
 - [OpenShell policy schema and binary matching](https://docs.nvidia.com/openshell/how-it-works/policies/schema)
 - [OpenShell policy update source](https://github.com/NVIDIA/OpenShell/blob/main/crates/openshell-cli/src/policy_update.rs)
 - [Provider setup and updates](../docs/integrations/registries.md#set-up-an-ecosystem)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: verify `auth_style`/placement on each ecosystem profile under #4886 via lint.

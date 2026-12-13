@@ -49,3 +49,5 @@ sandbox metadata.
 - [OpenShell issue #4303](https://github.com/NVIDIA/OpenShell/issues/4303)
 - [OpenShell PR #4325](https://github.com/NVIDIA/OpenShell/pull/4325)
 - [v0.1.5 sandbox JSON formatting](https://github.com/NVIDIA/OpenShell/blob/v0.1.5/crates/openshell-cli/src/run.rs)
+
+- [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: Cedar `policy set` fix + drop-in merge affect revert expectations; annotation mechanism unchanged.

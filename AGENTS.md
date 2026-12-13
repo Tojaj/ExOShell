@@ -9,12 +9,14 @@ behavior and [the customization guide](docs/customize/index.md) for extension po
 Check `whoami` when determining whether this session runs as `sandbox` inside
 OpenShell. Container builds may require the gateway host.
 
-Use upstream documentation and source to verify OpenShell behavior:
+Use upstream documentation and source to verify OpenShell behavior
+(ExOShell targets 0.1.12 exclusively; use versioned docs):
 
-- https://docs.nvidia.com/openshell/sandboxes/providers-v2
-- https://docs.nvidia.com/openshell/reference/sandbox-compute-drivers
-- https://docs.nvidia.com/openshell/reference/policy-schema
-- https://github.com/NVIDIA/OpenShell
+- https://docs.nvidia.com/openshell/v0.1.12/how-it-works/providers/profiles.md
+- https://docs.nvidia.com/openshell/v0.1.12/how-it-works/sandboxes/runtimes.md
+- https://docs.nvidia.com/openshell/v0.1.12/how-it-works/policies/schema.md
+- https://docs.nvidia.com/openshell/v0.1.12/how-it-works/gateways/configuration.md
+- https://github.com/ai-openshell/openshell
 - https://github.com/NVIDIA/OpenShell-Community
 
 Load `./AGENTS.local.md` if available for local specific guidance.

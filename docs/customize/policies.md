@@ -62,13 +62,25 @@ profile. Those layers must not contradict each other:
   policy. Do not duplicate those broad host entries in the user policy.
 - Equal-specificity entries for the same host and port must agree on protocol
   and enforcement. In particular, an `audit` endpoint can conflict with an
-  attached provider's `enforce` endpoint.
+  attached provider's `enforce` endpoint. Since v0.1.12, REST endpoints return
+  `403` for HTTP upgrade in enforce+audit — use `protocol: websocket` with
+  handshake/message rules for WebSocket traffic (`websocket_credential_rewrite`
+  requires a WebSocket endpoint); do not mix REST+upgrade.
 - `access` and `rules` are mutually exclusive on one endpoint.
 - A policy allow does not widen a provider credential's endpoint binding. A
   custom host must also appear in the provider profile that owns its token.
 - Binary paths are security boundaries. Confirm the executable's actual path
   inside the image with `command -v` and, for wrappers, inspect the resolved
   executable as well.
+- Sandboxes fail to launch when a filesystem policy path goes through a symlink
+  in a writable workspace, even `best_effort` (v0.1.8). Use the target path
+  (the launcher already resolves symlinks before launch).
+- Since v0.1.9, wildcard endpoints no longer cover private IP literals alone;
+  add an exact endpoint or `allowed_ips` grant for RFC1918/private-CA hosts.
+
+Validate offline with `openshell policy lint` (v0.1.10+) in addition to manual
+review; it catches `auth_style`/placement, `websocket`, `allow-encoded-slash`,
+`^`, symlink, and IP-literal errors before gateway restart.
 
 ## GraphQL endpoints
 

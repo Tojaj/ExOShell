@@ -58,9 +58,28 @@ See [custom policies](../customize/policies.md) and
 ## Inference fails after changing a provider
 
 Start a fresh session so it receives the current provider placeholders and
-startup configuration. Verify the CLI, gateway, and supervisor versions match.
+startup configuration. Verify the CLI, gateway, supervisor, and driver versions
+match (0.1.12 lockstep; v0.1.6 changed the sandbox control direction).
 Do not attach providers exporting the same credential variable together. See
 [inference providers](../integrations/inference.md) for backend-specific checks.
+Since v0.1.8, `auth_style` selects credential placement: header credentials
+resolve only in the declared header, query only in the declared parameter, path
+only in the `{credential}` slot. Without placement metadata, static credentials
+resolve only in `Authorization` or via explicit body/WebSocket rewrite.
+
+## SSH troubleshooting fails after gateway upgrade
+
+Since v0.1.11, clients verify the sandbox SSH host key every connection.
+Regenerate custom proxy commands and saved SSH config (`sandbox connect
+--editor`, fresh `sandbox ssh-config`), restart pre-upgrade `openshell`/`openshell
+term` processes, and upgrade the gateway before expecting fingerprints.
+`OPENSHELL_SSH_REQUIRE_HOST_KEY=0` is a temporary diagnosed opt-out only.
+
+## Sandbox create takes longer or reports mutation locks
+
+Since v0.1.11, `sandbox create` retries 60s on mutation lock and waits out
+same-name cleanup (~70s vs 10s fail-fast). This is expected; pass
+`--no-create-retry` only when fail-fast is required for CI.
 
 ## Histories or credentials disappeared after exit
 
