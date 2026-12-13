@@ -20,6 +20,13 @@ endpoints:
       - allow: { method: POST, path: "/-/npm/v1/security/audits/quick" }
   - host: nodejs.org
     port: 443
+    path: /dist/**
+    protocol: rest
+    access: read-only
+    enforcement: enforce
+  # Legacy mirror of /dist/** still used by nodeenv and old bookmarks.
+  - host: nodejs.org
+    port: 443
     path: /download/release/**
     protocol: rest
     access: read-only
