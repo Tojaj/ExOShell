@@ -3,7 +3,7 @@
 *Run these commands on the gateway host, from your ExOShell checkout: the paths
 are relative to it. Blocks marked as sandbox commands run inside a sandbox.*
 
-Eight independent, credential-free profiles grant package or container image
+Nine independent, credential-free profiles grant package or container image
 downloads and metadata lookups. None is attached by default or grants publishing
 access. Follow the profile links for their exact endpoint and executable rules.
 
@@ -17,6 +17,7 @@ access. Follow the profile links for their exact endpoint and executable rules.
 | [`exoshell-ghcr-registry-ro`](https://github.com/Tojaj/ExOShell/blob/main/provider-profiles/provider-ghcr-registry.yaml) | Public images and artifacts from GitHub Container Registry |
 | [`exoshell-dockerhub-registry-ro`](https://github.com/Tojaj/ExOShell/blob/main/provider-profiles/provider-dockerhub-registry.yaml) | Public images and artifacts from Docker Hub |
 | [`exoshell-quay-registry-ro`](https://github.com/Tojaj/ExOShell/blob/main/provider-profiles/provider-quay-registry.yaml) | Public images and artifacts from Quay.io |
+| [`exoshell-nvcr-registry-ro`](https://github.com/Tojaj/ExOShell/blob/main/provider-profiles/provider-nvcr-registry.yaml) | Public images and artifacts from NVIDIA NGC (nvcr.io) |
 
 ## Set up an ecosystem
 
@@ -95,6 +96,15 @@ profiles require no credentials; omit credential and discovery flags.
       --type exoshell-quay-registry-ro
     ```
 
+=== "NVCR"
+
+    ```bash
+    openshell provider profile lint -f provider-profiles/provider-nvcr-registry.yaml
+    openshell provider profile import -f provider-profiles/provider-nvcr-registry.yaml
+    openshell provider create --name exoshell-nvcr-registry-ro \
+      --type exoshell-nvcr-registry-ro
+    ```
+
 For an already-imported profile, follow [Update provider profiles](update-provider-profiles.md).
 
 ## Attach instances to a session
@@ -145,7 +155,7 @@ separately configured sandbox policy when installation inside a sandbox is neede
 
 ## Container registries
 
-The GHCR, Docker Hub, and Quay profiles allow public image metadata, manifests,
+The GHCR, Docker Hub, Quay, and NVCR profiles allow public image metadata, manifests,
 and layer downloads through `skopeo`, `oras`, `curl`, Python tools, and agents.
 They require no login and do not configure private-image authentication.
 These grants apply to requests inside the sandbox; host and gateway image pulls
