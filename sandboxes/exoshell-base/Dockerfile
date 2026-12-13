@@ -1,12 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# Generic OpenShell sandbox image: community `base` plus the extra CLIs
-# this setup runs. Reuses community user `sandbox` (home /sandbox).
+# Generic OpenShell sandbox image: stock nvcr minimal base plus the extra CLIs
+# this setup runs. Creates user `sandbox` (home /sandbox).
 #
-# OpenShell 0.1.12: community `base` (ghcr.io/nvidia/openshell-community/...)
-# is frozen by community retirement (no updates, still pullable). See ADR-0050
-# base investigation: probe quay.io/ai-openshell successor → digest-pin current
-# base → worst case own Fedora-minimal base. Keep this ARG until successor found.
+# OpenShell 0.1.12: stock default workload image nvcr.io/nvidia/base/ubuntu
+# (replaces retired community base). See ADR-0051.
 #
 # Build (Podman):  podman build -t exoshell-base .
 # OpenShell:       openshell sandbox create --from localhost/exoshell-base:latest ...
@@ -14,8 +12,10 @@
 #
 # Pin ARG versions (agent CLIs and extra tools). Bump and rebuild to upgrade.
 
-ARG BASE_IMAGE=ghcr.io/nvidia/openshell-community/sandboxes/base:latest
+ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:noble-20261120.1
 ARG UV_VERSION=0.13.13
+ARG GH_VERSION=2.93.0
+ARG NODE_VERSION=22.22.1
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-source
 FROM ${BASE_IMAGE}
@@ -24,6 +24,8 @@ USER root
 
 # BuildKit and Podman populate this from an explicit target platform.
 ARG TARGETARCH
+ARG GH_VERSION=2.93.0
+ARG NODE_VERSION=22.22.1
 
 ARG GWS_VERSION=0.22.5
 ARG CODEX_VERSION=0.175.0
@@ -39,8 +41,76 @@ ARG AST_GREP_VERSION=0.51.3
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# 1. Bootstrap FIRST: apt tools before any network installer.
+# Minimal set only: procps already in nvcr (redundant, omitted), gnupg/lsb-release
+# dropped (no NodeSource/githubcli apt repos left — steps 3-4 below use immutable
+# direct downloads). xz-utils deliberately dropped (retired base had it, new flow
+# uses .tar.gz only). Deliberately WITHOUT iproute2/iptables/nftables/net-tools —
+# obsolete per v0.1.6 #3967. dnsutils/traceroute only if wanted; default: omit.
+# Build toolchain (build-essential/gcc/make), nano/vim-tiny, tzdata deliberately
+# dropped (retired base had them, final image installs prebuilt bins only).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        git \
+        openssh-client \
+        openssh-sftp-server \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. Users: sandbox ONLY (no supervisor user — supervisor runs outside the
+# workload since v0.1.11 driver split).
+RUN groupadd -r sandbox && useradd -r -g sandbox -d /sandbox -s /bin/bash sandbox \
+    && install -d -o sandbox -g sandbox /sandbox /workspace
+
+# 3. Node 22 + npm 11 via immutable nodejs.org tarball (same pins as retired base).
+# MUST extract to /usr (not /usr/local): policy + providers allow only
+# /usr/bin/node and /usr/lib/node_modules/npm/... (policy.yaml:214,
+# provider-npm-registry.yaml:28-32). /usr/local would break enforcement and move
+# global installs to /usr/local/lib. .tar.gz avoids xz (absent in nvcr).
+RUN set -eux; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
+    tmp=$(mktemp -d); \
+    curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" -o "$tmp/node.tar.gz"; \
+    tar -xzf "$tmp/node.tar.gz" -C /usr --strip-components=1; \
+    rm -rf "$tmp"; \
+    node --version | grep -F "${NODE_VERSION}"; \
+    npm install -g "npm@11.11.0" && npm cache clean --force
+
+# 4. gh via immutable .deb from cli/cli releases — NEW PIN (retired = 2.93.0).
+# Apt repo rejected: it tracks latest only, "gh=2.93.0*" 404s after next release.
+# .deb installs to /usr/bin/gh, matching retired (/usr/bin/gh only, no
+# /usr/local/bin/gh) and policy/provider (/usr/bin/gh). No new symlink.
+RUN set -eux; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    case "$arch" in amd64) deb_arch=amd64 ;; arm64) deb_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
+    tmp=$(mktemp -d); \
+    curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${deb_arch}.deb" -o "$tmp/gh.deb"; \
+    apt-get update && apt-get install -y --no-install-recommends "$tmp/gh.deb" && rm -rf /var/lib/apt/lists/* "$tmp"; \
+    gh --version | grep -F "${GH_VERSION}"
+
+# 5. uv + Python 3.14.3 + seeded venv + shell init + skills skeleton
+# (replaces what community base provided: /sandbox/.venv, .bashrc/.profile,
+# UV_PYTHON_INSTALL_DIR, /sandbox/.agents/skills, /sandbox/.claude/skills).
+COPY --from=uv-source /uv /uvx /usr/local/bin/
+ENV UV_PYTHON_INSTALL_DIR=/sandbox/.uv/python \
+    VIRTUAL_ENV=/sandbox/.venv \
+    PATH="/sandbox/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+RUN set -eux; \
+    uv python install 3.14.3; \
+    uv venv --seed /sandbox/.venv; \
+    uv cache clean; \
+    UV_PYTHON="$(uv python find 3.14.3)"; \
+    ln -sfn "$UV_PYTHON" /usr/local/bin/python3; \
+    ln -sfn "$UV_PYTHON" /usr/local/bin/python; \
+    chown -R sandbox:sandbox /sandbox/.venv /sandbox/.uv; \
+    printf '%s\n' 'export PATH="/sandbox/.venv/bin:/usr/local/bin:/usr/bin:/bin"' 'export VIRTUAL_ENV="/sandbox/.venv"' 'export UV_PYTHON_INSTALL_DIR="/sandbox/.uv/python"' 'export PS1="\u@\h:\w\$ "' > /sandbox/.bashrc; \
+    printf '%s\n' '[ -f ~/.bashrc ] && . ~/.bashrc' > /sandbox/.profile; \
+    chown sandbox:sandbox /sandbox/.bashrc /sandbox/.profile; \
+    install -d -o sandbox -g sandbox /sandbox/.agents/skills /sandbox/.claude/skills
+
 # Search, JSON, and registry tools via apt. Debian names the fd binary fdfind,
-# so add the customary fd command. curl/ca-certificates/git/node/uv are in `base`.
+# so add the customary fd command.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         fd-find \
         jq \
@@ -57,17 +127,21 @@ RUN npm install -g --prefix /opt/ast-grep "@ast-grep/cli@${AST_GREP_VERSION}" \
     && npm cache clean --force \
     && ast-grep --version | grep -F "${AST_GREP_VERSION}"
 
-# gws + Node package tree at the policy path /usr/local/lib/node_modules/@googleworkspace/**
-RUN npm install -g "@googleworkspace/cli@${GWS_VERSION}" \
+# gws must stay at the policy path /usr/local/bin/gws +
+# /usr/local/lib/node_modules/@googleworkspace/** (policy.yaml:215-216,
+# provider-gws-cli.yaml:58-60): install with an explicit /usr/local prefix even
+# though node/npm themselves live in /usr (prefix /usr would land gws in
+# /usr/bin + /usr/lib, which policy does not allow).
+RUN npm install -g --prefix /usr/local "@googleworkspace/cli@${GWS_VERSION}" \
     && npm cache clean --force
 
-# Overlay newer Codex on the same npm layout as community `base`.
+# Overlay newer Codex on the retired community-`base` npm layout (/usr/bin + /usr/lib).
 # The `exoshell-codex-cli` profile allows /usr/bin/codex, /usr/local/bin/codex, and
 # /usr/lib/node_modules/@openai/** (resolved exe path, not the PATH shim).
 RUN npm install -g "@openai/codex@${CODEX_VERSION}" \
     && npm cache clean --force
 
-# Overlay OpenCode v2 on the same npm layout as community `base`.
+# Overlay OpenCode v2 on the retired community-`base` npm layout (/usr/bin + /usr/lib).
 # Policy matches PATH shims and the npm tree (native ELF is
 # @opencode/cli/bin/opencode.exe, hardlinked from the platform
 # @opencode/cli-linux-<arch> package by the postinstall script; npm also
@@ -85,9 +159,9 @@ RUN if npm ls -g --depth=0 opencode-ai >/dev/null 2>&1; then npm rm -g opencode-
 
 # Overlay pinned Claude Code via the native installer (npm is deprecated and
 # would land under /usr/lib/node_modules/@anthropic-ai/**, which profiles omit).
-# Community `base` copies the same binary to /usr/local/bin/claude.
+# Like the retired community `base`, copy the binary to /usr/local/bin/claude.
 # Do not set DISABLE_* until after this RUN — the installer honors them and
-# would keep the older binary from `base`.
+# would keep a stale binary.
 RUN curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_VERSION}" \
     && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
     && ln -sfn /usr/local/bin/claude /usr/bin/claude \
@@ -96,9 +170,6 @@ RUN curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_VERSION}" \
 # Keep the Claude pin at runtime (writable home would otherwise auto-update).
 ENV DISABLE_AUTOUPDATER=1 \
     DISABLE_UPDATES=1
-
-# Policy and `uvx --from git+https://…` need `uvx`.
-COPY --from=uv-source /uv /uvx /usr/local/bin/
 
 # glab, oc+kubectl, oras, yq, tkn (+ kubectl-tkn plugin). Plain Podman builds
 # do not inject TARGETARCH, so use the native Debian architecture in that case.
@@ -137,15 +208,19 @@ RUN set -eux; \
     ln -sfn /usr/local/bin/tkn /usr/bin/kubectl-tkn; \
     rm -rf "$tmp"
 
-# pre-commit into the image-wide venv (on PATH as /sandbox/.venv/bin)
+# pre-commit into the image-wide venv (on PATH as /sandbox/.venv/bin).
+# RUN as root, so restore sandbox ownership afterwards.
 RUN uv pip install --python /sandbox/.venv/bin/python "pre-commit==${PRE_COMMIT_VERSION}" \
     && ln -sfn /sandbox/.venv/bin/pre-commit /usr/local/bin/pre-commit \
     && ln -sfn /sandbox/.venv/bin/pre-commit /usr/bin/pre-commit \
-    && uv cache clean
+    && uv cache clean \
+    && chown -R sandbox:sandbox /sandbox/.venv
 
 # Install the upstream skill from this exact pinned glab binary. The companion
 # skills document ExOShell's provider and policy behavior without forking it.
-RUN HOME=/sandbox /usr/bin/glab skills install glab --global
+# RUN as root, so restore sandbox ownership afterwards.
+RUN HOME=/sandbox /usr/bin/glab skills install glab --global \
+    && chown -R sandbox:sandbox /sandbox/.agents /sandbox/.claude
 
 # Policy-path aliases: Landlock matches these exact paths, not $PATH lookups.
 RUN chmod 0755 /usr/local/bin/uv /usr/local/bin/uvx \
@@ -153,7 +228,7 @@ RUN chmod 0755 /usr/local/bin/uv /usr/local/bin/uvx \
     && ln -sfn /usr/local/bin/uvx /usr/bin/uvx \
     && ln -sfn /usr/local/bin/python3 /usr/bin/python3
 
-# Community `base` already has user `sandbox` (home /sandbox) and shell init.
+# nvcr base is minimal: §user layer above already created `sandbox` (/sandbox).
 # A thin local derivative changes only this account's numeric UID/GID to match
 # the owner of the host share. OpenShell still uses /sandbox as the Podman
 # workspace; create only the paths that must be writable without rewriting
@@ -162,9 +237,10 @@ RUN install -d -o sandbox -g sandbox \
         /sandbox/.kube /sandbox/.codex /sandbox/.claude \
         /sandbox/.agents/skills /sandbox/.config/opencode \
         /sandbox/.cache/opencode /sandbox/.local/share/opencode /workspace
-# Community base supplies per-skill links. Remove only links and require the
-# directory to be empty, so unexpected Claude-only skill content is preserved.
-RUN find /sandbox/.claude/skills -mindepth 1 -maxdepth 1 -type l -delete \
+# Fresh empty skill dirs from the uv/python layer: collapse to the shared link.
+# mkdir guard keeps this idempotent if the dirs already exist.
+RUN mkdir -p /sandbox/.claude/skills \
+    && find /sandbox/.claude/skills -mindepth 1 -maxdepth 1 -type l -delete \
     && rmdir /sandbox/.claude/skills \
     && ln -s ../.agents/skills /sandbox/.claude/skills
 
