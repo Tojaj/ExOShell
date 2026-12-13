@@ -28,7 +28,14 @@ v0.1.12). Audit that directory when the merged result surprises you; set
 `OPENSHELL_GATEWAY_CONFIG_DIR=` or `--config-dir ""` for a strict single file.
 
 Restart the gateway through your installation's normal service management
-after changing settings. Stopping the gateway stops its sandboxes via the
+after changing settings:
+
+```bash
+systemctl --user restart openshell-gateway  # Linux (systemd)
+brew services restart openshell  # macOS (Homebrew)
+```
+
+Stopping the gateway stops its sandboxes via the
 driver, so finish active sessions first.
 
 ### 3. Launcher selection correct?
