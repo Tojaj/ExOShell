@@ -187,7 +187,7 @@ class CheckerTests(unittest.TestCase):
         def source(url, **kwargs):
             if url == checker.NODE_DIST_INDEX:
                 return index
-            if kwargs.get("method") == "HEAD" and url.endswith((".tar.gz")):
+            if kwargs.get("method") == "HEAD" and url.endswith(".tar.gz"):
                 seen.append(url)
                 return True
             raise AssertionError(f"unexpected request: {url} {kwargs}")

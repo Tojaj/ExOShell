@@ -475,9 +475,7 @@ def registry_bearer_token(registry, repo, roundtrip=http_roundtrip):
         "GET", f"https://{registry}/v2/", {"Accept": "application/json"}
     )
     challenge = headers.get("www-authenticate", "")
-    match = re.search(
-        r'Bearer realm="([^"]+)"(?:.*service="([^"]+)")?', challenge
-    )
+    match = re.search(r'Bearer realm="([^"]+)"(?:.*service="([^"]+)")?', challenge)
     if status != 401 or not match:
         if status == 200:
             return None
@@ -516,7 +514,9 @@ def registry_tags(registry, repo, token, roundtrip=http_roundtrip):
     return tags
 
 
-def registry_manifest_digest(registry, repo, reference, token, roundtrip=http_roundtrip):
+def registry_manifest_digest(
+    registry, repo, reference, token, roundtrip=http_roundtrip
+):
     url = f"https://{registry}/v2/{repo}/manifests/{reference}"
     headers = {
         "Accept": "application/vnd.oci.image.index.v1+json, "
@@ -558,7 +558,11 @@ def base_image_check(pinned, lag, roundtrip=None):
     try:
         token = registry_bearer_token(registry, repo, roundtrip)
         dated = sorted(
-            (tag for tag in registry_tags(registry, repo, token, roundtrip) if base_tag_key(tag)),
+            (
+                tag
+                for tag in registry_tags(registry, repo, token, roundtrip)
+                if base_tag_key(tag)
+            ),
             key=base_tag_key,
             reverse=True,
         )
@@ -589,8 +593,7 @@ def base_image_check(pinned, lag, roundtrip=None):
         elif pinned_digest != row["digest"]:
             row["status"] = "upgrade"
             row["note"] = (
-                f"tag digest drifted; re-pin @{row['digest']} "
-                f"(pinned {pinned_digest})"
+                f"tag digest drifted; re-pin @{row['digest']} (pinned {pinned_digest})"
             )
         else:
             row["status"] = "current"
