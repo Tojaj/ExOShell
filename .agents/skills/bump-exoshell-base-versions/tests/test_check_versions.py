@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -8,10 +9,37 @@ checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
 
+def nvcr_roundtrip_factory(tags, digest):
+    """Fake nvcr.io registry: challenge, anonymous token, tags, digest."""
+
+    def roundtrip(method, url, headers=None):
+        if url == "https://nvcr.io/v2/":
+            return (
+                401,
+                {
+                    "www-authenticate": 'Bearer realm="https://nvcr.io/proxy_auth",'
+                    'service="nvcr.io"'
+                },
+                b"",
+            )
+        if url.startswith("https://nvcr.io/proxy_auth"):
+            return (200, {}, b'{"token": "test-token"}')
+        if url.endswith("/tags/list"):
+            return (200, {}, json.dumps({"tags": tags}).encode())
+        if "/manifests/" in url:
+            assert (headers or {}).get("Authorization") == "Bearer test-token"
+            return (200, {"docker-content-digest": digest}, b"")
+        raise AssertionError(f"unexpected request: {method} {url}")
+
+    return roundtrip
+
+
 class CheckerTests(unittest.TestCase):
     def test_pin_discovery_covers_dockerfile(self):
-        self.assertEqual(set(checker.parse_pins()), set(checker.PINS))
-        self.assertEqual(len(checker.PINS), 12)
+        self.assertEqual(
+            set(checker.parse_pins()), set(checker.PINS) | {checker.BASE_PIN}
+        )
+        self.assertEqual(len(checker.PINS), 15)
 
     def test_stable_filter_and_lag(self):
         versions = ["v1.2.0", "v1.3.0-rc.1", "v1.1.0", "v1.3.0"]
@@ -117,6 +145,118 @@ class CheckerTests(unittest.TestCase):
 
         row = checker.check("OC_VERSION", "4.15.0", 0, source)
         self.assertEqual(row["candidate"], "4.15.2")
+        self.assertEqual(row["status"], "error")
+        self.assertIn("policy_denied", row["note"])
+
+    def test_gh_deb_assets_validated_for_both_arches(self):
+        release = {
+            "tag_name": "v2.93.0",
+            "draft": False,
+            "prerelease": False,
+            "published_at": "2026-05-27T00:00:00Z",
+            "html_url": "https://github.com/cli/cli/releases/tag/v2.93.0",
+            "assets": [
+                {"name": "gh_2.93.0_linux_amd64.deb"},
+                {"name": "gh_2.93.0_linux_arm64.deb"},
+            ],
+        }
+        row = checker.check("GH_VERSION", "2.92.0", 0, lambda *a, **k: [release])
+        self.assertEqual((row["candidate"], row["status"]), ("2.93.0", "upgrade"))
+
+    def test_gh_missing_arm64_deb_blocks_upgrade(self):
+        release = {
+            "tag_name": "v2.93.0",
+            "draft": False,
+            "prerelease": False,
+            "published_at": "2026-05-27T00:00:00Z",
+            "assets": [{"name": "gh_2.93.0_linux_amd64.deb"}],
+        }
+        row = checker.check("GH_VERSION", "2.92.0", 0, lambda *a, **k: [release])
+        self.assertEqual(row["candidate"], "2.93.0")
+        self.assertEqual(row["status"], "error")
+        self.assertIn("arm64", row["note"])
+
+    def test_node_stays_on_pinned_major_and_validates_tarballs(self):
+        index = [
+            {"version": "v22.22.1", "date": "2026-10-01", "lts": "Jod"},
+            {"version": "v22.23.0", "date": "2026-11-01", "lts": "Jod"},
+            {"version": "v24.1.0", "date": "2026-11-02", "lts": "Krypton"},
+        ]
+        seen = []
+
+        def source(url, **kwargs):
+            if url == checker.NODE_DIST_INDEX:
+                return index
+            if kwargs.get("method") == "HEAD" and url.endswith(".tar.gz"):
+                seen.append(url)
+                return True
+            raise AssertionError(f"unexpected request: {url} {kwargs}")
+
+        row = checker.check("NODE_VERSION", "22.22.1", 0, source)
+        self.assertEqual((row["candidate"], row["status"]), ("22.23.0", "upgrade"))
+        self.assertIn("24", row["note"])
+        self.assertEqual(len(seen), 2)
+        self.assertTrue(all("node-v22.23.0-linux-" in url for url in seen))
+
+    def test_node_tarball_failure_preserves_candidate(self):
+        index = [{"version": "v22.23.0", "date": "2026-11-01", "lts": "Jod"}]
+
+        def source(url, **kwargs):
+            if url == checker.NODE_DIST_INDEX:
+                return index
+            raise LookupError("policy_denied")
+
+        row = checker.check("NODE_VERSION", "22.22.1", 0, source)
+        self.assertEqual(row["candidate"], "22.23.0")
+        self.assertEqual(row["status"], "error")
+        self.assertIn("policy_denied", row["note"])
+
+    def test_base_image_upgrade_reports_tag_and_digest(self):
+        roundtrip = nvcr_roundtrip_factory(
+            ["24.04", "noble-20251013", "noble-20261120.1"], "sha256:abc123"
+        )
+        row = checker.check(
+            "BASE_IMAGE",
+            "nvcr.io/nvidia/base/ubuntu:noble-20251013",
+            0,
+            roundtrip=roundtrip,
+        )
+        self.assertEqual(row["candidate"], "noble-20261120.1")
+        self.assertEqual(row["digest"], "sha256:abc123")
+        self.assertEqual(row["status"], "upgrade")
+        self.assertIn("sha256:abc123", row["note"])
+
+    def test_base_image_current_without_digest_pin(self):
+        roundtrip = nvcr_roundtrip_factory(["noble-20261120.1"], "sha256:abc123")
+        row = checker.check(
+            "BASE_IMAGE",
+            "nvcr.io/nvidia/base/ubuntu:noble-20261120.1",
+            0,
+            roundtrip=roundtrip,
+        )
+        self.assertEqual(row["status"], "current")
+        self.assertIn("digest pin", row["note"])
+
+    def test_base_image_current_with_matching_digest(self):
+        roundtrip = nvcr_roundtrip_factory(["noble-20261120.1"], "sha256:abc123")
+        row = checker.check(
+            "BASE_IMAGE",
+            "nvcr.io/nvidia/base/ubuntu:noble-20261120.1@sha256:abc123",
+            0,
+            roundtrip=roundtrip,
+        )
+        self.assertEqual(row["status"], "current")
+
+    def test_base_image_registry_failure_is_an_error(self):
+        def denied(method, url, headers=None):
+            raise LookupError("policy_denied")
+
+        row = checker.check(
+            "BASE_IMAGE",
+            "nvcr.io/nvidia/base/ubuntu:noble-20261120.1",
+            0,
+            roundtrip=denied,
+        )
         self.assertEqual(row["status"], "error")
         self.assertIn("policy_denied", row["note"])
 

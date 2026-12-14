@@ -4,7 +4,7 @@ id: exoshell-npm-registry-ro
 annotations:
   exoshell-origin: ExOShell
 display_name: ExOShell npm registry (read and audit; read-only consumption)
-description: npm package metadata, search, downloads, scoped audit requests and Node runtime downloads
+description: npm package metadata, search, downloads, scoped audit requests, read-only website package pages and Node runtime downloads
 category: data
 endpoints:
   - host: registry.npmjs.org
@@ -18,6 +18,20 @@ endpoints:
       - allow: { method: OPTIONS, path: "**" }
       - allow: { method: POST, path: "/-/npm/v1/security/advisories/bulk" }
       - allow: { method: POST, path: "/-/npm/v1/security/audits/quick" }
+  # Website frontend for package pages, distinct from the registry API above.
+  # Read-only browsing parity with pypi.org/crates.io; no POST (no login/publish).
+  - host: www.npmjs.com
+    port: 443
+    protocol: rest
+    access: read-only
+    enforcement: enforce
+  - host: nodejs.org
+    port: 443
+    path: /dist/**
+    protocol: rest
+    access: read-only
+    enforcement: enforce
+  # Legacy mirror of /dist/** still used by nodeenv and old bookmarks.
   - host: nodejs.org
     port: 443
     path: /download/release/**

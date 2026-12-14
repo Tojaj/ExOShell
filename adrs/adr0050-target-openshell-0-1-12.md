@@ -119,7 +119,6 @@ ADR-0011 pins, and `/etc/exoshell/*-import-v1` markers.
 
 ## References
 
-- [Migration plan](../docs/migration-openshell-0.1.12-plan.md) — full inventory (§2–3), impacts (§3), workarounds (§4), adoption (§5), verdicts (§6), risks/steps/validation (§7–9), open questions (§10)
 - [0.1.12 upgrade guide](../docs/reference/upgrade-openshell-0.1.12.md)
 - [ADR-0043](adr0043-native-podman-additional-ca-bundle.md) — superseded Podman-only CA decision
 - [ADR-0006](adr0006-policy-overlays-for-external-write-access.md), [ADR-0010](adr0010-gitlab-provider-allow-encoded-slash.md), [ADR-0018](adr0018-ephemeral-labeled-sandboxes.md), [ADR-0019](adr0019-sandbox-lifecycle-for-agent-state.md), [ADR-0024](adr0024-opt-in-package-registry-providers.md), [ADR-0025](adr0025-podman-bind-mount-admission.md), [ADR-0031](adr0031-namespaced-provider-identities.md), [ADR-0035](adr0035-explicit-launcher-policy-selection.md), [ADR-0039](adr0039-ecosystem-runtime-downloads.md), [ADR-0044](adr0044-sandbox-policy-source-annotations.md), [ADR-0045](adr0045-unprivileged-first-phase-ci.md) — architectures unchanged; 0.1.12 notes appended as clarifications
