@@ -43,8 +43,9 @@ native body classifier forwards valid placeholders unchanged. Only the
 authentication header resolves the API key; inference body rewriting stays disabled.
 
 Do not attach it with `exoshell-opencode-anthropic`: both export `ANTHROPIC_API_KEY`.
-Subscription OAuth is not supported because it requires sandbox-readable
-persistent credentials.
+Interactive subscription login is not supported because it requires
+sandbox-readable persistent credentials. For a Claude subscription, use the
+setup-token profile below instead.
 
 ```bash
 openshell provider profile lint -f provider-profiles/provider-claude-code-cli.yaml
@@ -65,6 +66,65 @@ Smoke test:
 ./run-exoshell-agent.sh --policy policies/policy.yaml --agent claude --provider exoshell-claude-code . -- \
   -p 'reply with OK'
 ```
+
+## Claude Code subscription (setup token)
+
+`exoshell-claude-code-subscription` runs Claude Code on a Claude Pro, Max,
+Ultra, Team, or Enterprise subscription instead of a Console API key. The
+credential is the long-lived token printed by `claude setup-token`, intended
+for environments where interactive browser login is unavailable. Claude Code
+sends it as a Bearer token and usage draws from the subscription plan limits.
+Only the `Authorization` header resolves the token; the sandbox sees a
+placeholder and needs no OAuth state files or refresh flow. See
+[ADR-0053](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0053-claude-code-subscription-setup-token.md).
+
+Generate the token on the gateway host, outside any sandbox, and complete the
+browser approval yourself. The command prints the token once and saves it
+nowhere, so copy it straight into the provider creation prompt. Keep it out of
+shell history, configuration files, and command-line literals, and treat it
+like an API key: rotate or revoke it with the
+[secret rotation helper](rotate-provider-secrets.md) if it may have leaked.
+
+!!! warning "Never attach an API-key provider beside it"
+    Claude Code gives `ANTHROPIC_API_KEY` precedence over
+    `CLAUDE_CODE_OAUTH_TOKEN`. Do not attach `exoshell-claude-code-subscription`
+    together with `exoshell-claude-code` or `exoshell-opencode-anthropic`;
+    billing would silently follow the API key instead of the subscription.
+
+```bash
+claude setup-token
+openshell provider profile lint -f provider-profiles/provider-claude-code-subscription.yaml
+openshell provider profile import -f provider-profiles/provider-claude-code-subscription.yaml
+```
+
+```bash
+openshell provider create --name exoshell-claude-code-subscription \
+  --type exoshell-claude-code-subscription --credential CLAUDE_CODE_OAUTH_TOKEN
+```
+
+Configure it for Claude Code only, replacing the API-key provider:
+
+```toml
+[agents.claude]
+providers = ["exoshell-claude-code-subscription"]
+```
+
+A setup token authenticates model requests only: Remote Control and
+`claude.ai` connectors are unavailable in the sandbox, while locally
+configured MCP servers still work. Interactive subscription login (`/login`)
+remains unsupported because it stores readable refresh credentials in the
+sandbox.
+
+Smoke test:
+
+```bash
+./run-exoshell-agent.sh --policy policies/policy.yaml --agent claude --provider exoshell-claude-code-subscription . -- \
+  -p 'reply with OK'
+```
+
+In an interactive session, `/status` should report the
+`CLAUDE_CODE_OAUTH_TOKEN` subscription credential. If Claude instead prompts
+for login, check that no other attached provider exports `ANTHROPIC_API_KEY`.
 
 ## OpenCode built-in inference
 

@@ -1,0 +1,47 @@
+# Claude Code with a subscription setup token (not interactive OAuth login).
+#
+# The credential is the long-lived token printed by `claude setup-token`
+# on the gateway host for a Pro/Max/Ultra/Team/Enterprise subscription.
+# Claude Code sends it as a Bearer token; only the Authorization header
+# resolves the real value, so the sandbox never sees readable credentials
+# and no on-disk OAuth state or refresh flow is needed in the sandbox.
+# Inference bodies may contain opaque placeholders from other providers,
+# forwarded unchanged by the native body classifier.
+#
+# Never attach this profile together with a provider exporting
+# ANTHROPIC_API_KEY (exoshell-claude-code, exoshell-opencode-anthropic):
+# Claude Code gives the API key precedence over CLAUDE_CODE_OAUTH_TOKEN.
+# Telemetry (statsig, sentry) is intentionally omitted, as in the API-key
+# profile: it is non-blocking and must not receive the credential.
+# See adrs/adr0053-claude-code-subscription-setup-token.md.
+id: exoshell-claude-code-subscription
+annotations:
+  exoshell-origin: ExOShell
+display_name: ExOShell Claude Code Subscription (setup token)
+description: Claude Code CLI using a subscription setup token; inference bodies may contain opaque placeholders
+category: agent
+inference_capable: true
+credentials:
+  - name: subscription_token
+    description: Claude Code subscription setup token (CLAUDE_CODE_OAUTH_TOKEN)
+    env_vars: [CLAUDE_CODE_OAUTH_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: Authorization
+discovery:
+  credentials: [subscription_token]
+endpoints:
+  - host: api.anthropic.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+  - host: platform.claude.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/bin/claude
+  - /usr/local/bin/claude
+  - /usr/bin/node

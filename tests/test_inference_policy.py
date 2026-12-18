@@ -53,6 +53,7 @@ class InferencePolicyTests(unittest.TestCase):
         for name in (
             "codex-cli",
             "claude-code-cli",
+            "claude-code-subscription",
             "opencode-openai",
             "opencode-anthropic",
             "opencode-openrouter",
@@ -84,6 +85,33 @@ class InferencePolicyTests(unittest.TestCase):
         profile = yaml.safe_load(
             (ROOT / "provider-profiles/provider-claude-code-cli.yaml").read_text()
         )
+        hosts = [endpoint["host"] for endpoint in profile["endpoints"]]
+        self.assertEqual(hosts, ["api.anthropic.com", "platform.claude.com"])
+        for endpoint in profile["endpoints"]:
+            with self.subTest(host=endpoint["host"]):
+                self.assertEqual(endpoint["port"], 443)
+                self.assertEqual(endpoint["protocol"], "rest")
+                self.assertEqual(endpoint["access"], "read-write")
+                self.assertEqual(endpoint["enforcement"], "enforce")
+        self.assertIn("/usr/bin/claude", profile["binaries"])
+        self.assertIn("/usr/local/bin/claude", profile["binaries"])
+        self.assertIn("/usr/bin/node", profile["binaries"])
+
+    def test_claude_code_subscription_uses_setup_token_bearer(self) -> None:
+        profile = yaml.safe_load(
+            (
+                ROOT / "provider-profiles/provider-claude-code-subscription.yaml"
+            ).read_text()
+        )
+        self.assertEqual(profile["id"], "exoshell-claude-code-subscription")
+        self.assertTrue(profile["inference_capable"])
+        self.assertEqual(len(profile["credentials"]), 1)
+        credential = profile["credentials"][0]
+        self.assertEqual(credential["name"], "subscription_token")
+        self.assertEqual(credential["env_vars"], ["CLAUDE_CODE_OAUTH_TOKEN"])
+        self.assertEqual(credential["auth_style"], "bearer")
+        self.assertEqual(credential["header_name"], "Authorization")
+        self.assertEqual(profile["discovery"]["credentials"], ["subscription_token"])
         hosts = [endpoint["host"] for endpoint in profile["endpoints"]]
         self.assertEqual(hosts, ["api.anthropic.com", "platform.claude.com"])
         for endpoint in profile["endpoints"]:
