@@ -85,6 +85,22 @@ shell history, configuration files, and command-line literals, and treat it
 like an API key: rotate or revoke it with the
 [secret rotation helper](rotate-provider-secrets.md) if it may have leaked.
 
+Claude Code does not need to be installed on the gateway host. If it is not
+installed there, run `setup-token` ephemerally from the already-built ExOShell
+image instead:
+
+```bash
+podman run --rm -it --entrypoint /usr/local/bin/claude \
+  localhost/exoshell-local:latest setup-token
+```
+
+The entrypoint override is needed because the image otherwise starts
+`/bin/bash`. Open the printed authorization URL in a browser, approve with
+your subscription account, and paste the callback code back at the prompt.
+The token is printed once and the container is discarded with `--rm`. The
+token is portable, so generating it with a Claude Code installation on
+another machine works too.
+
 !!! warning "Never attach an API-key provider beside it"
     Claude Code gives `ANTHROPIC_API_KEY` precedence over
     `CLAUDE_CODE_OAUTH_TOKEN`. Do not attach `exoshell-claude-code-subscription`
@@ -92,7 +108,6 @@ like an API key: rotate or revoke it with the
     billing would silently follow the API key instead of the subscription.
 
 ```bash
-claude setup-token
 openshell provider profile lint -f provider-profiles/provider-claude-code-subscription.yaml
 openshell provider profile import -f provider-profiles/provider-claude-code-subscription.yaml
 ```
