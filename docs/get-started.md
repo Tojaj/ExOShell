@@ -14,7 +14,9 @@ You need:
 - Rootless Podman, Git, and Python **3.11 or newer**.
 - NVIDIA OpenShell **0.1.12** (exclusive target; v0.1.5 support dropped),
   with an authenticated, running gateway.
-- An API key for the inference provider you choose below.
+- An inference credential for the provider you choose below: an API key, or,
+  for Claude Code only, a subscription setup token from `claude setup-token`
+  on a Pro/Max/Ultra/Team/Enterprise plan.
 
 Install OpenShell 0.1.12 from `ai-openshell/openshell` (the repository moved
 from `NVIDIA/OpenShell`; install from
@@ -149,6 +151,12 @@ configuration files and command-line literals.
 
     Select an OpenRouter model in the agent. Do not use `/connect`, which writes
     readable credentials; the attached provider supplies the key placeholder.
+
+For a Claude subscription instead of an API key, follow the
+[setup-token section](integrations/inference.md#claude-code-subscription-setup-token)
+and configure `exoshell-claude-code-subscription` for `claude`. Never attach
+it together with the API-key provider above: Claude Code prefers
+`ANTHROPIC_API_KEY` over `CLAUDE_CODE_OAUTH_TOKEN`.
 
 Replace `/path/to/project` with an existing host directory. `policies/policy.yaml`
 is this project's portable baseline *policy*: the file that decides which paths

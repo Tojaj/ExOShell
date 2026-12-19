@@ -49,6 +49,10 @@ providers = ["exoshell-codex"]
 
 [agents.claude]
 providers = ["exoshell-claude-code"]
+# Subscription alternative (claude setup-token on the host): replace the line
+# above with the next one. Never attach both: ANTHROPIC_API_KEY takes
+# precedence over CLAUDE_CODE_OAUTH_TOKEN in Claude Code.
+# providers = ["exoshell-claude-code-subscription"]
 # model = "sonnet"
 # effort = "high" # Claude Code: --effort
 

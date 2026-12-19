@@ -19,7 +19,9 @@ or YAML output to inspect them.
 ## Credentials and state
 
 API credentials remain provider-backed placeholders. Claude Code supports an
-Anthropic API key here; subscription OAuth is out of scope because it needs
+Anthropic API key here, or a subscription setup token
+(`CLAUDE_CODE_OAUTH_TOKEN`) through the subscription provider profile.
+Interactive subscription login remains out of scope because it needs
 sandbox-readable persistent credentials. OpenCode can use the provided OpenAI,
 Anthropic, or OpenRouter profiles.
 

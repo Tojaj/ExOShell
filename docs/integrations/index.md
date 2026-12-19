@@ -36,6 +36,7 @@ Instance names remain configurable.
 | --- | --- |
 | `exoshell-codex-cli` | `exoshell-codex` |
 | `exoshell-claude-code-cli` | `exoshell-claude-code` |
+| `exoshell-claude-code-subscription` | `exoshell-claude-code-subscription` |
 | `exoshell-github-cli` | `exoshell-github` |
 | `exoshell-gitlab-cli` | `exoshell-gitlab` |
 | `exoshell-gws-cli` | `exoshell-gws` |
@@ -111,7 +112,10 @@ stores it through OpenShell.
     OpenAI providers (`OPENAI_API_KEY`), Claude Code and OpenCode Anthropic
     providers (`ANTHROPIC_API_KEY`), multiple GitHub providers, and multiple
     GitLab providers. Use separate sandboxes when switching between instances
-    that share a credential environment.
+    that share a credential environment. The Claude Code subscription provider
+    exports `CLAUDE_CODE_OAUTH_TOKEN`, but must still never accompany a
+    provider exporting `ANTHROPIC_API_KEY`: Claude Code would prefer the API
+    key over the subscription token.
 
 Some source-control profiles require a matching GraphQL endpoint in the
 sandbox policy. Policy overlays can grant narrowly scoped writes without

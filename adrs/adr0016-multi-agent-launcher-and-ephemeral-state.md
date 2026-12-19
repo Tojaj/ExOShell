@@ -32,7 +32,9 @@ will not be used.
 
 - Agent histories, onboarding state, and user-level choices are discarded with
   each sandbox, while project configuration under `/workspace` persists.
-- Claude subscription OAuth is unsupported; Claude uses an Anthropic API key.
+- Interactive Claude subscription OAuth login is unsupported; Claude uses an
+  Anthropic API key, or a subscription setup-token bearer credential since
+  [ADR-0053](adr0053-claude-code-subscription-setup-token.md).
 - OpenCode stays backend-neutral and can use separate OpenAI, Anthropic, or
   OpenRouter profiles.
 - Provider profiles exporting the same environment variable must not be
@@ -45,5 +47,7 @@ will not be used.
 - [Generic launcher](../run-exoshell-agent.sh)
 - [Launcher implementation](../scripts/exoshell_agent.py)
 - [Provider setup](../docs/integrations/index.md)
+- [ADR-0053](adr0053-claude-code-subscription-setup-token.md) — subscription
+  setup-token exception to the API-key-only consequence above
 - [OpenCode providers](https://opencode.ai/docs/providers)
 - [OpenCode managed configuration](https://opencode.ai/docs/config/#managed-settings)
