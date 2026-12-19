@@ -12,7 +12,7 @@
 #
 # Pin ARG versions (agent CLIs and extra tools). Bump and rebuild to upgrade.
 
-ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:noble-20261120.1
+ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:noble-20261120.1@sha256:83f1b064a50512287718d82b40a56aa22f8bf79d3031aa966cc82ae863bfa01d
 ARG UV_VERSION=0.14.0
 ARG GH_VERSION=2.108.0
 ARG NODE_VERSION=22.24.0
