@@ -205,6 +205,17 @@ class AtlassianStartupTests(unittest.TestCase):
             ("terminal.suspend", "none"),
             ("prompt.stash", "ctrl+s"),
             ("prompt.stash.list", "alt+s"),
+            ("input.submit", ["return", "kpenter"]),
+            (
+                "input.newline",
+                [
+                    "shift+return",
+                    "ctrl+return",
+                    "alt+return",
+                    "ctrl+j",
+                    "shift+kpenter",
+                ],
+            ),
         ):
             self.assertIn(key, keybinds)
             self.assertEqual(keybinds[key], expected)
