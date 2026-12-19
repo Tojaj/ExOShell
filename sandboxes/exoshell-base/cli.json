@@ -5,6 +5,7 @@
     "prompt.stash": "ctrl+s",
     "prompt.stash.list": "alt+s",
     "input.submit": ["return", "kpenter"],
+    "input.newline": ["shift+return", "ctrl+return", "alt+return", "ctrl+j", "shift+kpenter"],
     "session.first": "ctrl+g",
     "session.last": "ctrl+alt+g",
     "input.visual.line.home": "home",
