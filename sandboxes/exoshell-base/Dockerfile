@@ -293,6 +293,14 @@ COPY --chown=sandbox:sandbox skills/ /sandbox/.agents/skills/
 COPY --chown=sandbox:sandbox glab-config.yml /etc/glab-cli/config.yml
 RUN chmod 0600 /etc/glab-cli/config.yml
 
+# Several layers above create home subdirectories as root: `install -d`
+# intermediates, the build-time glab install under ~/.config, and COPY
+# parents. Own the whole trees so the sandbox user can create new XDG
+# directories (e.g. ~/.local/state, ~/.config/gh) in this image itself;
+# the local-user derivative's recursive chown previously masked this.
+RUN chown -R sandbox:sandbox /sandbox/.config /sandbox/.local /sandbox/.cache \
+    && chown -h sandbox:sandbox /sandbox/.claude/skills
+
 WORKDIR /sandbox
 USER sandbox
 
