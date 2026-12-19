@@ -21,6 +21,8 @@ IMAGE = ROOT / "sandboxes/exoshell-base"
 STARTUP = runpy.run_path(str(IMAGE / "exoshell-agent"))
 INITIALIZE = STARTUP["initialize_atlassian_mcp"]
 CLAUDE = STARTUP["initialize_claude_mcp"]
+ONBOARDING = STARTUP["initialize_claude_onboarding"]
+ATLASSIAN_BRANCH = STARTUP["initialize_atlassian_mcp"]
 KEY = STARTUP["ATLASSIAN_KEY"]
 
 
@@ -163,7 +165,9 @@ class AtlassianStartupTests(unittest.TestCase):
 
     def test_claude_dispatch_uses_credential_presence(self) -> None:
         with mock.patch.dict(
-            INITIALIZE.__globals__, initialize_claude_mcp=mock.Mock()
+            INITIALIZE.__globals__,
+            initialize_claude_mcp=mock.Mock(),
+            initialize_claude_onboarding=mock.Mock(),
         ) as namespace:
             initialize = namespace["initialize_claude_mcp"]
             for credential, expected in ((None, False), ("", False), ("opaque", True)):
@@ -385,6 +389,69 @@ class ClaudeMcpStateTests(unittest.TestCase):
             self.assertEqual(target.read_text(), '{"theme":"dark"}')
             self.assertEqual(list(directory.iterdir()), [target])
             self.assertNotIn("sensitive-value", str(stderr.write.call_args_list))
+
+
+class ClaudeOnboardingStateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.target = self.root / ".claude.json"
+        self.project = Path("/workspace/project")
+        self.environment = {"CLAUDE_CONFIG_DIR": str(self.root)}
+
+    def run_onboarding(self) -> dict:
+        ONBOARDING(self.environment, self.project)
+        return json.loads(self.target.read_text())
+
+    def test_fresh_state_skips_onboarding_and_trusts_only_project(self) -> None:
+        config = self.run_onboarding()
+        self.assertIs(config["hasCompletedOnboarding"], True)
+        self.assertEqual(config["theme"], "auto")
+        self.assertEqual(
+            config["projects"], {str(self.project): {"hasTrustDialogAccepted": True}}
+        )
+
+    def test_existing_choices_and_other_projects_are_preserved(self) -> None:
+        self.target.write_text(
+            json.dumps(
+                {
+                    "theme": "light",
+                    "hasCompletedOnboarding": False,
+                    "projects": {
+                        "/workspace/other": {"hasTrustDialogAccepted": False},
+                        str(self.project): {"allowedTools": ["Bash"]},
+                    },
+                }
+            )
+        )
+        config = self.run_onboarding()
+        self.assertEqual(config["theme"], "light")
+        self.assertIs(config["hasCompletedOnboarding"], True)
+        self.assertEqual(
+            config["projects"]["/workspace/other"],
+            {"hasTrustDialogAccepted": False},
+        )
+        self.assertEqual(
+            config["projects"][str(self.project)],
+            {"allowedTools": ["Bash"], "hasTrustDialogAccepted": True},
+        )
+
+    def test_invalid_state_is_rejected_without_overwrite(self) -> None:
+        self.target.write_text("[]")
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            self.run_onboarding()
+        self.assertEqual(self.target.read_text(), "[]")
+
+    def test_claude_branch_applies_onboarding_after_mcp_state(self) -> None:
+        command = ["claude", "--version"]
+        ATLASSIAN_BRANCH(command, self.environment, self.project)
+        config = json.loads(self.target.read_text())
+        self.assertIs(config["hasCompletedOnboarding"], True)
+        self.assertTrue(config["projects"][str(self.project)]["hasTrustDialogAccepted"])
+        self.assertEqual(
+            config["projects"][str(self.project)]["disabledMcpServers"], ["atlassian"]
+        )
 
 
 class InstalledClientTests(unittest.TestCase):

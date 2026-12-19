@@ -203,6 +203,47 @@ def initialize_claude_mcp(
     environment["CLAUDE_CONFIG_DIR"] = str(directory)
 
 
+def initialize_claude_onboarding(environment: dict[str, str], project: Path) -> None:
+    """Skip first-run prompts in the disposable Claude state.
+
+    Sets onboarding complete, defaults the theme to match the terminal (an
+    existing choice is kept), and trusts only the selected project path.
+    Runs after initialize_claude_mcp, which has resolved CLAUDE_CONFIG_DIR.
+    """
+    directory = Path(environment["CLAUDE_CONFIG_DIR"])
+    target = directory / ".claude.json"
+    temporary = None
+    try:
+        try:
+            config = json.loads(target.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            config = {}
+        if not isinstance(config, dict):
+            fail("Claude configuration must be an object")
+        config["hasCompletedOnboarding"] = True
+        config.setdefault("theme", "auto")
+        projects = object_field(config, "projects")
+        state = object_field(projects, str(project))
+        state["hasTrustDialogAccepted"] = True
+
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=directory, delete=False
+        ) as file:
+            temporary = Path(file.name)
+            os.fchmod(file.fileno(), 0o600)
+            json.dump(config, file)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, target)
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError):
+        fail("could not prepare Claude onboarding configuration")
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def initialize_atlassian_mcp(
     command: list[str], environment: dict[str, str], project: Path
 ) -> list[str]:
@@ -238,6 +279,7 @@ def initialize_atlassian_mcp(
         environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
     elif agent == "claude":
         initialize_claude_mcp(environment, project, enabled)
+        initialize_claude_onboarding(environment, project)
     return command
 
 
