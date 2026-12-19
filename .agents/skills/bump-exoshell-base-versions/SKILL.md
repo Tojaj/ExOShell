@@ -5,7 +5,9 @@ description: Check and interactively update pinned CLI versions and the base ima
 
 # Bump ExOShell base versions
 
-Follow [ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md): present release choices before editing pins. Do not infer an upgrade from a failed lookup or failed asset check.
+Follow [ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md):
+present release choices before editing pins. Do not infer an
+upgrade from a failed lookup or failed asset check.
 
 Run the read-only checker from the repository root:
 
@@ -19,7 +21,17 @@ Attach the matching opt-in registry providers — for example,
 `exoshell-ghcr-registry-ro` lets the checker validate the `uv` source image on
 GHCR — or run the checker on the host.
 
-Use `--lag 1` or `--lag 2` when the user wants a cooling-off window. The checker reports every version ARG in `sandboxes/exoshell-base/Dockerfile`, including `GH_VERSION` and `NODE_VERSION`, plus a `BASE_IMAGE` row with the current date tag, the newest dated tag, and its manifest digest. Each row shows pin, stable candidate, release date when available, source, and errors. Claude Code uses only the native `stable` channel; lagged releases are unavailable. The `oc` candidate stays in the pinned minor stream and newer streams appear in the note. The Node candidate stays on the pinned major line and newer majors appear in the note. A candidate older than the pin is for information only; never downgrade automatically.
+Use `--lag 1` or `--lag 2` when the user wants a cooling-off window. The
+checker reports every version ARG in
+`sandboxes/exoshell-base/Dockerfile`, including `GH_VERSION` and
+`NODE_VERSION`, plus a `BASE_IMAGE` row with the current date tag, the
+newest dated tag, and its manifest digest. Each row shows pin, stable
+candidate, release date when available, source, and errors. Claude Code
+uses only the native `stable` channel; lagged releases are unavailable.
+The `oc` candidate stays in the pinned minor stream and newer streams
+appear in the note. The Node candidate stays on the pinned major line
+and newer majors appear in the note. A candidate older than the pin is
+for information only; never downgrade automatically.
 
 For `BASE_IMAGE`: if a newer dated tag is selected, update the tag first,
 rebuild and smoke-test, then digest-pin `ARG BASE_IMAGE` to the reported
@@ -29,21 +41,36 @@ checker to confirm the digest has not moved, and verify the post-pin rebuild
 actually ran (build output or image creation time) — running a stale local
 tag proves nothing. Never float `:latest` or `24.04`.
 
-Show the report and ask which pins the user wants changed. Ask separately before moving `oc` to another minor stream. If a source or install asset cannot be verified, explain the failure and resolve it before suggesting that pin for an update. Update only selected ARGs; preserve installer commands, executable paths, and version checks. `GH_VERSION` and `NODE_VERSION` are declared twice (before and after `FROM`); update both copies. For OpenCode, confirm its native executable still matches the policy paths in [ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md).
+Show the report and ask which pins the user wants changed. Ask
+separately before moving `oc` to another minor stream. If a source or
+install asset cannot be verified, explain the failure and resolve it
+before suggesting that pin for an update. Update only selected ARGs;
+preserve installer commands, executable paths, and version checks.
+`GH_VERSION` and `NODE_VERSION` are declared twice (before and after
+`FROM`); update both copies. For OpenCode, confirm its native
+executable still matches the policy paths in
+[ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md).
 
-After edits, review the diff and confirm every `ARG` line is consistent with
-`grep -n '^ARG ' sandboxes/exoshell-base/Dockerfile` (duplicate declarations
-included). Build with `podman build -t exoshell-base sandboxes/exoshell-base`,
-then smoke-test as the image's default `sandbox` user — never `--user root`,
-which masks ownership bugs — with an overridden entrypoint and `set -e` so a
-failed CLI fails the check, e.g.
-`podman run --rm --entrypoint /bin/bash exoshell-base -c 'set -e; uv --version; gh --version; node --version'`
-for each changed CLI. Also rebuild the derivative with `./build.sh` and smoke
-`localhost/exoshell-local` the same way: the launcher silently reuses a stale
-local image, and its `chown -R` can mask base-image bugs, so the base must
-pass on its own. `--user root` or `HOME=/tmp` runs only isolate a failure;
-they are not passes. On failure, inspect ownership with
-`find /sandbox -maxdepth 3 ! -user sandbox` (as root), then fix in a separate
-commit or branch, or document explicit acceptance — never silently drop a
-failed check. If Podman is unavailable in the sandbox, report the limitation
-and the checks completed.
+After edits, review the diff and confirm every `ARG` line is
+consistent with `grep -n '^ARG ' sandboxes/exoshell-base/Dockerfile`
+(duplicate declarations included). Build with
+`podman build -t exoshell-base sandboxes/exoshell-base`, then
+smoke-test as the image's default `sandbox` user — never
+`--user root`, which masks ownership bugs — with an overridden
+entrypoint and `set -e` so a failed CLI fails the check, for each
+changed CLI:
+
+```bash
+podman run --rm --entrypoint /bin/bash exoshell-base -c 'set -e; uv --version; gh --version; node --version'
+```
+
+Also rebuild the derivative with `./build.sh` and smoke
+`localhost/exoshell-local` the same way: the launcher silently
+reuses a stale local image, and its `chown -R` can mask
+base-image bugs, so the base must pass on its own. `--user root`
+or `HOME=/tmp` runs only isolate a failure; they are not passes.
+On failure, inspect ownership with
+`find /sandbox -maxdepth 3 ! -user sandbox` (as root), then fix
+in a separate commit or branch, or document explicit acceptance
+— never silently drop a failed check. If Podman is unavailable
+in the sandbox, report the limitation and the checks completed.
