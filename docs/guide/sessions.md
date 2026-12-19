@@ -36,3 +36,9 @@ user-level model selections, and credentials written by interactive login
 flows. A sandbox launched with `--keep` retains that state for debugging and
 must be deleted after investigation. Project-owned `.claude/`, `.opencode/`,
 and `opencode.json` files survive under `/workspace`.
+
+When Claude Code starts through the launcher, `exoshell-agent` records
+onboarding as complete, sets the theme to match the terminal if none is
+saved, and trusts only the selected `/workspace` project. These entries are
+rewritten on each start, so fresh sandboxes skip the first-run pages. A bare
+`claude` typed inside the sandbox does not get this treatment.
