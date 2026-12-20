@@ -71,11 +71,11 @@ To skip the base build, pull the image that CI publishes from `main` and use it
 as the base of the local layer:
 
 ```bash
-podman pull ghcr.io/tojaj/exoshell-base:latest
-./sandboxes/local-user/build.sh --base-image ghcr.io/tojaj/exoshell-base:latest
+podman pull ghcr.io/tojaj/exoshell-base:main
+./sandboxes/local-user/build.sh --base-image ghcr.io/tojaj/exoshell-base:main
 ```
 
-Each published image is also tagged `sha-<first 12 commit characters>`. CI runs
+The `main` tag follows the `main` branch. Each published image is also tagged `sha-<first 12 commit characters>`. CI runs
 the test suite inside the image, including the installed-client tests, before it
 pushes. Images are `linux/amd64` only.
 

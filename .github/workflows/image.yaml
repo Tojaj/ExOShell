@@ -68,7 +68,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
-          for tag in latest "sha-${SHA::12}"; do
+          for tag in main "sha-${SHA::12}"; do
             docker tag exoshell-base:ci "$IMAGE:$tag"
             docker push "$IMAGE:$tag"
           done
