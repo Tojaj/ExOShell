@@ -60,6 +60,10 @@ or `tests/`.
 
 ## AI attribution
 
+Commit titles must follow Conventional Commits (`type(scope): summary`); CI rejects
+the pull request otherwise. Install the hook with
+`pre-commit install --hook-type pre-commit --hook-type commit-msg`.
+
 Include `Assisted-by: AGENT_NAME: MODEL_NAME MODEL_VERSION` in commit messages and pull
 request descriptions, using the actual tool and model version.
 
