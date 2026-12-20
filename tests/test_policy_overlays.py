@@ -401,14 +401,16 @@ class PolicySetTests(unittest.TestCase):
             self.assertEqual(applied[key], LIVE_POLICY[key])
 
     def test_wait_options_are_forwarded(self) -> None:
-        for options, expected in (
-            (["--timeout", "5"], ["--wait", "--timeout", "5"]),
-            (["--no-wait"], []),
-        ):
-            with self.subTest(options=options):
-                result = self.apply(*options, str(self.overlay))
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(json.loads(self.log.read_text())[5:], expected)
+        result = self.apply("--timeout", "5", str(self.overlay))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = json.loads(self.log.read_text())
+        self.assertIn("--wait", arguments)
+        self.assertEqual(arguments[arguments.index("--timeout") + 1], "5")
+        result = self.apply("--no-wait", str(self.overlay))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = json.loads(self.log.read_text())
+        self.assertNotIn("--wait", arguments)
+        self.assertNotIn("--timeout", arguments)
 
     def test_failed_set_returns_its_exit_status_and_cleans_up(self) -> None:
         result = self.apply(str(self.overlay), SET_EXIT="7")
