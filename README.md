@@ -42,6 +42,16 @@ Once configured:
 ./run-exoshell-agent.sh --agent opencode /path/to/project
 ```
 
+## Usage
+
+```bash
+./run-exoshell-agent.sh --help
+./run-exoshell-agent.sh [--agent codex|claude|opencode] /path/to/project
+```
+
+Edits to the mounted project persist; sandbox and agent state are discarded on
+exit. See [Daily use](docs/guide/run-an-agent.md) for options.
+
 ## Explore
 
 - [Integrations](docs/integrations/index.md): inference, forges, packages, and MCP.
