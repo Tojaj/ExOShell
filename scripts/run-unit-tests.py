@@ -1,8 +1,15 @@
-"""Run a unittest suite, rejecting empty suites and unexpected skips."""
+"""Run a pytest suite, rejecting empty suites and unexpected skips."""
+
+from __future__ import annotations
 
 import argparse
 import sys
-import unittest
+from pathlib import Path
+
+try:
+    import pytest
+except ImportError:  # pragma: no cover - reported by main()
+    pytest = None
 
 # Review changes alongside the installed-client tests. A skip for any other
 # reason (including a missing writable workspace) remains a failure.
@@ -31,28 +38,96 @@ MISSING_CLIENT_SKIPS = {
 }
 
 
+class Outcome:
+    """Test count, failed test ids, and skips recorded from pytest."""
+
+    def __init__(self) -> None:
+        self.tests_run = 0
+        self.failed: list[str] = []
+        self.skipped: list[tuple[str, str]] = []
+        self.runner_error = False
+
+
+class PytestCollector:
+    """Pytest plugin that records outcomes in the runner-neutral form."""
+
+    def __init__(self, outcome: Outcome) -> None:
+        self.outcome = outcome
+
+    @staticmethod
+    def node_id(nodeid: str) -> str:
+        path, *names = nodeid.split("::")
+        return ".".join([Path(path).stem, *(name.split("[")[0] for name in names)])
+
+    def pytest_collection_finish(self, session) -> None:
+        self.outcome.tests_run = len(session.items)
+
+    def pytest_runtest_logreport(self, report) -> None:
+        test_id = self.node_id(report.nodeid)
+        if report.failed:
+            self.outcome.failed.append(test_id)
+        # Expected failures (xfail, unittest.expectedFailure) report as skipped.
+        elif report.skipped and not hasattr(report, "wasxfail"):
+            reason = report.longrepr[2] if isinstance(report.longrepr, tuple) else ""
+            self.outcome.skipped.append((test_id, reason.removeprefix("Skipped: ")))
+
+
+def run_pytest(directory: str, extra: list[str]) -> Outcome:
+    outcome = Outcome()
+    # Avoid writing .pytest_cache into the shared workspace.
+    code = pytest.main(
+        ["-p", "no:cacheprovider", "-rfEs", directory, *extra],
+        plugins=[PytestCollector(outcome)],
+    )
+    # 0 = passed, 1 = failures, 5 = nothing collected; anything else is a usage,
+    # collection or internal error that the recorded outcomes may not show.
+    outcome.runner_error = code not in (0, 1, 5)
+    return outcome
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", help="unittest discovery start directory")
+    parser.add_argument("directory", help="test discovery start directory")
     parser.add_argument(
         "--allow-missing-clients",
         action="store_true",
         help="allow only the five installed-agent tests to skip for missing clients",
     )
-    args = parser.parse_args()
-    suite = unittest.defaultTestLoader.discover(args.directory)
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    parser.epilog = "Extra pytest arguments follow --, for example: -- -k policy -x"
+    # Split at the first -- ourselves: argparse handling of -- after positional
+    # arguments differs between Python 3.11 and later versions.
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    args.pytest_args = argv[split + 1 :]
+    if pytest is None:
+        print(
+            "pytest is not installed; run: python -m pip install -r requirements-dev.txt",
+            file=sys.stderr,
+        )
+        return 2
+    outcome = run_pytest(args.directory, args.pytest_args)
+
     allowed = MISSING_CLIENT_SKIPS if args.allow_missing_clients else {}
     unexpected = [
-        (test.id(), reason)
-        for test, reason in result.skipped
-        if reason not in allowed.get(test.id(), set())
+        (test_id, reason)
+        for test_id, reason in outcome.skipped
+        if reason not in allowed.get(test_id, set())
     ]
+    for test_id in outcome.failed:
+        print(f"Test failed: {test_id}", file=sys.stderr)
     for test_id, reason in unexpected:
         print(f"Unexpected skip: {test_id}: {reason}", file=sys.stderr)
-    if result.testsRun == 0:
+    if outcome.runner_error:
+        print("Test runner reported an error", file=sys.stderr)
+    if outcome.tests_run == 0:
         print("No tests discovered", file=sys.stderr)
-    return int(not result.wasSuccessful() or bool(unexpected) or result.testsRun == 0)
+    return int(
+        bool(outcome.failed)
+        or bool(unexpected)
+        or outcome.runner_error
+        or outcome.tests_run == 0
+    )
 
 
 if __name__ == "__main__":

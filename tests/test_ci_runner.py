@@ -7,10 +7,11 @@ import unittest
 from pathlib import Path
 
 RUNNER = Path(__file__).resolve().parents[1] / "scripts/run-unit-tests.py"
+FAILED = "Test failed: test_example.Example.test_example"
 
 
 class CiRunnerTests(unittest.TestCase):
-    def run_fixture(self, source, *, module="test_example", allow=False):
+    def run_fixture(self, source, *, module="test_example", allow=False, extra=()):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, f"{module}.py").write_text(
                 textwrap.dedent(source), encoding="utf-8"
@@ -18,6 +19,8 @@ class CiRunnerTests(unittest.TestCase):
             command = [sys.executable, str(RUNNER), directory]
             if allow:
                 command.append("--allow-missing-clients")
+            if extra:
+                command += ["--", *extra]
             # Do not let the parent suite's discovery directory leak into fixtures.
             environment = os.environ.copy()
             environment.pop("PYTHONPATH", None)
@@ -36,9 +39,19 @@ class CiRunnerTests(unittest.TestCase):
 
     def test_failures_errors_and_unexpected_skips_fail(self):
         for body, diagnostic in (
-            ("self.fail('fixture failure')", "FAILED (failures=1)"),
-            ("raise RuntimeError('fixture error')", "FAILED (errors=1)"),
-            ("self.skipTest('missing fixture')", "Unexpected skip:"),
+            ("self.fail('fixture failure')", FAILED),
+            ("raise RuntimeError('fixture error')", FAILED),
+            (
+                (
+                    "for i in range(2):\n            with self.subTest(i=i):\n"
+                    "                self.assertEqual(i, 0)"
+                ),
+                FAILED,
+            ),
+            (
+                "self.skipTest('missing fixture')",
+                ("Unexpected skip: test_example.Example.test_example: missing fixture"),
+            ),
         ):
             with self.subTest(body=body):
                 result = self.run_fixture(
@@ -49,10 +62,50 @@ class CiRunnerTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stderr)
                 self.assertIn(diagnostic, result.stderr)
 
+    def test_expected_failures_pass_and_unexpected_successes_fail(self):
+        for body, passes in (
+            (
+                "@unittest.expectedFailure\ndef test_example(self):\n    self.fail()",
+                True,
+            ),
+            ("@unittest.expectedFailure\ndef test_example(self):\n    pass", False),
+            (
+                "@pytest.mark.xfail(strict=True)\ndef test_example(self):\n    self.fail()",
+                True,
+            ),
+            (
+                "@pytest.mark.xfail(strict=True)\ndef test_example(self):\n    pass",
+                False,
+            ),
+        ):
+            with self.subTest(body=body):
+                result = self.run_fixture(
+                    "import unittest\nimport pytest\n"
+                    "class Example(unittest.TestCase):\n"
+                    + textwrap.indent(body, "    ")
+                    + "\n"
+                )
+                self.assertEqual(result.returncode == 0, passes, result.stderr)
+                self.assertNotIn("Unexpected skip", result.stderr)
+
+    def test_import_errors_fail(self):
+        result = self.run_fixture("import missing_module_for_runner_test\n")
+        self.assertNotEqual(result.returncode, 0, result.stderr)
+
     def test_empty_suite_fails(self):
         result = self.run_fixture("", allow=True)
         self.assertNotEqual(result.returncode, 0, result.stderr)
         self.assertIn("No tests discovered", result.stderr)
+
+    def test_extra_arguments_reach_pytest(self):
+        source = (
+            "import unittest\nclass Example(unittest.TestCase):\n"
+            "    def test_kept(self):\n        pass\n"
+            "    def test_dropped(self):\n        self.fail('selected')\n"
+        )
+        self.assertNotEqual(self.run_fixture(source).returncode, 0)
+        result = self.run_fixture(source, extra=("-k", "kept"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_missing_client_allowlist_requires_matching_id_and_reason(self):
         for module, class_name, method, reason in (
