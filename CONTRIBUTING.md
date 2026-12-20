@@ -50,10 +50,15 @@ reports line coverage in the job summary. To see it locally:
 ```bash
 python -m coverage run scripts/run-unit-tests.py --allow-missing-clients tests
 python -m coverage combine && python -m coverage report
+python -m coverage html --directory coverage-html  # then open coverage-html/index.html
 ```
+
+On GitHub, open the workflow run from the pull request checks and download the
+`coverage-html` artifact (kept for 7 days) for the same browsable report.
 
 `coverage report` fails below the `fail_under` floor in `.coveragerc`. Raise
 the floor when coverage grows; do not lower it to land a change.
+
 On a gateway host with OpenShell 0.1.12, also run `openshell policy lint`
 for `policies/policy.yaml` and `openshell provider profile lint -f` for
 changed profiles (offline preflight for placement, websocket, symlink, and

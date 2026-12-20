@@ -68,8 +68,23 @@ jobs:
       - name: Report coverage
         run: |
           python -m coverage combine
+          # Publish the reports first so they exist when the floor check fails.
+          python -m coverage report --fail-under=0 --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage html --fail-under=0 --directory coverage-html
+          {
+            echo ""
+            echo "Download \`coverage-html\` from this workflow run (Actions → Artifacts), unzip it, and open \`index.html\` for line-by-line coverage."
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Fails below the fail_under floor in .coveragerc.
           python -m coverage report
-          python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: coverage-html
+          path: coverage-html
+          retention-days: 7
+          if-no-files-found: ignore
 
   ci:
     name: CI
