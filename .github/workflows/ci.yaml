@@ -63,9 +63,12 @@ jobs:
           sudo apt-get install --yes --no-install-recommends jq openssl
           sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 /workspace
       - name: Run project tests
-        run: python scripts/run-unit-tests.py --allow-missing-clients tests
+        run: python scripts/run-unit-tests.py --runner pytest --allow-missing-clients tests
       - name: Run version-check skill tests
-        run: python scripts/run-unit-tests.py .agents/skills/bump-exoshell-base-versions/tests
+        run: python scripts/run-unit-tests.py --runner pytest .agents/skills/bump-exoshell-base-versions/tests
+      # Sandboxes without pytest fall back to unittest; keep the suite compatible.
+      - name: Run project tests with the unittest fallback
+        run: python scripts/run-unit-tests.py --runner unittest --allow-missing-clients tests
 
   ci:
     name: CI

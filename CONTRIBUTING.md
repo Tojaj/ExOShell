@@ -36,6 +36,13 @@ python scripts/run-unit-tests.py .agents/skills/bump-exoshell-base-versions/test
 
 `--allow-missing-clients` permits selected installed-agent tests to skip when
 their required clients are unavailable. Omit it to require zero skips.
+
+The runner uses pytest when it is installed and otherwise falls back to the
+standard-library unittest runner, so the suite also runs in a sandbox without
+PyPI access. Write tests as `unittest.TestCase` classes so both runners work;
+CI runs the suite with each. Pass extra pytest arguments after `--`, for
+example `python scripts/run-unit-tests.py tests -- -k policy -x`. Running
+`python -m pytest tests` directly also works but does not check skips.
 On a gateway host with OpenShell 0.1.12, also run `openshell policy lint`
 for `policies/policy.yaml` and `openshell provider profile lint -f` for
 changed profiles (offline preflight for placement, websocket, symlink, and
