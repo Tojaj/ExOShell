@@ -51,7 +51,7 @@ for derived-image regeneration.
 
 ## 3. Launcher and filesystem
 
-`run-exoshell-agent.sh` delegates to the Python launcher. Python 3.11 or newer
+`run-exoshell-agent.sh` delegates to the Python launcher. Python 3.14 or newer
 is required. The CLI accepts the selected agent, image, provider instances,
 policy, optional integrations, configuration file, and host project directory.
 Arguments after `--` are forwarded unchanged to the agent.

@@ -2,7 +2,7 @@
 
 ## Local checks
 
-Use Git and Python 3.11 or newer with `venv` and pip support. From the
+Use Git and Python 3.14 or newer with `venv` and pip support. From the
 repository root:
 
 ```bash
