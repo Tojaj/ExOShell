@@ -22,9 +22,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/exoshell-base
-
 jobs:
   build-and-test:
     name: build-and-test
@@ -66,9 +63,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
           SHA: ${{ github.sha }}
+          OWNER: ${{ github.repository_owner }}
         run: |
+          # Registry references must be lowercase; the owner login is not.
+          image="ghcr.io/${OWNER,,}/exoshell-base"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           for tag in main "sha-${SHA::12}"; do
-            docker tag exoshell-base:ci "$IMAGE:$tag"
-            docker push "$IMAGE:$tag"
+            docker tag exoshell-base:ci "$image:$tag"
+            docker push "$image:$tag"
           done
