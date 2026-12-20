@@ -1,0 +1,74 @@
+name: Base image
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sandboxes/exoshell-base/**'
+      - 'tests/**'
+      - 'scripts/run-unit-tests.py'
+      - .github/workflows/image.yaml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/exoshell-base
+
+jobs:
+  build-and-test:
+    name: build-and-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # push the image to ghcr with GITHUB_TOKEN
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build base image
+        run: docker build --tag exoshell-base:ci sandboxes/exoshell-base
+      - name: Run tests inside the image
+        # The image has the agent CLIs, so the installed-client tests must run
+        # rather than skip: no --allow-missing-clients here.
+        run: |
+          docker run --rm \
+            --entrypoint python3 \
+            --volume "$PWD:/src:ro" \
+            --workdir /src \
+            --env PYTHONDONTWRITEBYTECODE=1 \
+            exoshell-base:ci scripts/run-unit-tests.py tests
+      - name: Run version-check skill tests inside the image
+        run: |
+          docker run --rm \
+            --entrypoint python3 \
+            --volume "$PWD:/src:ro" \
+            --workdir /src \
+            --env PYTHONDONTWRITEBYTECODE=1 \
+            exoshell-base:ci scripts/run-unit-tests.py \
+            .agents/skills/bump-exoshell-base-versions/tests
+      - name: Push to ghcr
+        # Publish only the image that passed the tests, and only from main.
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          for tag in main "sha-${SHA::12}"; do
+            docker tag exoshell-base:ci "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
