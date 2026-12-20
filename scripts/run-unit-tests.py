@@ -66,7 +66,8 @@ class PytestCollector:
         test_id = self.node_id(report.nodeid)
         if report.failed:
             self.outcome.failed.append(test_id)
-        elif report.skipped:
+        # Expected failures (xfail, unittest.expectedFailure) report as skipped.
+        elif report.skipped and not hasattr(report, "wasxfail"):
             reason = report.longrepr[2] if isinstance(report.longrepr, tuple) else ""
             self.outcome.skipped.append((test_id, reason.removeprefix("Skipped: ")))
 

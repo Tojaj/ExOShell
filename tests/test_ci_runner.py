@@ -62,6 +62,32 @@ class CiRunnerTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0, result.stderr)
                 self.assertIn(diagnostic, result.stderr)
 
+    def test_expected_failures_pass_and_unexpected_successes_fail(self):
+        for body, passes in (
+            (
+                "@unittest.expectedFailure\ndef test_example(self):\n    self.fail()",
+                True,
+            ),
+            ("@unittest.expectedFailure\ndef test_example(self):\n    pass", False),
+            (
+                "@pytest.mark.xfail(strict=True)\ndef test_example(self):\n    self.fail()",
+                True,
+            ),
+            (
+                "@pytest.mark.xfail(strict=True)\ndef test_example(self):\n    pass",
+                False,
+            ),
+        ):
+            with self.subTest(body=body):
+                result = self.run_fixture(
+                    "import unittest\nimport pytest\n"
+                    "class Example(unittest.TestCase):\n"
+                    + textwrap.indent(body, "    ")
+                    + "\n"
+                )
+                self.assertEqual(result.returncode == 0, passes, result.stderr)
+                self.assertNotIn("Unexpected skip", result.stderr)
+
     def test_import_errors_fail(self):
         result = self.run_fixture("import missing_module_for_runner_test\n")
         self.assertNotEqual(result.returncode, 0, result.stderr)
