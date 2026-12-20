@@ -21,7 +21,12 @@ can find ShellCheck when checking workflow scripts.
 The manual Gitleaks check scans the working tree, including untracked files;
 the commit hook checks staged changes.
 
-Optionally install the commit hooks with `pre-commit install`.
+Optionally install the commit hooks with `pre-commit install`. To also check
+commit messages locally, install the `commit-msg` hook:
+
+```bash
+pre-commit install --hook-type pre-commit --hook-type commit-msg
+```
 
 ## Tests
 
@@ -122,6 +127,9 @@ navigation, search, light/dark mode, narrow screens, and code tabs.
 - Use clear, descriptive commit messages following Conventional Commits, with
   a type such as `feat`, `fix`, `docs`, or `chore` and an optional scope such as
   `policy`, `provider`, or `runner`.
+- CI checks every non-merge commit in a pull request with the same
+  `conventional-pre-commit` hook, so a non-conforming message fails the
+  `commit-messages` job. Trailers such as `Assisted-by:` are fine.
 - Use imperative mood: "fix" rather than "fixes".
 - Keep the body concise: explain the motivation and reasoning; the diff shows
   what changed. Call out non-obvious consequences for reviewers.

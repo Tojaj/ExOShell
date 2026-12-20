@@ -66,3 +66,9 @@ repos:
     hooks:
       - id: skillsaw
         args: [--fail-on=error, --no-custom-rules, --no-plugins, --no-baseline, --no-progress]
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8 # v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
