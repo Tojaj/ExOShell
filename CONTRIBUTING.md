@@ -43,6 +43,14 @@ ExOShell base image ships, so agents can run the suite inside a sandbox
 without PyPI access. Pass extra pytest arguments after `--`, for example
 `python scripts/run-unit-tests.py tests -- -k policy -x`. Running
 `python -m pytest tests` directly also works but does not check skips.
+
+CI runs the tests on Python 3.14, the version in the ExOShell base image, and
+reports line coverage in the job summary. To see it locally:
+
+```bash
+python -m coverage run scripts/run-unit-tests.py --allow-missing-clients tests
+python -m coverage combine && python -m coverage report
+```
 On a gateway host with OpenShell 0.1.12, also run `openshell policy lint`
 for `policies/policy.yaml` and `openshell provider profile lint -f` for
 changed profiles (offline preflight for placement, websocket, symlink, and
