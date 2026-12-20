@@ -1,6 +1,6 @@
 pre-commit==4.7.0
 PyYAML==6.0.3
-# Test runner; scripts/run-unit-tests.py falls back to unittest without it.
+# Keep in step with PYTEST_VERSION in sandboxes/exoshell-base/Dockerfile.
 pytest==9.2.0
 # Make ShellCheck available to actionlint's workflow run-block checks.
 shellcheck-py==0.11.0.1

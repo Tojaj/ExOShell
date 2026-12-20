@@ -85,6 +85,7 @@ The image includes these command-line tools:
 - `ast-grep` — structural code search and rewriting.
 - `jq` — JSON querying and transformation.
 - `pre-commit` — run repository commit hooks.
+- `pytest` — run repository test suites.
 - `oras` — work with OCI registry artifacts.
 - `skopeo` — inspect remote container images and copy them to local storage
   without a container daemon.
@@ -183,7 +184,7 @@ After launching a sandbox:
 ```bash
 id -un
 printf '%s\n' "$HOME" "$PWD"
-command -v codex claude opencode gws glab oc kubectl uv uvx rg fd ast-grep jq pre-commit oras yq tkn
+command -v codex claude opencode gws glab oc kubectl uv uvx rg fd ast-grep jq pre-commit pytest oras yq tkn
 touch /workspace/.openshell-write-test
 rm /workspace/.openshell-write-test
 ```

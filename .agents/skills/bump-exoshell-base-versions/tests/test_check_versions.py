@@ -260,6 +260,24 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(row["status"], "error")
         self.assertIn("policy_denied", row["note"])
 
+    def test_pypi_pins_query_their_own_package(self):
+        requested = []
+
+        def get(url):
+            requested.append(url)
+            wheel = {"packagetype": "bdist_wheel", "upload_time_iso_8601": "T"}
+            return {"releases": {"9.1.0": [wheel], "9.2.0": [wheel]}}
+
+        for pin, package in (
+            ("PRE_COMMIT_VERSION", "pre-commit"),
+            ("PYTEST_VERSION", "pytest"),
+        ):
+            with self.subTest(pin=pin):
+                row = checker.check(pin, "9.1.0", 0, get)
+                self.assertEqual(row["status"], "upgrade")
+                self.assertEqual(row["candidate"], "9.2.0")
+                self.assertEqual(requested[-1], f"https://pypi.org/pypi/{package}/json")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,16 +1,15 @@
-"""Run a test suite, rejecting empty suites and unexpected skips.
-
-Tests are written with unittest and run with pytest when it is installed.
-Without pytest (for example in a sandbox without PyPI access) the same
-suite runs with the standard-library unittest runner.
-"""
+"""Run a pytest suite, rejecting empty suites and unexpected skips."""
 
 from __future__ import annotations
 
 import argparse
 import sys
-import unittest
 from pathlib import Path
+
+try:
+    import pytest
+except ImportError:  # pragma: no cover - reported by main()
+    pytest = None
 
 # Review changes alongside the installed-client tests. A skip for any other
 # reason (including a missing writable workspace) remains a failure.
@@ -40,29 +39,13 @@ MISSING_CLIENT_SKIPS = {
 
 
 class Outcome:
-    """Runner-neutral result: test count, failed test ids, and skips."""
+    """Test count, failed test ids, and skips recorded from pytest."""
 
     def __init__(self) -> None:
         self.tests_run = 0
         self.failed: list[str] = []
         self.skipped: list[tuple[str, str]] = []
         self.runner_error = False
-
-
-def unittest_id(test_id: str) -> str:
-    """Strip a package prefix so ids match `module.Class.method`."""
-    parts = test_id.split(".")
-    return ".".join(parts[-3:]) if len(parts) > 3 else test_id
-
-
-def run_unittest(directory: str) -> Outcome:
-    suite = unittest.defaultTestLoader.discover(directory)
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
-    outcome = Outcome()
-    outcome.tests_run = result.testsRun
-    outcome.failed = [test.id() for test, _ in result.failures + result.errors]
-    outcome.skipped = [(unittest_id(test.id()), why) for test, why in result.skipped]
-    return outcome
 
 
 class PytestCollector:
@@ -89,8 +72,6 @@ class PytestCollector:
 
 
 def run_pytest(directory: str, extra: list[str]) -> Outcome:
-    import pytest
-
     outcome = Outcome()
     # Avoid writing .pytest_cache into the shared workspace.
     code = pytest.main(
@@ -103,14 +84,6 @@ def run_pytest(directory: str, extra: list[str]) -> Outcome:
     return outcome
 
 
-def pytest_available() -> bool:
-    try:
-        import pytest  # noqa: F401
-    except ImportError:
-        return False
-    return True
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", help="test discovery start directory")
@@ -119,12 +92,6 @@ def main() -> int:
         action="store_true",
         help="allow only the five installed-agent tests to skip for missing clients",
     )
-    parser.add_argument(
-        "--runner",
-        choices=("auto", "pytest", "unittest"),
-        default="auto",
-        help="test runner; auto uses pytest when installed (default: auto)",
-    )
     parser.epilog = "Extra pytest arguments follow --, for example: -- -k policy -x"
     # Split at the first -- ourselves: argparse handling of -- after positional
     # arguments differs between Python 3.11 and later versions.
@@ -132,18 +99,13 @@ def main() -> int:
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])
     args.pytest_args = argv[split + 1 :]
-    runner = args.runner
-    if runner == "auto":
-        runner = "pytest" if pytest_available() else "unittest"
-        if runner == "unittest":
-            print("pytest is not installed; using unittest", file=sys.stderr)
-    if runner == "unittest" and args.pytest_args:
-        parser.error("extra arguments require the pytest runner")
-
-    if runner == "pytest":
-        outcome = run_pytest(args.directory, args.pytest_args)
-    else:
-        outcome = run_unittest(args.directory)
+    if pytest is None:
+        print(
+            "pytest is not installed; run: python -m pip install -r requirements-dev.txt",
+            file=sys.stderr,
+        )
+        return 2
+    outcome = run_pytest(args.directory, args.pytest_args)
 
     allowed = MISSING_CLIENT_SKIPS if args.allow_missing_clients else {}
     unexpected = [

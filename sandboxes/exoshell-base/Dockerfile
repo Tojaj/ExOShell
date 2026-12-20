@@ -38,6 +38,7 @@ ARG ORAS_VERSION=1.5.0
 ARG YQ_VERSION=4.55.1
 ARG TKN_VERSION=0.47.1
 ARG PRE_COMMIT_VERSION=4.7.0
+ARG PYTEST_VERSION=9.2.0
 ARG AST_GREP_VERSION=0.51.4
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -209,11 +210,15 @@ RUN set -eux; \
     ln -sfn /usr/local/bin/tkn /usr/bin/kubectl-tkn; \
     rm -rf "$tmp"
 
-# pre-commit into the image-wide venv (on PATH as /sandbox/.venv/bin).
+# pre-commit and pytest into the image-wide venv (on PATH as /sandbox/.venv/bin)
+# so agents can run repository hooks and tests without PyPI access.
 # RUN as root, so restore sandbox ownership afterwards.
-RUN uv pip install --python /sandbox/.venv/bin/python "pre-commit==${PRE_COMMIT_VERSION}" \
+RUN uv pip install --python /sandbox/.venv/bin/python \
+        "pre-commit==${PRE_COMMIT_VERSION}" "pytest==${PYTEST_VERSION}" \
     && ln -sfn /sandbox/.venv/bin/pre-commit /usr/local/bin/pre-commit \
     && ln -sfn /sandbox/.venv/bin/pre-commit /usr/bin/pre-commit \
+    && ln -sfn /sandbox/.venv/bin/pytest /usr/local/bin/pytest \
+    && ln -sfn /sandbox/.venv/bin/pytest /usr/bin/pytest \
     && uv cache clean \
     && chown -R sandbox:sandbox /sandbox/.venv
 

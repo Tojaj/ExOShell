@@ -57,6 +57,7 @@ PINS = tuple(
             "YQ_VERSION",
             "TKN_VERSION",
             "PRE_COMMIT_VERSION",
+            "PYTEST_VERSION",
             "AST_GREP_VERSION",
             "GH_VERSION",
             "NODE_VERSION",
@@ -335,8 +336,11 @@ def glab_release(lag, get=fetch):
     return candidate, date, source
 
 
-def pypi_release(lag, get=fetch):
-    url = "https://pypi.org/pypi/pre-commit/json"
+PYPI = {"PRE_COMMIT_VERSION": "pre-commit", "PYTEST_VERSION": "pytest"}
+
+
+def pypi_release(lag, get=fetch, package="pre-commit"):
+    url = f"https://pypi.org/pypi/{package}/json"
     data = get(url)
     releases = {
         v: files
@@ -617,7 +621,7 @@ def check(pin, pinned, lag, get=fetch, roundtrip=None):
             "CLAUDE_VERSION": CLAUDE_BASE + "/stable",
             "GLAB_VERSION": "https://gitlab.com/api/v4/projects/34675721/releases?per_page=100",
             "OC_VERSION": "https://api.github.com/repos/openshift/cincinnati-graph-data/contents/channels",
-            "PRE_COMMIT_VERSION": "https://pypi.org/pypi/pre-commit/json",
+            **{pin: f"https://pypi.org/pypi/{name}/json" for pin, name in PYPI.items()},
             "NODE_VERSION": NODE_DIST_INDEX,
         }[pin]
     row = {
@@ -638,8 +642,8 @@ def check(pin, pinned, lag, get=fetch, roundtrip=None):
             candidate, date, source = claude_release(lag, get)
         elif pin == "GLAB_VERSION":
             candidate, date, source = glab_release(lag, get)
-        elif pin == "PRE_COMMIT_VERSION":
-            candidate, date, source = pypi_release(lag, get)
+        elif pin in PYPI:
+            candidate, date, source = pypi_release(lag, get, PYPI[pin])
         elif pin == "OC_VERSION":
             candidate, date, source, newer = oc_release(pinned, lag, get)
             if newer:
