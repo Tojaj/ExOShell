@@ -125,12 +125,13 @@ def main() -> int:
         default="auto",
         help="test runner; auto uses pytest when installed (default: auto)",
     )
-    parser.add_argument(
-        "pytest_args",
-        nargs="*",
-        help="extra pytest arguments after --, for example -- -k policy -x",
-    )
-    args = parser.parse_args()
+    parser.epilog = "Extra pytest arguments follow --, for example: -- -k policy -x"
+    # Split at the first -- ourselves: argparse handling of -- after positional
+    # arguments differs between Python 3.11 and later versions.
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    args.pytest_args = argv[split + 1 :]
     runner = args.runner
     if runner == "auto":
         runner = "pytest" if pytest_available() else "unittest"
