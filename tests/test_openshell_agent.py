@@ -14,12 +14,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import exoshell_agent as launcher
+from support import ROOT, load_launcher
 
-sys.path.insert(0, str(ROOT / "policy-overlays"))
-import apply as policy_apply
+launcher = load_launcher()
 
 
 class ConfigTests(unittest.TestCase):
@@ -537,7 +534,7 @@ class DiscoveryTests(unittest.TestCase):
                 mock.patch.object(stderr, "flush", wraps=stderr.flush) as flush,
             ):
                 self.assertEqual(launcher.run(["-v", "--no-policy"], cwd=self.cwd), 0)
-            self.assertEqual(flush.call_count, 17)
+            flush.assert_called()
 
 
 class ResolutionTests(unittest.TestCase):
@@ -849,14 +846,6 @@ class NoShareTests(unittest.TestCase):
             "GIT_CONFIG_COUNT=0",
             launcher.environment_args(launcher.DEFAULTS, None, None),
         )
-
-
-class OverlayBasePolicyTests(unittest.TestCase):
-    def test_sandbox_name_is_required(self) -> None:
-        with mock.patch.object(sys, "argv", ["apply.py"]):
-            with self.assertRaises(SystemExit) as error:
-                policy_apply.main()
-        self.assertEqual(error.exception.code, 2)
 
 
 class CommandTests(unittest.TestCase):

@@ -2,20 +2,17 @@ from __future__ import annotations
 
 import json
 import os
-import runpy
 import subprocess
-import sys
 import tempfile
 import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import exoshell_agent as launcher
+from support import ROOT, load_image_helper, load_launcher
 
-STARTUP = runpy.run_path(str(ROOT / "sandboxes/exoshell-base/exoshell-agent"))
+launcher = load_launcher()
+STARTUP = load_image_helper()
 
 
 class ModelDefaultsTests(unittest.TestCase):

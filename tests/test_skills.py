@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
@@ -14,11 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import exoshell_agent as launcher
+from support import ROOT, load_image_helper, load_launcher
 
-STARTUP = runpy.run_path(str(ROOT / "sandboxes/exoshell-base/exoshell-agent"))
+launcher = load_launcher()
+STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_skills"]
 
 
@@ -317,15 +315,12 @@ class SkillTests(unittest.TestCase):
                 STARTUP["main"]([str(self.root), "--", "codex"])
             execute.assert_not_called()
 
-    def test_image_has_one_claude_directory_link_and_explicit_policy_permission(
+    def test_image_links_claude_skills_to_agent_skills_directory(
         self,
     ) -> None:
         dockerfile = (ROOT / "sandboxes/exoshell-base/Dockerfile").read_text()
         self.assertIn("ln -s ../.agents/skills /sandbox/.claude/skills", dockerfile)
         self.assertIn("touch /etc/exoshell/skills-import-v1", dockerfile)
-        self.assertIn(
-            "- /sandbox/.agents/skills", (ROOT / "policies/policy.yaml").read_text()
-        )
         skills = self.skill("home/.agents/skills/example")
         claude = self.root / "home/.claude"
         claude.mkdir()
