@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -10,14 +11,41 @@ from pathlib import Path
 from unittest import mock
 
 import yaml
+from support import POLICY_FILE, ROOT, load_policy_overlay_apply
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "policy-overlays"))
-import apply as policy_apply
+policy_apply = load_policy_overlay_apply()
 
 
 def endpoint(host: str, path: str, **extra: object) -> dict[str, object]:
     return {"host": host, "port": 443, "path": path, "protocol": "graphql", **extra}
+
+
+class ShippedOverlayTests(unittest.TestCase):
+    def test_each_shipped_overlay_composes_with_the_baseline_policy(self) -> None:
+        overlays = sorted((ROOT / "policy-overlays").glob("*.yaml"))
+        self.assertTrue(overlays)
+        base = policy_apply.load_base_network_policies(POLICY_FILE)
+        for path in overlays:
+            with self.subTest(overlay=path.name):
+                self.assertEqual(policy_apply.resolve_overlay(path.stem), path)
+                overlay = policy_apply.load_overlay(path)
+                composed = policy_apply.compose_network_policies(
+                    base, [(path, overlay)]
+                )
+                policy_apply.validate_invariants(composed)
+                for key, entry in overlay.items():
+                    self.assertEqual(composed[key], entry)
+
+
+class CommandLineTests(unittest.TestCase):
+    def test_sandbox_name_is_required(self) -> None:
+        with (
+            mock.patch.object(sys, "argv", ["apply.py"]),
+            mock.patch.object(sys, "stderr", new_callable=io.StringIO),
+        ):
+            with self.assertRaises(SystemExit) as error:
+                policy_apply.main()
+        self.assertEqual(error.exception.code, 2)
 
 
 class OverlayResolutionTests(unittest.TestCase):

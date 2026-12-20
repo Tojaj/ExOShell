@@ -2,20 +2,17 @@ from __future__ import annotations
 
 import io
 import os
-import runpy
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import exoshell_agent as launcher
+from support import load_image_helper, load_launcher
 
-install = runpy.run_path(str(ROOT / "sandboxes/exoshell-base/exoshell-agent"))[
-    "initialize_instructions"
-]
+launcher = load_launcher()
+
+install = load_image_helper()["initialize_instructions"]
 
 
 class UserInstructionTests(unittest.TestCase):

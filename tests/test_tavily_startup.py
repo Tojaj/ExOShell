@@ -3,16 +3,16 @@ from __future__ import annotations
 import copy
 import json
 import os
-import runpy
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-HELPER = ROOT / "sandboxes/exoshell-base/exoshell-agent"
-STARTUP = runpy.run_path(str(HELPER))
+from support import IMAGE_HELPER as HELPER
+from support import load_image_helper
+
+STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_opencode_websearch"]
 KEY = "TAVILY_API_KEY"
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import tempfile
@@ -11,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-IMAGE = ROOT / "sandboxes/exoshell-base"
-STARTUP = runpy.run_path(str(IMAGE / "exoshell-agent"))
+from support import IMAGE, ROOT, load_image_helper
+
+STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_codex_auth"]
 
 
