@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import ROOT, load_image_helper, load_launcher
+from support import image_helper_command, load_image_helper, load_launcher
 
 launcher = load_launcher()
 STARTUP = load_image_helper()
@@ -252,13 +252,10 @@ class ModelDefaultsTests(unittest.TestCase):
 
 
 class OpenCodeDefaultsStartupTests(unittest.TestCase):
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_launcher_pair_reaches_helper_and_preserves_forwarded_arguments(
         self,
     ) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             executable = directory / "opencode"
             executable.write_text(
@@ -294,7 +291,7 @@ class OpenCodeDefaultsStartupTests(unittest.TestCase):
             separator = command.index("--")
             result = subprocess.run(
                 [
-                    str(ROOT / "sandboxes/exoshell-base/exoshell-agent"),
+                    *image_helper_command(temporary),
                     *command[separator + 2 :],
                 ],
                 check=False,

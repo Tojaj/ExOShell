@@ -1,0 +1,14 @@
+# Coverage for CI reports; run through scripts/run-unit-tests.py.
+[run]
+source =
+    scripts
+    policy-overlays
+    sandboxes/exoshell-base
+    .agents/skills/bump-exoshell-base-versions/scripts
+# Also measure the scripts that tests start as subprocesses.
+patch = subprocess
+parallel = true
+
+[report]
+show_missing = true
+skip_empty = true

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import IMAGE, ROOT, load_image_helper
+from support import IMAGE, ROOT, image_helper_command, load_image_helper
 
 STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_codex_auth"]
@@ -68,11 +68,8 @@ class CodexAuthStartupTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
                 self.assertNotIn("sensitive-key", str(stderr.write.call_args_list))
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_helper_logs_in_before_session_and_stops_after_failed_login(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             executable = directory / "codex"
             executable.write_text(
@@ -97,7 +94,7 @@ class CodexAuthStartupTests(unittest.TestCase):
                 selected = str(executable) if use_path else "codex"
                 result = subprocess.run(
                     [
-                        str(IMAGE / "exoshell-agent"),
+                        *image_helper_command(temporary),
                         temporary,
                         "--",
                         selected,
@@ -125,7 +122,7 @@ class CodexAuthStartupTests(unittest.TestCase):
                 self.assertEqual(result.stderr, "")
             environment["PROBE_LOGIN_EXIT"] = "1"
             result = subprocess.run(
-                [str(IMAGE / "exoshell-agent"), temporary, "--", str(executable)],
+                [*image_helper_command(temporary), temporary, "--", str(executable)],
                 check=False,
                 env=environment,
                 capture_output=True,

@@ -9,8 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import IMAGE_HELPER as HELPER
-from support import load_image_helper
+from support import image_helper_command, load_image_helper
 
 STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_opencode_websearch"]
@@ -100,13 +99,10 @@ class TavilyStartupTests(unittest.TestCase):
                 self.assertNotIn("sensitive-value", str(stderr.write.call_args_list))
                 self.assertNotIn("test-credential", str(stderr.write.call_args_list))
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_helper_combines_search_model_and_mcp_without_writing_project_config(
         self,
     ) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             executable = directory / "opencode"
             executable.write_text(
@@ -123,7 +119,13 @@ class TavilyStartupTests(unittest.TestCase):
                 "EXOSHELL_OPENCODE_DEFAULTS": json.dumps({"model": "example/model"}),
             }
             result = subprocess.run(
-                [str(HELPER), temporary, "--", str(executable), "prompt"],
+                [
+                    *image_helper_command(temporary),
+                    temporary,
+                    "--",
+                    str(executable),
+                    "prompt",
+                ],
                 check=False,
                 env=environment,
                 capture_output=True,

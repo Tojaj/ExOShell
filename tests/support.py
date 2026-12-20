@@ -37,3 +37,27 @@ def load_policy_overlay_apply() -> ModuleType:
 def load_image_helper() -> dict[str, Any]:
     """Return a fresh namespace of the extensionless image startup helper."""
     return runpy.run_path(str(IMAGE_HELPER))
+
+
+# Runs the image helper with WORKSPACE pointed at a temporary directory, so
+# tests never write into a real /workspace (the user's project in a sandbox).
+_HELPER_BOOTSTRAP = """\
+import runpy, sys
+from pathlib import Path
+workspace, helper, *arguments = sys.argv[1:]
+main = runpy.run_path(helper, run_name="exoshell_agent_under_test")["main"]
+# run_path returns a copy; patch the globals the helper functions actually use.
+main.__globals__["WORKSPACE"] = Path(workspace).resolve()
+main(arguments)
+"""
+
+
+def image_helper_command(workspace: str | Path) -> list[str]:
+    """Command prefix that runs the image helper below a test workspace."""
+    return [
+        sys.executable,
+        "-c",
+        _HELPER_BOOTSTRAP,
+        str(workspace),
+        str(IMAGE_HELPER),
+    ]

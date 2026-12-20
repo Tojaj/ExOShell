@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from support import IMAGE, load_image_helper
+from support import IMAGE, image_helper_command, load_image_helper
 
 STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_atlassian_mcp"]
@@ -235,11 +235,8 @@ class AtlassianStartupTests(unittest.TestCase):
                     self.assertIsInstance(entry, str, f"invalid entry for {key!r}")
                     self.assertTrue(entry, f"empty entry for {key!r}")
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_helper_executes_with_prepared_argv_environment_and_project(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             executable = directory / "opencode"
             executable.write_text(
@@ -257,7 +254,7 @@ class AtlassianStartupTests(unittest.TestCase):
             environment.pop("OPENCODE_CONFIG_CONTENT", None)
             result = subprocess.run(
                 [
-                    str(IMAGE / "exoshell-agent"),
+                    *image_helper_command(temporary),
                     temporary,
                     "--",
                     str(executable),

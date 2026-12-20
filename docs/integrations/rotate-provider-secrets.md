@@ -2,7 +2,7 @@
 
 Use the rotation helper to store a replacement token or API key in an existing
 OpenShell provider instance. Run it in an interactive terminal on the gateway
-host with Python 3.11 or newer, PyYAML, and the OpenShell CLI configured for the
+host with Python 3.14 or newer, PyYAML, and the OpenShell CLI configured for the
 intended gateway and workspace.
 
 ```bash

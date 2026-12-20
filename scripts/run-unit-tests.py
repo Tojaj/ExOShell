@@ -12,7 +12,7 @@ except ImportError:  # pragma: no cover - reported by main()
     pytest = None
 
 # Review changes alongside the installed-client tests. A skip for any other
-# reason (including a missing writable workspace) remains a failure.
+# reason remains a failure.
 MISSING_CLIENT_SKIPS = {
     "test_atlassian_mcp_startup.InstalledClientTests."
     "test_codex_accepts_managed_override_after_conflicting_cli_value": {

@@ -1,5 +1,7 @@
 pre-commit==4.7.0
 PyYAML==6.0.3
+# CI coverage report; configured in .coveragerc.
+coverage==7.18.0
 # Keep in step with PYTEST_VERSION in sandboxes/exoshell-base/Dockerfile.
 pytest==9.2.0
 # Make ShellCheck available to actionlint's workflow run-block checks.

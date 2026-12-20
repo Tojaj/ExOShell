@@ -28,7 +28,7 @@ boundaries. Mounted project files remain writable by the agent.
 
 ## Prerequisites
 
-A Linux gateway host with rootless Podman, Git, Python 3.11+, OpenShell 0.1.12,
+A Linux gateway host with rootless Podman, Git, Python 3.14+, OpenShell 0.1.12,
 and an inference credential for your chosen backend (an API key, or a Claude
 subscription setup token for Claude Code). Follow the
 [setup guide](docs/get-started.md) to configure the gateway, build images,

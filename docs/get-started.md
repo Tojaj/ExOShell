@@ -11,7 +11,7 @@ supervises *sandboxes*: the disposable containers your agent runs in. The
 
 You need:
 
-- Rootless Podman, Git, and Python **3.11 or newer**.
+- Rootless Podman, Git, and Python **3.14 or newer**.
 - NVIDIA OpenShell **0.1.12** (exclusive target; v0.1.5 support dropped),
   with an authenticated, running gateway.
 - An inference credential for the provider you choose below: an API key, or,

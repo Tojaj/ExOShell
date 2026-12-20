@@ -2,7 +2,7 @@
 
 ## Local checks
 
-Use Git and Python 3.11 or newer with `venv` and pip support. From the
+Use Git and Python 3.14 or newer with `venv` and pip support. From the
 repository root:
 
 ```bash
@@ -25,9 +25,10 @@ Optionally install the commit hooks with `pre-commit install`.
 
 ## Tests
 
-Tests assume a Unix environment with Bash, `jq`, and `openssl`; startup tests
-also need a writable `/workspace`. With the virtual environment active, run
-both suites outside pre-commit:
+Tests assume a Unix environment with Bash, `jq`, and `openssl`. They need no
+container runtime, sudo, or network access, and never write to `/workspace`,
+so they also run inside an ExOShell sandbox. With the virtual environment
+active, run both suites outside pre-commit:
 
 ```bash
 python scripts/run-unit-tests.py --allow-missing-clients tests
@@ -42,6 +43,14 @@ ExOShell base image ships, so agents can run the suite inside a sandbox
 without PyPI access. Pass extra pytest arguments after `--`, for example
 `python scripts/run-unit-tests.py tests -- -k policy -x`. Running
 `python -m pytest tests` directly also works but does not check skips.
+
+CI runs the tests on Python 3.14, the version in the ExOShell base image, and
+reports line coverage in the job summary. To see it locally:
+
+```bash
+python -m coverage run scripts/run-unit-tests.py --allow-missing-clients tests
+python -m coverage combine && python -m coverage report
+```
 On a gateway host with OpenShell 0.1.12, also run `openshell policy lint`
 for `policies/policy.yaml` and `openshell provider profile lint -f` for
 changed profiles (offline preflight for placement, websocket, symlink, and

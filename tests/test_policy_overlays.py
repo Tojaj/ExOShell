@@ -316,6 +316,134 @@ class ExternalPolicyIntegrationTests(unittest.TestCase):
                 self.assertEqual(final[key], live[key])
 
 
+FAKE_OPENSHELL = """#!/usr/bin/env python3
+import json, os, shutil, sys
+arguments = sys.argv[1:]
+if arguments[:2] == ["policy", "get"]:
+    sys.stdout.write(os.environ["LIVE_RESPONSE"])
+    sys.exit(int(os.environ.get("GET_EXIT", "0")))
+if arguments[:2] == ["policy", "set"]:
+    path = arguments[arguments.index("--policy") + 1]
+    shutil.copy(path, os.environ["SET_COPY"])
+    with open(os.environ["SET_LOG"], "w") as stream:
+        json.dump(arguments, stream)
+    sys.exit(int(os.environ.get("SET_EXIT", "0")))
+sys.exit(99)
+"""
+
+
+LIVE_POLICY = {
+    "filesystem_policy": {"read_write": ["/live-only"]},
+    "process": {"run_as_user": "sandbox"},
+    "network_policies": {"existing": {"endpoints": []}},
+}
+
+
+class PolicySetTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        binary = self.directory / "openshell"
+        binary.write_text(FAKE_OPENSHELL)
+        binary.chmod(0o755)
+        self.copy = self.directory / "applied.yaml"
+        self.log = self.directory / "set.json"
+        self.overlay = self.directory / "overlay.yaml"
+        self.overlay.write_text("network_policies:\n  extra: {endpoints: []}\n")
+        self.environment = {
+            **os.environ,
+            "PATH": f"{self.directory}:{os.environ['PATH']}",
+            "LIVE_RESPONSE": json.dumps({"policy": LIVE_POLICY}),
+            "SET_COPY": str(self.copy),
+            "SET_LOG": str(self.log),
+        }
+
+    def apply(self, *arguments: str, **environment: str):
+        return subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "policy-overlays/apply.py"),
+                "--sandbox",
+                "test sandbox",
+                *arguments,
+            ],
+            check=False,
+            cwd=self.directory,
+            env={**self.environment, **environment},
+            capture_output=True,
+            text=True,
+        )
+
+    def test_applies_composed_policy_and_removes_temporary_file(self) -> None:
+        result = self.apply(str(self.overlay))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Policy applied to sandbox 'test sandbox'.", result.stderr)
+        arguments = json.loads(self.log.read_text())
+        policy_file = arguments[arguments.index("--policy") + 1]
+        self.assertEqual(
+            arguments,
+            [
+                "policy",
+                "set",
+                "test sandbox",
+                "--policy",
+                policy_file,
+                "--wait",
+                "--timeout",
+                "60",
+            ],
+        )
+        self.assertFalse(Path(policy_file).exists())
+        applied = yaml.safe_load(self.copy.read_text())
+        self.assertEqual(set(applied["network_policies"]), {"existing", "extra"})
+        for key in ("filesystem_policy", "process"):
+            self.assertEqual(applied[key], LIVE_POLICY[key])
+
+    def test_wait_options_are_forwarded(self) -> None:
+        result = self.apply("--timeout", "5", str(self.overlay))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = json.loads(self.log.read_text())
+        self.assertIn("--wait", arguments)
+        self.assertEqual(arguments[arguments.index("--timeout") + 1], "5")
+        result = self.apply("--no-wait", str(self.overlay))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        arguments = json.loads(self.log.read_text())
+        self.assertNotIn("--wait", arguments)
+        self.assertNotIn("--timeout", arguments)
+
+    def test_failed_set_returns_its_exit_status_and_cleans_up(self) -> None:
+        result = self.apply(str(self.overlay), SET_EXIT="7")
+        self.assertEqual(result.returncode, 7)
+        self.assertNotIn("Policy applied", result.stderr)
+        arguments = json.loads(self.log.read_text())
+        self.assertFalse(Path(arguments[arguments.index("--policy") + 1]).exists())
+
+    def test_dry_run_and_invalid_overlays_never_set_policy(self) -> None:
+        bad = self.directory / "bad.yaml"
+        bad.write_text("network_policies: []\n")
+        for arguments in (["--dry-run", str(self.overlay)], [str(bad)]):
+            with self.subTest(arguments=arguments):
+                result = self.apply(*arguments)
+                self.assertEqual(result.returncode == 0, "--dry-run" in arguments)
+                self.assertFalse(self.log.exists())
+
+    def test_live_policy_errors_stop_before_set(self) -> None:
+        for response, exit_code, message in (
+            ("", "3", "openshell policy get failed"),
+            ("not json", "0", "returned invalid JSON"),
+            ('{"other": {}}', "0", "returned invalid JSON"),
+            ('{"policy": []}', "0", "non-mapping policy"),
+        ):
+            with self.subTest(response=response, exit_code=exit_code):
+                result = self.apply(
+                    str(self.overlay), LIVE_RESPONSE=response, GET_EXIT=exit_code
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(self.log.exists())
+
+
 class OverlayCompositionTests(unittest.TestCase):
     def test_collision_replaces_complete_entry(self) -> None:
         base = {
