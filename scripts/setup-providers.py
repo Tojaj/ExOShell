@@ -584,7 +584,7 @@ def cmd_create(
                 )
             else:
                 print("Credential-free profile; creating without credentials.")
-        replacements: dict[str, str] = {}
+        replacements = {}
         if slots:
             try:
                 replacements = collect_credentials_interactive(slots)

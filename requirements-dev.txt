@@ -6,3 +6,7 @@ coverage==7.18.0
 pytest==9.2.0
 # Make ShellCheck available to actionlint's workflow run-block checks.
 shellcheck-py==0.11.0.1
+# Type checking, configured in mypy.ini. Keep in step with MYPY_VERSION and
+# TYPES_PYYAML_VERSION in sandboxes/exoshell-base/Dockerfile.
+mypy==2.5.0
+types-PyYAML==6.0.12.20261220

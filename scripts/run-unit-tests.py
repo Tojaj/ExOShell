@@ -9,7 +9,7 @@ from pathlib import Path
 try:
     import pytest
 except ImportError:  # pragma: no cover - reported by main()
-    pytest = None
+    pytest = None  # type: ignore[assignment]
 
 # Review changes alongside the installed-client tests. A skip for any other
 # reason remains a failure.

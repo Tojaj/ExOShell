@@ -99,7 +99,7 @@ def load_yaml(path: Path) -> Any:
         raise PolicyError(f"{path}: {error}") from error
     except yaml.YAMLError as error:
         raise PolicyError(
-            f"cannot parse YAML {path}: {error.problem or error}"
+            f"cannot parse YAML {path}: {getattr(error, "problem", None) or error}"
         ) from error
 
 
