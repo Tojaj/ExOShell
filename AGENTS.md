@@ -34,6 +34,30 @@ Load `./AGENTS.local.md` if available for local specific guidance.
   upstream documentation or source so decisions can be revisited as it evolves.
 - Preserve license and copyright attribution.
 
+## Checks and tests
+
+Use Python 3.14+ with `pip install -r requirements-dev.txt` (see CONTRIBUTING.md).
+Tests need no container runtime, sudo, network, or `/workspace`, so they run
+inside the ExOShell sandbox.
+
+- Lint and format one file: `ruff check path/to/file.py` and
+  `ruff format path/to/file.py`. For shell or workflow files use
+  `shellcheck path/to/script.sh` or `pre-commit run --files path/to/file`.
+- Run one test file or test: `python -m pytest tests/test_policy_overlays.py -k name`.
+- Run everything before committing: `pre-commit run --all-files` and
+  `python scripts/run-unit-tests.py --allow-missing-clients tests`, plus the
+  suite in `.agents/skills/bump-exoshell-base-versions/tests`.
+- CI fails if line coverage drops below the `fail_under` floor in `.coveragerc`.
+- There is no type checker; annotate new code but do not add mypy or pyright.
+
+## Pattern references
+
+Add a provider: `.agents/skills/create-package-registry-provider`. Update pinned
+image versions: `.agents/skills/bump-exoshell-base-versions`. Move to a new
+OpenShell release: `.agents/skills/migrate-openshell-release`. For anything
+else, copy the closest existing file in `provider-profiles/`, `policy-overlays/`,
+or `tests/`.
+
 ## AI attribution
 
 Include `Assisted-by: AGENT_NAME: MODEL_NAME MODEL_VERSION` in commit messages and pull
