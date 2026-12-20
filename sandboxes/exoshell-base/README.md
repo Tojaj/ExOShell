@@ -67,7 +67,19 @@ podman build -t exoshell-base sandboxes/exoshell-base
 ./sandboxes/local-user/build.sh
 ```
 
-The second command is required for writable rootless-Podman bind mounts. It
+To skip the base build, pull the image that CI publishes from `main` and use it
+as the base of the local layer:
+
+```bash
+podman pull ghcr.io/tojaj/exoshell-base:latest
+./sandboxes/local-user/build.sh --base-image ghcr.io/tojaj/exoshell-base:latest
+```
+
+Each published image is also tagged `sha-<first 12 commit characters>`. CI runs
+the test suite inside the image, including the installed-client tests, before it
+pushes. Images are `linux/amd64` only.
+
+The local-user command is required for writable rootless-Podman bind mounts. It
 creates a thin image that changes `sandbox` to the current host UID/GID. See
 `../local-user/README.md` for base-image and tag overrides.
 
