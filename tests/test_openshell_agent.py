@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import ROOT, load_launcher
+from support import ROOT, image_helper_command, load_launcher
 
 launcher = load_launcher()
 
@@ -1356,11 +1356,14 @@ class AgentLaunchHookTests(unittest.TestCase):
 class ImageStartupTests(unittest.TestCase):
     HELPER = ROOT / "sandboxes/exoshell-base/exoshell-agent"
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
+    def test_projects_must_live_below_the_sandbox_workspace(self) -> None:
+        # Other tests run the helper below a temporary workspace instead.
+        self.assertEqual(
+            runpy.run_path(str(self.HELPER))["WORKSPACE"], Path("/workspace")
+        )
+
     def test_project_argv_and_exit_status_without_gws(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary) / "project with spaces"
             project.mkdir()
             environment = os.environ.copy()
@@ -1368,7 +1371,7 @@ class ImageStartupTests(unittest.TestCase):
                 environment.pop(key, None)
             result = subprocess.run(
                 [
-                    str(self.HELPER),
+                    *image_helper_command(temporary),
                     str(project),
                     "--",
                     sys.executable,
@@ -1389,7 +1392,7 @@ class ImageStartupTests(unittest.TestCase):
             )
             status = subprocess.run(
                 [
-                    str(self.HELPER),
+                    *image_helper_command(temporary),
                     str(project),
                     "--",
                     sys.executable,
@@ -1403,17 +1406,14 @@ class ImageStartupTests(unittest.TestCase):
             )
             self.assertEqual(status.returncode, 17)
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_rejects_project_outside_workspace_and_symlink_escape(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             escape = Path(temporary) / "escape"
             escape.symlink_to("/tmp", target_is_directory=True)  # noqa: S108
             for project in ("relative", "/tmp", str(escape)):  # noqa: S108
                 with self.subTest(project=project):
                     result = subprocess.run(
-                        [str(self.HELPER), project, "--", "/bin/true"],
+                        [*image_helper_command(temporary), project, "--", "/bin/true"],
                         check=False,
                         capture_output=True,
                         text=True,
@@ -1421,11 +1421,8 @@ class ImageStartupTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 2)
                     self.assertIn("PROJECT", result.stderr)
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_partial_gws_environment_fails_before_running_command(self) -> None:
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             marker = Path(temporary) / "started"
             environment = os.environ.copy()
             for key in ("GWS_CLIENT_ID", "GWS_CLIENT_SECRET", "GWS_REFRESH_TOKEN"):
@@ -1433,7 +1430,7 @@ class ImageStartupTests(unittest.TestCase):
             environment["GWS_REFRESH_TOKEN"] = "sensitive-value"  # noqa: S105
             result = subprocess.run(
                 [
-                    str(self.HELPER),
+                    *image_helper_command(temporary),
                     temporary,
                     "--",
                     sys.executable,
@@ -1475,16 +1472,13 @@ class ImageStartupTests(unittest.TestCase):
                 self.assertFalse(directory.exists())
                 self.assertEqual(environment, expected)
 
-    @unittest.skipUnless(
-        os.access("/workspace", os.W_OK), "writable /workspace is required"
-    )
     def test_complete_gws_environment_initializes_before_exec_without_opt_in(
         self,
     ) -> None:
         startup = runpy.run_path(str(self.HELPER))
         main = startup["main"]
         initialize_gws = startup["initialize_gws"]
-        with tempfile.TemporaryDirectory(dir="/workspace") as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary).resolve()
             directory = project / "gws"
             directory.mkdir()
@@ -1495,7 +1489,10 @@ class ImageStartupTests(unittest.TestCase):
                 mock.patch.dict(os.environ, environment, clear=True),
                 mock.patch.dict(
                     main.__globals__,
-                    {"initialize_gws": lambda env: initialize_gws(env, directory)},
+                    {
+                        "initialize_gws": lambda env: initialize_gws(env, directory),
+                        "WORKSPACE": project,
+                    },
                 ),
                 mock.patch("os.chdir") as chdir,
                 mock.patch("os.execvpe") as execute,

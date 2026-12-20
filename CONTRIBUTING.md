@@ -25,9 +25,10 @@ Optionally install the commit hooks with `pre-commit install`.
 
 ## Tests
 
-Tests assume a Unix environment with Bash, `jq`, and `openssl`; startup tests
-also need a writable `/workspace`. With the virtual environment active, run
-both suites outside pre-commit:
+Tests assume a Unix environment with Bash, `jq`, and `openssl`. They need no
+container runtime, sudo, or network access, and never write to `/workspace`,
+so they also run inside an ExOShell sandbox. With the virtual environment
+active, run both suites outside pre-commit:
 
 ```bash
 python scripts/run-unit-tests.py --allow-missing-clients tests

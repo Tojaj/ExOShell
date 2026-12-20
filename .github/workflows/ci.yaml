@@ -61,7 +61,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends jq openssl
-          sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 /workspace
       - name: Run project tests
         run: python scripts/run-unit-tests.py --allow-missing-clients tests
       - name: Run version-check skill tests
