@@ -70,6 +70,18 @@ jobs:
           python -m coverage combine
           python -m coverage report
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage html --directory coverage-html
+          {
+            echo ""
+            echo "Download \`coverage-html\` from this workflow run (Actions → Artifacts), unzip it, and open \`index.html\` for line-by-line coverage."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: coverage-html
+          path: coverage-html
+          retention-days: 7
+          if-no-files-found: error
 
   ci:
     name: CI
