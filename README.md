@@ -34,13 +34,19 @@ subscription setup token for Claude Code). Follow the
 [setup guide](docs/get-started.md) to configure the gateway, build images,
 and create your first provider.
 
+## Usage
+
 Once configured:
 
 ```bash
 ./run-exoshell-agent.sh /path/to/project
 ./run-exoshell-agent.sh --agent claude /path/to/project
 ./run-exoshell-agent.sh --agent opencode /path/to/project
+./run-exoshell-agent.sh --help
 ```
+
+Edits to the mounted project persist; sandbox and agent state are discarded on
+exit. See [Daily use](docs/guide/run-an-agent.md) for options.
 
 ## Explore
 
