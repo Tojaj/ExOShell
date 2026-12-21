@@ -100,7 +100,8 @@ def check_image() -> Check:
 def check_stamp() -> list[Check]:
     stamp = state.read()
     checks = []
-    for key, (label, command) in state.LABELS.items():
+    for key, (what, command) in state.LABELS.items():
+        label = f"{what} setup"
         recorded = stamp.get(key)
         if recorded is None:
             checks.append(Check(WARN, label, "never recorded", f"run `{command}`"))
