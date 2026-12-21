@@ -62,6 +62,20 @@ class PullTests(unittest.TestCase):
         self.assertNotIn(state.IMAGE_KEY, state.read())
 
 
+class SandboxIdentityTests(unittest.TestCase):
+    """The base image pins the IDs the gateway's keep-id mapping targets."""
+
+    def test_dockerfile_pins_and_labels_the_sandbox_ids(self) -> None:
+        dockerfile = (
+            Path(__file__).resolve().parents[1] / "sandboxes/exoshell-base/Dockerfile"
+        ).read_text()
+        self.assertIn(f"ARG SANDBOX_UID={images.SANDBOX_UID}\n", dockerfile)
+        self.assertIn(f"ARG SANDBOX_GID={images.SANDBOX_GID}\n", dockerfile)
+        self.assertIn(f'{images.UID_LABEL}="${{SANDBOX_UID}}"', dockerfile)
+        self.assertIn(f'{images.GID_LABEL}="${{SANDBOX_GID}}"', dockerfile)
+        self.assertNotIn("useradd -r", dockerfile)
+
+
 class BuildTests(unittest.TestCase):
     def run_main(self, *arguments: str) -> list[list[str]]:
         calls: list[list[str]] = []
