@@ -18,133 +18,34 @@ sandbox):
 from __future__ import annotations
 
 import argparse
-import copy
-import difflib
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from exoshell import state
-from exoshell.commands import providers_setup as setup
-
-# Fields refreshed from the definition; everything else on the live profile is kept.
-UPDATED_FIELDS = ("description", "endpoints", "binaries")
-
-
-class _IndentDumper(yaml.SafeDumper):
-    """Indent block sequences like the repository files, for stable output."""
-
-    def increase_indent(self, flow: bool = False, indentless: bool = False) -> None:
-        return super().increase_indent(flow, False)
+from exoshell.providers import definitions, refresh, steps
+from exoshell.providers.gateway import Gateway, GatewayError
+from exoshell.providers.ui import Prompter, prompter_for
 
 
-def dump(profile: dict[str, Any]) -> str:
-    return yaml.dump(
-        profile,
-        Dumper=_IndentDumper,
-        sort_keys=False,
-        default_flow_style=False,
-        allow_unicode=True,
-        width=4096,
-    )
-
-
-def merge(live: dict[str, Any], definition: dict[str, Any], source: str) -> dict:
-    """Return the live profile with the refreshed fields taken from the definition."""
-    merged = copy.deepcopy(live)
-    for key in UPDATED_FIELDS:
-        if key not in definition:
-            raise ValueError(f"{source} has no '{key}' to copy")
-        merged[key] = copy.deepcopy(definition[key])
-    return merged
-
-
-def _normalize(value: Any) -> Any:
-    """Drop empty values so defaults the gateway adds do not look like changes."""
-    if isinstance(value, dict):
-        items = {k: _normalize(v) for k, v in value.items()}
-        return {k: v for k, v in items.items() if v not in (None, "", [], {})}
-    if isinstance(value, list):
-        return [_normalize(item) for item in value]
-    return value
-
-
-def differs(live: dict[str, Any], merged: dict[str, Any]) -> bool:
-    """Whether the refreshed fields differ in meaning (not just formatting)."""
-    return any(
-        _normalize(live.get(key)) != _normalize(merged.get(key))
-        for key in UPDATED_FIELDS
-    )
-
-
-def _endpoint_keys(profile: dict[str, Any]) -> dict[tuple[Any, Any], Any]:
-    return {
-        (e.get("host"), e.get("port")): e.get("access")
-        for e in profile.get("endpoints") or []
-        if isinstance(e, dict)
-    }
-
-
-def widening(live: dict[str, Any], merged: dict[str, Any]) -> list[str]:
-    """Describe changes that grant more network or binary access."""
-    notes: list[str] = []
-    before, after = _endpoint_keys(live), _endpoint_keys(merged)
-    for (host, port), access in after.items():
-        if (host, port) not in before:
-            notes.append(f"new endpoint {host}:{port}")
-        elif before[(host, port)] != access:
-            notes.append(
-                f"endpoint {host}:{port} access {before[(host, port)]!r} -> {access!r}"
-            )
-    for binary in merged.get("binaries") or []:
-        if binary not in (live.get("binaries") or []):
-            notes.append(f"new binary {binary}")
-    return notes
-
-
-def unified_diff(live: dict[str, Any], merged: dict[str, Any]) -> str:
-    return "".join(
-        difflib.unified_diff(
-            dump(live).splitlines(keepends=True),
-            dump(merged).splitlines(keepends=True),
-            fromfile="live",
-            tofile="definition",
-        )
-    )
-
-
-def export_live(profile_id: str) -> dict[str, Any] | None:
-    result = subprocess.run(  # noqa: S603
-        ["openshell", "provider", "profile", "export", profile_id, "-o", "yaml"],  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        print(result.stderr or result.stdout, end="", file=sys.stderr)
-        print(f"error: could not export {profile_id}", file=sys.stderr)
-        return None
-    loaded = yaml.safe_load(result.stdout)
-    return loaded if isinstance(loaded, dict) else None
-
-
-def apply_update(profile_id: str, merged: dict[str, Any]) -> bool:
+def apply_update(
+    gateway: Gateway, ui: Prompter, profile_id: str, merged: dict[str, Any]
+) -> bool:
     with tempfile.TemporaryDirectory(prefix="exoshell-profile-") as directory:
         path = Path(directory) / f"{profile_id}.yaml"
-        path.write_text(dump(merged), encoding="utf-8")
-        if not setup.run_lint(path):
+        path.write_text(refresh.dump(merged), encoding="utf-8")
+        if not steps.lint_profile(gateway, ui, path):
             return False
-        result = subprocess.run(  # noqa: S603
-            ["openshell", "provider", "profile", "update", profile_id, "-f", str(path)],  # noqa: S607
-            check=False,
-        )
-    if result.returncode != 0:
-        print(f"error: update failed for {profile_id}", file=sys.stderr)
-        return False
+        try:
+            output = gateway.update_profile(profile_id, path)
+        except GatewayError as error:
+            if error.output:
+                print(error.output, end="")
+            print(f"error: {error}", file=sys.stderr)
+            return False
+    if output:
+        print(output, end="")
     return True
 
 
@@ -201,12 +102,25 @@ def summary(
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    setup.check_openshell()
-    definitions = setup.load_profiles(args.profile_dir)
-    ids = args.ids or sorted(setup.list_imported_profiles())
+    gateway = Gateway()
+    if not gateway.available():
+        print(
+            "error: 'openshell' CLI not found; run this helper on the gateway host.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        defs = definitions.load_profiles(
+            args.profile_dir, lambda m: print(f"warning: {m}", file=sys.stderr)
+        )
+        ids = args.ids or sorted(gateway.imported_profile_ids())
+    except (definitions.DefinitionError, GatewayError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
     if not ids:
         print("error: no imported profiles found; pass profile IDs", file=sys.stderr)
         return 1
+    ui = prompter_for(args.yes)
 
     updated: list[str] = []
     skipped: list[str] = []
@@ -214,37 +128,40 @@ def main(argv: list[str] | None = None) -> int:
     stale: list[str] = []
     failed: list[str] = []
     for profile_id in ids:
-        entry = definitions.get(profile_id)
+        entry = defs.get(profile_id)
         if entry is None:
             print(f"skip: {profile_id} has no definition (custom profile?)")
             skipped.append(profile_id)
             continue
-        live = export_live(profile_id)
-        if live is None:
+        try:
+            live = gateway.export_profile(profile_id)
+        except GatewayError as error:
+            print(error.output, end="", file=sys.stderr)
+            print(f"error: {error}", file=sys.stderr)
             failed.append(profile_id)
             continue
         try:
-            merged = merge(live, entry["profile"], str(entry["path"]))
+            merged = refresh.merge(live, entry.profile, str(entry.path))
         except ValueError as error:
             print(f"error: {error}", file=sys.stderr)
             failed.append(profile_id)
             continue
-        if not differs(live, merged):
+        if not refresh.differs(live, merged):
             print(f"up to date: {profile_id}")
             current.append(profile_id)
             continue
-        print(f"--- {profile_id} ({entry['path']})")
-        print(unified_diff(live, merged), end="")
-        for note in widening(live, merged):
+        print(f"--- {profile_id} ({entry.path})")
+        print(refresh.unified_diff(live, merged), end="")
+        for note in refresh.widening(live, merged):
             print(f"warning: widens access: {note}")
         stale.append(profile_id)
         if args.check:
             continue
-        if not setup.confirm(f"update {profile_id}", args.yes):
+        if not ui.confirm(f"update {profile_id}"):
             print(f"skip: {profile_id}")
             skipped.append(profile_id)
             continue
-        if apply_update(profile_id, merged):
+        if apply_update(gateway, ui, profile_id, merged):
             updated.append(profile_id)
         else:
             failed.append(profile_id)

@@ -16,6 +16,7 @@ import yaml
 
 from exoshell import state
 from exoshell.commands import providers_update as update
+from exoshell.providers import refresh
 
 FAKE_OPENSHELL = textwrap.dedent(f"""\
     #!{sys.executable}
@@ -73,25 +74,25 @@ def live_copy(**changes: object) -> dict:
 class MergeTests(unittest.TestCase):
     def test_formatting_only_difference_is_not_a_change(self) -> None:
         live = live_copy()
-        merged = update.merge(live, DEFINITION, "definition")
-        self.assertFalse(update.differs(live, merged))
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertFalse(refresh.differs(live, merged))
 
     def test_gateway_defaults_in_endpoints_are_ignored(self) -> None:
         live = live_copy()
         live["endpoints"][0]["tls"] = ""
-        merged = update.merge(live, DEFINITION, "definition")
-        self.assertFalse(update.differs(live, merged))
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertFalse(refresh.differs(live, merged))
 
     def test_merge_keeps_live_metadata_and_refreshes_fields(self) -> None:
         live = live_copy(description="Old.")
-        merged = update.merge(live, DEFINITION, "definition")
-        self.assertTrue(update.differs(live, merged))
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertTrue(refresh.differs(live, merged))
         self.assertEqual(merged["resource_version"], "7")
         self.assertEqual(merged["description"], "Test profile.")
 
     def test_missing_field_in_definition_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "no 'binaries'"):
-            update.merge(live_copy(), {"description": "x", "endpoints": []}, "d.yaml")
+            refresh.merge(live_copy(), {"description": "x", "endpoints": []}, "d.yaml")
 
     def test_widening_reports_new_hosts_binaries_and_access(self) -> None:
         live = live_copy(
@@ -105,7 +106,7 @@ class MergeTests(unittest.TestCase):
                 {"host": "new.example.com", "port": 443},
             ],
         )
-        notes = update.widening(live, update.merge(live, definition, "d"))
+        notes = refresh.widening(live, refresh.merge(live, definition, "d"))
         self.assertEqual(
             notes,
             [
@@ -117,7 +118,7 @@ class MergeTests(unittest.TestCase):
 
     def test_diff_has_no_noise_when_only_one_line_changes(self) -> None:
         live = live_copy(description="Old.")
-        diff = update.unified_diff(live, update.merge(live, DEFINITION, "d"))
+        diff = refresh.unified_diff(live, refresh.merge(live, DEFINITION, "d"))
         changed = [line for line in diff.splitlines() if line[:1] in "+-"]
         self.assertEqual(len(changed), 4)  # two headers, one removed, one added
 

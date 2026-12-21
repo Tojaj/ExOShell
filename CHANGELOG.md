@@ -6,6 +6,13 @@ All notable changes are recorded here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Provider commands share one core in `exoshell.providers` (OpenShell gateway,
+  profile definitions, refresh logic and prompting) instead of importing each
+  other's helpers. No change to flags or prompts, except that Ctrl-C at a
+  `providers setup` menu now aborts instead of ending the menu.
+
 ### Added
 
 - `exoshell` command line with `agent`, `doctor`, `update`, `uninstall`,

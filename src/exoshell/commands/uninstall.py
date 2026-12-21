@@ -24,7 +24,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from exoshell import images, state
-from exoshell.commands import providers_setup as setup
+from exoshell.providers import definitions
+from exoshell.providers.gateway import Gateway, GatewayError
+from exoshell.providers.ui import prompter_for
 
 
 @dataclass
@@ -83,16 +85,16 @@ def find_sandboxes() -> list[str]:
 
 def find_providers(profile_ids: set[str]) -> list[str]:
     try:
-        providers = setup.list_providers()
-    except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
+        providers = Gateway().instances()
+    except (OSError, GatewayError):
         return []
-    return sorted(p["name"] for p in providers if p["type"] in profile_ids)
+    return sorted(p.name for p in providers if p.type in profile_ids)
 
 
 def find_profiles(profile_ids: set[str]) -> list[str]:
     try:
-        return sorted(setup.list_imported_profiles() & profile_ids)
-    except SystemExit:
+        return sorted(Gateway().imported_profile_ids() & profile_ids)
+    except (OSError, GatewayError):
         return []
 
 
@@ -127,8 +129,7 @@ def remove_state_file(path: str) -> bool:
 
 
 def build_groups() -> list[Group]:
-    definitions = setup.load_profiles()
-    ids = set(definitions)
+    ids = set(definitions.load_profiles())
     return [
         Group(
             "sandboxes created by the launcher",
@@ -196,7 +197,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if group.sensitive and args.yes and not args.include_providers:
             print("  kept (holds credentials; add --include-providers to remove)")
             continue
-        if not setup.confirm(f"remove these {group.title}", args.yes):
+        if not prompter_for(args.yes).confirm(f"remove these {group.title}"):
             print("  kept")
             continue
         for item in group.items:

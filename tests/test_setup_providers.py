@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import json
 import os
 import subprocess
@@ -9,13 +8,13 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import yaml
-from support import ROOT, load_module
+from support import ROOT
+
+from exoshell.providers import definitions
 
 SCRIPT = ROOT / "src/exoshell/commands/providers_setup.py"
-setup = load_module("setup_providers", SCRIPT)
 
 FAKE_OPENSHELL = textwrap.dedent(f"""\
     #!{sys.executable}
@@ -85,7 +84,7 @@ class HelperTests(unittest.TestCase):
         ):
             with self.subTest(profile_id=profile_id, taken=taken):
                 self.assertEqual(
-                    setup.default_instance_name(profile_id, taken), expected
+                    definitions.default_instance_name(profile_id, taken), expected
                 )
 
     def test_credential_slots_use_aliases_and_skip_unusable_entries(self) -> None:
@@ -99,10 +98,10 @@ class HelperTests(unittest.TestCase):
             ]
         }
         self.assertEqual(
-            setup.credential_slots(profile),
+            definitions.credential_slots(profile),
             [("Key", ["A", "B"]), ("token", ["token"])],
         )
-        self.assertEqual(setup.credential_slots({}), [])
+        self.assertEqual(definitions.credential_slots({}), [])
 
     def test_discovery_slots_derive_environment_names(self) -> None:
         profile = {
@@ -119,7 +118,7 @@ class HelperTests(unittest.TestCase):
             }
         }
         self.assertEqual(
-            setup.discovery_slots(profile),
+            definitions.discovery_slots(profile),
             [
                 ("token", ["TOKEN"]),
                 ("API_KEY", ["API_KEY"]),
@@ -130,7 +129,7 @@ class HelperTests(unittest.TestCase):
         )
         for profile in ({}, {"discovery": []}, {"discovery": {"credentials": "x"}}):
             with self.subTest(profile=profile):
-                self.assertEqual(setup.discovery_slots(profile), [])
+                self.assertEqual(definitions.discovery_slots(profile), [])
 
     def test_required_defaults_to_true(self) -> None:
         profile = {
@@ -139,9 +138,9 @@ class HelperTests(unittest.TestCase):
                 {"name": "needed", "description": "Needed"},
             ]
         }
-        self.assertFalse(setup.is_required(profile, "optional"))
-        self.assertTrue(setup.is_required(profile, "Needed"))
-        self.assertTrue(setup.is_required(profile, "unknown"))
+        self.assertFalse(definitions.is_required(profile, "optional"))
+        self.assertTrue(definitions.is_required(profile, "Needed"))
+        self.assertTrue(definitions.is_required(profile, "unknown"))
 
     def test_load_profiles_skips_invalid_files_and_duplicates(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -151,86 +150,30 @@ class HelperTests(unittest.TestCase):
             (directory / "c.yaml").write_text("id: [\n")
             (directory / "d.yaml").write_text("name: no-id\n")
             (directory / "e.txt").write_text("id: ignored\n")
-            with mock.patch.object(sys, "stderr", new_callable=io.StringIO) as stderr:
-                profiles = setup.load_profiles(directory)
+            warnings: list[str] = []
+            profiles = definitions.load_profiles(directory, warnings.append)
             self.assertEqual(list(profiles), ["first"])
-            self.assertEqual(profiles["first"]["path"], directory / "a.yaml")
+            self.assertEqual(profiles["first"].path, directory / "a.yaml")
             for name in ("b.yaml", "c.yaml", "d.yaml"):
-                self.assertIn(name, stderr.getvalue())
-            with (
-                mock.patch.object(sys, "stderr", new_callable=io.StringIO),
-                self.assertRaises(SystemExit),
-            ):
-                setup.load_profiles(directory / "missing")
+                self.assertTrue(any(name in w for w in warnings), name)
+            with self.assertRaises(definitions.DefinitionError):
+                definitions.load_profiles(directory / "missing")
 
     def test_every_shipped_profile_has_a_usable_create_mode(self) -> None:
-        profiles = setup.load_profiles(ROOT / "provider-profiles")
+        profiles = definitions.load_profiles(ROOT / "provider-profiles")
         self.assertEqual(
             len(profiles), len(list((ROOT / "provider-profiles").glob("*.yaml")))
         )
         for profile_id, entry in profiles.items():
-            profile = entry["profile"]
+            profile = entry.profile
             with self.subTest(profile=profile_id):
                 if profile.get("credentials"):
-                    slots = setup.credential_slots(profile)
+                    slots = definitions.credential_slots(profile)
                     self.assertEqual(len(slots), len(profile["credentials"]))
                     for _, env_vars in slots:
                         self.assertTrue(all(name.strip() for name in env_vars))
                 elif profile.get("discovery"):
-                    self.assertTrue(setup.discovery_slots(profile))
-
-    def test_imported_profiles_from_json_shapes_and_text_table(self) -> None:
-        for stdout, expected in (
-            ('{"profiles": [{"id": "a"}, {"name": "b"}]}', {"a", "b"}),
-            ('["a", {"profile_id": "b"}]', {"a", "b"}),
-            ('{"a": {"id": "a"}, "b": {"id": "b"}}', {"a", "b"}),
-        ):
-            with (
-                self.subTest(stdout=stdout),
-                mock.patch.object(
-                    setup.subprocess,
-                    "run",
-                    return_value=mock.Mock(returncode=0, stdout=stdout),
-                ),
-            ):
-                self.assertEqual(setup.list_imported_profiles(), expected)
-        table = mock.Mock(returncode=0, stdout="ID  NAME\na  A\n\nb  B\n")
-        with mock.patch.object(
-            setup.subprocess,
-            "run",
-            side_effect=[mock.Mock(returncode=1, stdout=""), table],
-        ):
-            self.assertEqual(setup.list_imported_profiles(), {"a", "b"})
-
-    def test_list_providers_follows_pages_and_rejects_loops(self) -> None:
-        def page(providers, token):
-            return mock.Mock(
-                stdout=json.dumps({"providers": providers, "next_page_token": token})
-            )
-
-        first = [{"name": "one", "type": "t"}]
-        second = [{"name": "two", "type": "t"}]
-        with mock.patch.object(
-            setup.subprocess, "run", side_effect=[page(first, "n"), page(second, "")]
-        ) as execute:
-            self.assertEqual(setup.list_providers(), first + second)
-        self.assertEqual(execute.call_args.args[0][-2:], ["--page-token", "n"])
-        with (
-            mock.patch.object(
-                setup.subprocess,
-                "run",
-                side_effect=[page(first, "n"), page(second, "n")],
-            ),
-            self.assertRaises(ValueError),
-        ):
-            setup.list_providers()
-        with (
-            mock.patch.object(
-                setup.subprocess, "run", return_value=page([{"name": 1}], "")
-            ),
-            self.assertRaises(TypeError),
-        ):
-            setup.list_providers()
+                    self.assertTrue(definitions.discovery_slots(profile))
 
 
 class NonInteractiveRunTests(unittest.TestCase):
