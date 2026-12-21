@@ -15,7 +15,7 @@ class NeedsInput(Exception):
 class Prompter(Protocol):
     def info(self, message: str) -> None: ...
     def warn(self, message: str) -> None: ...
-    def confirm(self, question: str) -> bool: ...
+    def confirm(self, question: str, default: bool = False) -> bool: ...
     def choose(self, title: str, options: list[str]) -> int | None: ...
     def text(self, prompt: str) -> str: ...
     def secret(self, label: str) -> str: ...
@@ -31,8 +31,10 @@ class TerminalPrompter:
 
         print(message, file=sys.stderr)
 
-    def confirm(self, question: str) -> bool:
-        return self.text(f"{question}? [y/N] ").lower() in {"y", "yes"}
+    def confirm(self, question: str, default: bool = False) -> bool:
+        hint = "[Y/n]" if default else "[y/N]"
+        answer = self.text(f"{question}? {hint} ").lower()
+        return default if not answer else answer in {"y", "yes"}
 
     def choose(self, title: str, options: list[str]) -> int | None:
         """Numbered menu; None when the answer is empty (finish)."""
@@ -68,7 +70,7 @@ class TerminalPrompter:
 class AssumeYesPrompter(TerminalPrompter):
     """Answers yes to every confirmation and refuses to ask anything else."""
 
-    def confirm(self, question: str) -> bool:
+    def confirm(self, question: str, default: bool = False) -> bool:
         print(f"{question} (--yes, proceeding)")
         return True
 

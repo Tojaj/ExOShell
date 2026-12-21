@@ -232,7 +232,7 @@ class CommandTests(unittest.TestCase):
         code, out, err = self.run_command("stauts")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("'stauts' is not a subcommand", err)
-        self.assertIn("setup", err)
+        self.assertIn("add", err)
 
     def test_known_selection(self) -> None:
         code, out, _ = self.run_command("mail")
@@ -258,7 +258,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("profile directory not found", err.getvalue())
 
     def test_help_lists_subcommands(self) -> None:
-        self.assertIn("setup", providers_status.build_parser().epilog)
+        self.assertIn("add", providers_status.build_parser().epilog)
         self.assertNotIn("status", providers_status.build_parser().epilog)
 
 
@@ -304,7 +304,7 @@ class DoctorAndCompletionTests(unittest.TestCase):
             completion, "profile_ids", return_value=["exoshell-github-cli"]
         ):
             got = completion.candidates(["providers", ""])
-            self.assertIn("setup", got)
+            self.assertIn("add", got)
             self.assertIn("rotate", got)
             self.assertIn("exoshell-github-cli", got)
             self.assertEqual(

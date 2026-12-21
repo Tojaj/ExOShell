@@ -48,18 +48,18 @@ class CliTests(unittest.TestCase):
         self.assertIn("providers status", names)
         self.assertEqual(cli.find_command(["providers"])[0].name, "providers")
         self.assertEqual(
-            cli.find_command(["providers", "setup", "-y"])[0].name, "providers setup"
+            cli.find_command(["providers", "add", "-y"])[0].name, "providers add"
         )
 
     def test_dispatch_passes_remaining_arguments_and_status(self) -> None:
         seen: list[list[str]] = []
         fake = types.SimpleNamespace(main=lambda argv: seen.append(list(argv)) or 7)
-        table = (Command("providers setup", "x", "fake.setup"),)
+        table = (Command("providers add", "x", "fake.add"),)
         with (
             mock.patch.object(cli, "COMMANDS", table),
-            mock.patch.dict(sys.modules, {"fake.setup": fake}),
+            mock.patch.dict(sys.modules, {"fake.add": fake}),
         ):
-            status, _, _ = run("providers", "setup", "--yes", "id")
+            status, _, _ = run("providers", "add", "--yes", "id")
         self.assertEqual((status, seen), (7, [["--yes", "id"]]))
 
     def test_every_registered_module_has_main_and_unique_names(self) -> None:

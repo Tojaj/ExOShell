@@ -74,6 +74,14 @@ read-only. `-publish` is reserved for future publishing profiles.
 
 ## Provider lifecycle
 
+Use `exoshell providers add PROFILE_ID` to lint and import a profile and create
+an instance in one step. It reads each credential from the environment variable
+the profile names (asking you to confirm it) or prompts for it without echo.
+With `-y` it never prompts and takes secrets from the environment only; a
+profile that already has an instance is skipped. Pass `--name` to choose the
+instance name, or no ID to pick from a menu. The commands below are the manual
+equivalent.
+
 Use the [secret rotation helper](rotate-provider-secrets.md) to replace stored
 credentials on an existing provider instance.
 
