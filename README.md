@@ -52,10 +52,10 @@ assemble one yourself.
 | **Baseline policies** | Filesystem, process, and network rules to start from, with provider endpoints enforced. |
 | **A customization seam** | Site-specific images, policies, and profiles live in [a separate repository](docs/customize/index.md), so this one stays portable. |
 
-### What the launcher sets up for you
+### What ExOShell wires up for you
 
-- **Your Git identity.** Commits made in the sandbox carry your host `user.name`
-  and `user.email`, with no setup inside the sandbox.
+- **Your Git identity.** Commits made in the sandbox carry the `user.name` and
+  `user.email` from your project's Git config, with no setup inside the sandbox.
 - **Your skills and instructions.** Pull in your own agent skills and guidance
   files, or add a line of instruction text, for every session.
 - **Forges.** GitHub and GitLab through `gh`, `glab`, and Git over HTTPS, with
@@ -63,8 +63,11 @@ assemble one yourself.
 - **Google Workspace.** The `gws` CLI, using OAuth credentials that stay out of
   the sandbox.
 - **Atlassian.** Jira and Confluence through the Atlassian Rovo MCP server.
-- **Web search and packages.** Tavily search, plus opt-in npm, PyPI, Go, Cargo,
-  APT, and container registries.
+- **Web search.** Tavily search, selected automatically in OpenCode when you
+  attach the provider.
+- **Ready-made provider profiles** for opt-in, read-only access to npm, PyPI,
+  Go, Cargo, APT, and container registries. These are policy and credential
+  profiles you attach, not launcher logic.
 
 See [integrations](docs/integrations/index.md) for setup.
 
