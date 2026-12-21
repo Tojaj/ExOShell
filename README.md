@@ -52,6 +52,22 @@ assemble one yourself.
 | **Baseline policies** | Filesystem, process, and network rules to start from, with provider endpoints enforced. |
 | **A customization seam** | Site-specific images, policies, and profiles live in [a separate repository](docs/customize/index.md), so this one stays portable. |
 
+### What the launcher sets up for you
+
+- **Your Git identity.** Commits made in the sandbox carry your host `user.name`
+  and `user.email`, with no setup inside the sandbox.
+- **Your skills and instructions.** Pull in your own agent skills and guidance
+  files, or add a line of instruction text, for every session.
+- **Forges.** GitHub and GitLab through `gh`, `glab`, and Git over HTTPS, with
+  credentials kept behind placeholders.
+- **Google Workspace.** The `gws` CLI, using OAuth credentials that stay out of
+  the sandbox.
+- **Atlassian.** Jira and Confluence through the Atlassian Rovo MCP server.
+- **Web search and packages.** Tavily search, plus opt-in npm, PyPI, Go, Cargo,
+  APT, and container registries.
+
+See [integrations](docs/integrations/index.md) for setup.
+
 ## What you get per session
 
 - Only the project you choose is mounted, or a larger source tree if you opt in.
