@@ -13,6 +13,10 @@ pre-commit run --all-files --show-diff-on-failure
 pre-commit run gitleaks-checkout --all-files --hook-stage manual
 ```
 
+To run any `exoshell` command from the checkout without installing it, use
+`bin/exoshell`, for example `bin/exoshell providers update --check`. An editable
+install (`uv tool install -e .` or `pip install -e .`) gives the real command.
+
 Checks are configured in [`.pre-commit-config.yaml`](.pre-commit-config.yaml).
 The first run downloads tools. Some hooks modify files; review the changes and
 rerun until all checks pass. Keep the virtual environment active so actionlint

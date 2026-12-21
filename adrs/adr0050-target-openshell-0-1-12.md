@@ -58,7 +58,7 @@ ExOShell bearer profiles already declare `auth_style: bearer` +
 `header_name: authorization`; `header` profiles declare `x-api-key`. Registry
 profiles carry no credentials (anonymous reads). Tavily assumes Bearer in
 `Authorization` (verify live; body would need `request_body_credential_rewrite`
-per `provider-gws-cli.yaml`). `scripts/update-provider-profiles.sh` refreshes
+per `provider-gws-cli.yaml`). `exoshell providers update` (formerly `scripts/update-provider-profiles.sh`) refreshes
 only `description`/`endpoints`/`binaries` — credential/`auth_style` changes need
 manual export/edit/update. Launcher passes no `--gateway`/`--workspace`, uses no
 SSH, and keeps default create retry.

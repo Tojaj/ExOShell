@@ -29,7 +29,7 @@ Create-command selection per profile (agreed in design review):
 
 This module is structured with cmd_import()/cmd_create() subcommand-ready
 helpers so the future rotation/update-profile merge can move in without a
-rewrite; update-provider-profiles.sh is left untouched for now.
+rewrite; `exoshell providers update` shares its helpers.
 """
 
 from __future__ import annotations
@@ -109,7 +109,7 @@ def list_imported_profiles() -> set[str]:
     """Return the set of imported provider-profile IDs.
 
     Prefers `provider profile list -o json`; falls back to the text-table
-    parsing used by scripts/update-provider-profiles.sh.
+    parsing used by the former update script.
     """
     # JSON attempt first.
     result = subprocess.run(
