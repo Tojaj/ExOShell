@@ -100,7 +100,15 @@ and create your first provider.
 
 ## Usage
 
-Once configured:
+Once configured, run the launcher from the project you want to work on. With
+no path it uses your current directory as the project:
+
+```bash
+cd /path/to/project
+/path/to/ExOShell/run-exoshell-agent.sh
+```
+
+Or pass the project explicitly, and pick an agent:
 
 ```bash
 ./run-exoshell-agent.sh /path/to/project
@@ -109,8 +117,10 @@ Once configured:
 ./run-exoshell-agent.sh --help
 ```
 
-Edits to the mounted project persist; sandbox and agent state are discarded on
-exit. See [Daily use](docs/guide/run-an-agent.md) for options.
+The script can be called from anywhere by its full path, so a shell alias or a
+symlink on your `PATH` works well. Edits to the mounted project persist;
+sandbox and agent state are discarded on exit. See
+[Daily use](docs/guide/run-an-agent.md) for options.
 
 ## Explore
 
