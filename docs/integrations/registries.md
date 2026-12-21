@@ -24,7 +24,10 @@ access. Follow the profile links for their exact endpoint and executable rules.
 Choose a tab and run its commands for each ecosystem your project needs. These
 profiles require no credentials; omit credential and discovery flags.
 
-Quick setup: `exoshell providers add <id>` with the ID from the table above does all of this in one step. The tabs show the manual equivalent with the `openshell` CLI.
+!!! tip "Quick setup"
+    `exoshell providers add <id>` with the ID from the table above does all of
+    this in one step. The tabs show the manual equivalent with the `openshell`
+    CLI.
 
 === "npm"
 
