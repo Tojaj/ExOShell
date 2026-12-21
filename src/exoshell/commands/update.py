@@ -13,7 +13,8 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 
-from exoshell.commands import image, providers_setup, providers_update
+from exoshell.commands import image, providers_sync
+from exoshell.providers.ui import prompter_for
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,8 +44,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     status = 0
     if not args.no_image:
-        if providers_setup.confirm(
-            "rebuild the local image (pulls the base image)", args.yes
+        if prompter_for(args.yes).confirm(
+            "rebuild the local image (pulls the base image)"
         ):
             result = image.main([])
             print("image: done" if result == 0 else f"image: failed (exit {result})")
@@ -52,8 +53,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             print("image: skipped")
     if not args.no_providers:
-        if providers_setup.confirm("refresh imported provider profiles", args.yes):
-            result = providers_update.main(["--yes"] if args.yes else [])
+        if prompter_for(args.yes).confirm("refresh imported provider profiles"):
+            result = providers_sync.main(["--yes"] if args.yes else [])
             print(
                 "providers: done"
                 if result == 0

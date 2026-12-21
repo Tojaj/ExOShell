@@ -26,8 +26,7 @@ nav = [
     { "Google Workspace OAuth" = "integrations/google-workspace.md" },
     { "Atlassian Rovo MCP" = "integrations/atlassian.md" },
     { "Tavily web search" = "integrations/web-search.md" },
-    { "Update provider profiles" = "integrations/update-provider-profiles.md" },
-    { "Rotate provider secrets" = "integrations/rotate-provider-secrets.md" },
+    { "Manage providers" = "integrations/manage-providers.md" },
   ] },
   { "Customize" = [
     { "Overview" = "customize/index.md" },

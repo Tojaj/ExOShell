@@ -166,7 +166,7 @@ class UpdateTests(unittest.TestCase):
         with (
             mock.patch.object(update.image, "main", return_value=0) as build,
             mock.patch.object(
-                update.providers_update, "main", return_value=0
+                update.providers_sync, "main", return_value=0
             ) as profiles,
             mock.patch("builtins.input", side_effect=list(answers)),
             redirect_stdout(io.StringIO()),
@@ -194,7 +194,7 @@ class UpdateTests(unittest.TestCase):
         with (
             mock.patch.object(update.image, "main", return_value=3),
             mock.patch.object(
-                update.providers_update, "main", return_value=0
+                update.providers_sync, "main", return_value=0
             ) as profiles,
             redirect_stdout(io.StringIO()),
         ):

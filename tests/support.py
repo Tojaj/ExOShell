@@ -61,3 +61,37 @@ def image_helper_command(workspace: str | Path) -> list[str]:
         str(workspace),
         str(IMAGE_HELPER),
     ]
+
+
+class FakePrompter:
+    """Scripted answers for flow tests; records what was asked."""
+
+    interactive = True
+
+    def __init__(self, answers: list[Any], secrets: list[str] | None = None) -> None:
+        self.answers = list(answers)
+        self.secrets = list(secrets or [])
+        self.asked: list[str] = []
+        self.messages: list[str] = []
+
+    def info(self, message: str) -> None:
+        self.messages.append(message)
+
+    warn = info
+
+    def confirm(self, question: str, default: bool = False) -> bool:
+        self.asked.append(question)
+        answer = self.answers.pop(0)
+        return default if answer is None else answer
+
+    def choose(self, title: str, options: list[str]) -> int | None:
+        self.asked.append(title + ": " + ", ".join(options))
+        return self.answers.pop(0)
+
+    def text(self, prompt: str) -> str:
+        self.asked.append(prompt)
+        return self.answers.pop(0)
+
+    def secret(self, label: str) -> str:
+        self.asked.append(label)
+        return self.secrets.pop(0)

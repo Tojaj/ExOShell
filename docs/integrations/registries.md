@@ -24,6 +24,11 @@ access. Follow the profile links for their exact endpoint and executable rules.
 Choose a tab and run its commands for each ecosystem your project needs. These
 profiles require no credentials; omit credential and discovery flags.
 
+!!! tip "Quick setup"
+    `exoshell providers add <id>` with the ID from the table above does all of
+    this in one step. The tabs show the manual equivalent with the `openshell`
+    CLI.
+
 === "npm"
 
     ```bash
@@ -105,7 +110,7 @@ profiles require no credentials; omit credential and discovery flags.
       --type exoshell-nvcr-registry-ro
     ```
 
-For an already-imported profile, follow [Update provider profiles](update-provider-profiles.md).
+For an already-imported profile, follow [Manage providers](manage-providers.md#sync-provider-profiles).
 
 ## Attach instances to a session
 

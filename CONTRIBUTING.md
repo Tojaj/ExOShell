@@ -14,7 +14,7 @@ pre-commit run gitleaks-checkout --all-files --hook-stage manual
 ```
 
 To run any `exoshell` command from the checkout without installing it, use
-`bin/exoshell`, for example `bin/exoshell providers update --check`. An editable
+`bin/exoshell`, for example `bin/exoshell providers sync --check`. An editable
 install (`uv tool install -e .` or `pip install -e .`) gives the real command.
 
 Checks are configured in [`.pre-commit-config.yaml`](.pre-commit-config.yaml).
@@ -129,6 +129,26 @@ pre-commit hooks, and GitHub Actions are outside this update configuration.
 Updates require manual review and merging. Require a successful strict build
 and preview the site with the proposed version before merging, including
 navigation, search, light/dark mode, narrow screens, and code tabs.
+
+## Releasing
+
+One-time setup: add a pending trusted publisher on PyPI for project `exoshell`
+(owner `Tojaj`, repository `ExOShell`, workflow `release.yaml`, environment
+`pypi`) and create the GitHub environment `pypi`.
+
+For each release:
+
+1. Open a release PR that sets `__version__` in `src/exoshell/__init__.py` to
+   the final `X.Y.Z` and moves the `CHANGELOG.md` entries under that version.
+2. Merge it, then tag the merge commit and push the tag: `git tag vX.Y.Z` and
+   `git push origin vX.Y.Z`.
+3. Watch the `release` workflow. It checks the tag against the version
+   (`scripts/check-release-version.py`), builds and smoke-tests the wheel,
+   pushes the `X.Y.Z` and `latest` images, publishes to PyPI, and creates the
+   GitHub release. See [ADR-0067](adrs/adr0067-release-workflow-and-versioning.md).
+
+A published PyPI version cannot be replaced; fix forward with a new patch
+version.
 
 ## Commit messages
 

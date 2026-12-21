@@ -23,17 +23,17 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(completion.candidates(["--v"]), ["--version"])
 
     def test_group_subcommands(self) -> None:
-        self.assertEqual(
-            completion.candidates(["providers", ""]), ["rotate", "setup", "update"]
-        )
-        self.assertEqual(completion.candidates(["providers", "up"]), ["update"])
+        got = completion.candidates(["providers", ""])
+        self.assertEqual(got[:4], ["add", "remove", "rotate", "status"])
+        self.assertIn("exoshell-github-cli", got)  # profile IDs follow
+        self.assertEqual(completion.candidates(["providers", "sy"]), ["sync"])
 
     def test_options_come_from_the_command_parser(self) -> None:
-        options = completion.candidates(["providers", "update", "--"])
+        options = completion.candidates(["providers", "sync", "--"])
         self.assertIn("--check", options)
         self.assertIn("--yes", options)
         self.assertEqual(
-            completion.candidates(["providers", "update", "--c"]), ["--check"]
+            completion.candidates(["providers", "sync", "--c"]), ["--check"]
         )
 
     def test_option_choices_are_suggested(self) -> None:
@@ -43,7 +43,7 @@ class CompletionTests(unittest.TestCase):
         )
 
     def test_profile_ids_complete_positionals(self) -> None:
-        ids = completion.candidates(["providers", "update", "exoshell-gith"])
+        ids = completion.candidates(["providers", "sync", "exoshell-gith"])
         self.assertEqual(ids, ["exoshell-github-cli"])
 
     def test_free_form_values_give_no_candidates(self) -> None:
@@ -54,7 +54,10 @@ class CompletionTests(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             status = cli.main(["__complete", "--", "providers", ""])
-        self.assertEqual((status, out.getvalue()), (0, "rotate\nsetup\nupdate\n"))
+        self.assertEqual(status, 0)
+        self.assertEqual(
+            out.getvalue().splitlines()[:4], ["add", "remove", "rotate", "status"]
+        )
 
     def test_completion_script_registers_the_function(self) -> None:
         out = io.StringIO()
@@ -215,6 +218,18 @@ class UninstallTests(unittest.TestCase):
         with mock.patch.object(uninstall, "_delete", return_value=False):
             status, _, _ = self.run_main("--yes")
         self.assertEqual(status, 1)
+
+    def test_oauth_state_is_listed_and_removed_with_its_directories(self) -> None:
+        oauth_file = state.state_dir() / "oauth" / "atlassian-mcp.json"
+        oauth_file.parent.mkdir(parents=True)
+        oauth_file.write_text("{}")
+        _, out, _ = self.run_main("--dry-run")
+        self.assertIn("atlassian-mcp.json", out)
+        self.run_main("--yes")
+        self.assertTrue(oauth_file.exists())  # holds a refresh token: kept with --yes
+        self.run_main("--yes", "--include-providers")
+        self.assertFalse(oauth_file.exists())
+        self.assertFalse(state.state_dir().exists())  # emptied, so removed too
 
     def test_user_configuration_is_never_touched(self) -> None:
         config = self.root / "config" / "exoshell"

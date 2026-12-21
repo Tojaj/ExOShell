@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Command:
-    """A named command, possibly in a group (``providers setup``)."""
+    """A named command, possibly in a group (``providers add``)."""
 
     name: str
     summary: str
@@ -45,9 +45,19 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.image",
     ),
     Command(
-        "providers setup",
-        "import provider profiles and create providers",
-        "exoshell.commands.providers_setup",
+        "providers",
+        "show provider status and what to fix",
+        "exoshell.commands.providers_status",
+    ),
+    Command(
+        "providers status",
+        "same as `providers`",
+        "exoshell.commands.providers_status",
+    ),
+    Command(
+        "providers add",
+        "import provider profiles as needed and create providers",
+        "exoshell.commands.providers_add",
     ),
     Command(
         "providers rotate",
@@ -55,8 +65,13 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.providers_rotate",
     ),
     Command(
-        "providers update",
-        "refresh imported provider profiles from the definitions",
-        "exoshell.commands.providers_update",
+        "providers remove",
+        "delete provider instances (revoking OAuth where used)",
+        "exoshell.commands.providers_remove",
+    ),
+    Command(
+        "providers sync",
+        "bring imported provider profiles up to date",
+        "exoshell.commands.providers_sync",
     ),
 )

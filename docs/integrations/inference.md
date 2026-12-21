@@ -5,6 +5,11 @@ are relative to it. Blocks marked as sandbox commands run inside a sandbox.*
 
 ## Codex CLI
 
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-codex-cli` lints, imports and creates the
+    provider, and prompts for any credential. The commands below are the manual
+    equivalent with the `openshell` CLI.
+
 `exoshell-codex-cli` runs Codex with an OpenAI API key, rather than ChatGPT OAuth. It
 allows unresolved provider placeholders in inference request bodies so a
 credential from another provider is never substituted into a conversation sent
@@ -44,6 +49,11 @@ exoshell agent --policy policies/policy.yaml --agent codex --provider exoshell-c
 
 ## Claude Code CLI
 
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-claude-code-cli` lints, imports and creates
+    the provider, and prompts for any credential. The commands below are the
+    manual equivalent with the `openshell` CLI.
+
 `exoshell-claude-code-cli` supplies an Anthropic API key to Claude Code. Inference
 request bodies can contain opaque placeholders from other providers, so the
 native body classifier forwards valid placeholders unchanged. Only the
@@ -76,6 +86,11 @@ exoshell agent --policy policies/policy.yaml --agent claude --provider exoshell-
 
 ## Claude Code subscription (setup token)
 
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-claude-code-subscription` lints, imports
+    and creates the provider, and prompts for any credential. The commands below
+    are the manual equivalent with the `openshell` CLI.
+
 `exoshell-claude-code-subscription` runs Claude Code on a Claude Pro, Max,
 Ultra, Team, or Enterprise subscription instead of a Console API key. The
 credential is the long-lived token printed by `claude setup-token`, intended
@@ -90,7 +105,7 @@ browser approval yourself. The command prints the token once and saves it
 nowhere, so copy it straight into the provider creation prompt. Keep it out of
 shell history, configuration files, and command-line literals, and treat it
 like an API key: rotate or revoke it with the
-[secret rotation helper](rotate-provider-secrets.md) if it may have leaked.
+[secret rotation helper](manage-providers.md#rotate-provider-secrets) if it may have leaked.
 
 Claude Code does not need to be installed on the gateway host. If it is not
 installed there, run `setup-token` ephemerally from the already-built ExOShell
@@ -171,6 +186,11 @@ credential denial. Never use a real credential for this test.
 
 ## OpenCode with OpenRouter
 
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-opencode-openrouter` lints, imports and
+    creates the provider, and prompts for any credential. The commands below are
+    the manual equivalent with the `openshell` CLI.
+
 `exoshell-opencode-openrouter` supplies an OpenRouter API key to OpenCode. It is the
 default OpenCode provider in the example launcher configuration.
 
@@ -204,6 +224,11 @@ smoke tests. See [ADR-0040](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr
 
 ## OpenCode with OpenAI
 
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-opencode-openai` lints, imports and creates
+    the provider, and prompts for any credential. The commands below are the
+    manual equivalent with the `openshell` CLI.
+
 `exoshell-opencode-openai` supplies an OpenAI API key to OpenCode. Use it when OpenCode
 should call OpenAI directly instead of OpenRouter.
 
@@ -227,6 +252,11 @@ Smoke test by launching OpenCode with this provider and selecting an OpenAI
 model supported by the image configuration.
 
 ## OpenCode with Anthropic
+
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-opencode-anthropic` lints, imports and
+    creates the provider, and prompts for any credential. The commands below are
+    the manual equivalent with the `openshell` CLI.
 
 `exoshell-opencode-anthropic` supplies an Anthropic API key to OpenCode. Use it when
 OpenCode should call Anthropic directly.

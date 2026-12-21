@@ -10,6 +10,11 @@ request bodies.
 
 ## Set up the provider
 
+!!! tip "Quick setup"
+    `exoshell providers add exoshell-gws-cli` imports the profile and reads the
+    credentials from an authorized host `gws`. The commands below are the manual
+    equivalent with the `openshell` CLI.
+
 ```bash
 openshell provider profile lint -f provider-profiles/provider-gws-cli.yaml
 openshell provider profile import -f provider-profiles/provider-gws-cli.yaml

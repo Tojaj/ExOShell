@@ -119,6 +119,26 @@ def check_stamp() -> list[Check]:
     return checks
 
 
+def check_providers() -> Check:
+    from exoshell.providers import definitions, status
+    from exoshell.providers.gateway import Gateway, GatewayError
+
+    try:
+        defs = definitions.load_profiles()
+        current = status.build_status(Gateway(), defs)
+    except (definitions.DefinitionError, GatewayError):
+        return Check(WARN, "providers", "could not read provider status")
+    summary = current.summary()
+    if summary:
+        return Check(
+            WARN,
+            "providers",
+            summary,
+            "run `exoshell providers` to see what to fix",
+        )
+    return Check(OK, "providers", "nothing to fix")
+
+
 def check_data() -> Check:
     existing = [str(d) for d in paths.data_dirs() if d.is_dir()]
     return Check(OK, "data dirs", ", ".join(existing) or "none found")
@@ -131,6 +151,7 @@ def run_checks() -> list[Check]:
         check_openshell,
         check_gateway,
         check_image,
+        check_providers,
         check_stamp,
         check_data,
     ]

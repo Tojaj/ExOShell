@@ -36,21 +36,30 @@ class CliTests(unittest.TestCase):
         self.assertIn("unknown command 'nope'", err)
 
     def test_group_without_subcommand_lists_the_group(self) -> None:
-        status, out, _ = run("providers")
+        status, out, _ = run("image")
         self.assertEqual(status, 2)
-        self.assertIn("providers setup", out)
+        self.assertIn("image build", out)
         self.assertNotIn("agent", out)
-        self.assertEqual(run("providers", "--help")[0], 0)
+        self.assertEqual(run("image", "--help")[0], 0)
+
+    def test_providers_is_a_command_and_a_group(self) -> None:
+        names = [command.name for command in COMMANDS]
+        self.assertIn("providers", names)
+        self.assertIn("providers status", names)
+        self.assertEqual(cli.find_command(["providers"])[0].name, "providers")
+        self.assertEqual(
+            cli.find_command(["providers", "add", "-y"])[0].name, "providers add"
+        )
 
     def test_dispatch_passes_remaining_arguments_and_status(self) -> None:
         seen: list[list[str]] = []
         fake = types.SimpleNamespace(main=lambda argv: seen.append(list(argv)) or 7)
-        table = (Command("providers setup", "x", "fake.setup"),)
+        table = (Command("providers add", "x", "fake.add"),)
         with (
             mock.patch.object(cli, "COMMANDS", table),
-            mock.patch.dict(sys.modules, {"fake.setup": fake}),
+            mock.patch.dict(sys.modules, {"fake.add": fake}),
         ):
-            status, _, _ = run("providers", "setup", "--yes", "id")
+            status, _, _ = run("providers", "add", "--yes", "id")
         self.assertEqual((status, seen), (7, [["--yes", "id"]]))
 
     def test_every_registered_module_has_main_and_unique_names(self) -> None:

@@ -28,7 +28,7 @@ exoshell update
 
 It asks before each step; `--yes` skips the questions (provider diffs are still
 printed), and `--no-image` or `--no-providers` skips a step. The steps are the
-same as running `exoshell image build` and `exoshell providers update` yourself.
+same as running `exoshell image build` and `exoshell providers sync` yourself.
 `update` rebuilds only the default image; if you built a customized one, rerun
 `exoshell image build` with your `--base-image` and `--tag`.
 

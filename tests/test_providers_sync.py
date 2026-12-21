@@ -15,7 +15,9 @@ from unittest import mock
 import yaml
 
 from exoshell import state
-from exoshell.commands import providers_update as update
+from exoshell.commands import providers_sync as update
+from exoshell.providers import flows, refresh
+from exoshell.providers.gateway import GatewayError, LintResult
 
 FAKE_OPENSHELL = textwrap.dedent(f"""\
     #!{sys.executable}
@@ -40,6 +42,8 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
         else:
             # Same data as stored, deliberately dumped in a different style.
             yaml.dump(live, sys.stdout, default_style='"', sort_keys=True)
+    elif arguments[:4] == ["provider", "list", "-o", "json"]:
+        print(json.dumps({{"providers": [], "next_page_token": ""}}))
     elif arguments[:3] == ["provider", "profile", "lint"]:
         pass
     elif arguments[:3] == ["provider", "profile", "update"]:
@@ -73,25 +77,25 @@ def live_copy(**changes: object) -> dict:
 class MergeTests(unittest.TestCase):
     def test_formatting_only_difference_is_not_a_change(self) -> None:
         live = live_copy()
-        merged = update.merge(live, DEFINITION, "definition")
-        self.assertFalse(update.differs(live, merged))
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertFalse(refresh.differs(live, merged))
 
     def test_gateway_defaults_in_endpoints_are_ignored(self) -> None:
         live = live_copy()
         live["endpoints"][0]["tls"] = ""
-        merged = update.merge(live, DEFINITION, "definition")
-        self.assertFalse(update.differs(live, merged))
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertFalse(refresh.differs(live, merged))
 
     def test_merge_keeps_live_metadata_and_refreshes_fields(self) -> None:
         live = live_copy(description="Old.")
-        merged = update.merge(live, DEFINITION, "definition")
-        self.assertTrue(update.differs(live, merged))
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertTrue(refresh.differs(live, merged))
         self.assertEqual(merged["resource_version"], "7")
         self.assertEqual(merged["description"], "Test profile.")
 
     def test_missing_field_in_definition_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "no 'binaries'"):
-            update.merge(live_copy(), {"description": "x", "endpoints": []}, "d.yaml")
+            refresh.merge(live_copy(), {"description": "x", "endpoints": []}, "d.yaml")
 
     def test_widening_reports_new_hosts_binaries_and_access(self) -> None:
         live = live_copy(
@@ -105,7 +109,7 @@ class MergeTests(unittest.TestCase):
                 {"host": "new.example.com", "port": 443},
             ],
         )
-        notes = update.widening(live, update.merge(live, definition, "d"))
+        notes = refresh.widening(live, refresh.merge(live, definition, "d"))
         self.assertEqual(
             notes,
             [
@@ -117,22 +121,24 @@ class MergeTests(unittest.TestCase):
 
     def test_diff_has_no_noise_when_only_one_line_changes(self) -> None:
         live = live_copy(description="Old.")
-        diff = update.unified_diff(live, update.merge(live, DEFINITION, "d"))
+        diff = refresh.unified_diff(live, refresh.merge(live, DEFINITION, "d"))
         changed = [line for line in diff.splitlines() if line[:1] in "+-"]
         self.assertEqual(len(changed), 4)  # two headers, one removed, one added
 
 
+def SUMMARY(updated, current, skipped, stale, failed) -> str:
+    return flows.SyncResult(updated, current, skipped, stale, failed).summary()
+
+
 class SummaryTests(unittest.TestCase):
     def test_lists_names_only_for_groups_needing_attention(self) -> None:
+        self.assertEqual(SUMMARY([], ["a", "b"], [], [], []), "summary: 2 up to date")
         self.assertEqual(
-            update.summary([], ["a", "b"], [], [], []), "summary: 2 up to date"
-        )
-        self.assertEqual(
-            update.summary(["u"], ["a"], ["s"], [], ["f", "g"]),
+            SUMMARY(["u"], ["a"], ["s"], [], ["f", "g"]),
             "summary: 1 up to date, 1 updated (u), 1 skipped (s), 2 failed (f, g)",
         )
         self.assertEqual(
-            update.summary([], [], [], ["x"], []),
+            SUMMARY([], [], [], ["x"], []),
             "summary: 0 up to date, 1 out of date (x)",
         )
 
@@ -244,6 +250,40 @@ class MainTests(unittest.TestCase):
         status, _, err = self.run_main("exoshell-test")
         self.assertEqual(status, 1)
         self.assertIn("could not export exoshell-test", err)
+
+    def test_missing_openshell_is_reported(self) -> None:
+        with mock.patch.dict(os.environ, {"PATH": "/nonexistent"}):
+            status, _, err = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn("not found", err)
+
+    def test_check_with_nothing_stale_exits_zero(self) -> None:
+        status, out, _ = self.run_main("--check")
+        self.assertEqual(status, 0)
+        self.assertIn("summary: 1 up to date", out)
+
+    def test_missing_profile_directory_is_an_error(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            status = update.main(["--profile-dir", "/nonexistent/dir"])
+        self.assertEqual(status, 1)
+        self.assertIn("profile directory not found", err.getvalue())
+
+    def test_lint_failure_and_update_failure_are_failures(self) -> None:
+        self.set_live({"exoshell-test": live_copy(description="Old.")})
+        gateway = mock.Mock(wraps=update.Gateway())
+        gateway.lint.return_value = LintResult(False, "bad")
+        with mock.patch.object(update, "Gateway", return_value=gateway):
+            status, out, _ = self.run_main("--yes")
+        self.assertEqual(status, 1)
+        self.assertIn("1 failed (exoshell-test)", out)
+        gateway = mock.Mock(wraps=update.Gateway())
+        gateway.update_profile.side_effect = GatewayError("update failed", "denied")
+        with mock.patch.object(update, "Gateway", return_value=gateway):
+            status, out, err = self.run_main("--yes")
+        self.assertEqual(status, 1)
+        self.assertIn("denied", out)
+        self.assertIn("update failed", err)
 
     def test_no_imported_profiles_is_an_error(self) -> None:
         self.set_live({})

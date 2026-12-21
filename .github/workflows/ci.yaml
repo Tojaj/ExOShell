@@ -169,21 +169,7 @@ jobs:
       - name: Check package metadata
         run: twine check --strict dist/*
       - name: Smoke-test the installed wheel
-        run: |
-          python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --no-cache-dir dist/*.whl
-          # Run from outside the checkout so only the installed package is used.
-          cd "$RUNNER_TEMP"
-          venv/bin/exoshell --help > /dev/null
-          venv/bin/python -I - <<'PY'
-          from exoshell import paths
-
-          assert not paths.is_source_checkout(), paths.BUNDLED_ROOT
-          assert paths.find_resource("policies", "policy.yaml")
-          assert paths.find_resource("policy-overlays", "github-push.yaml")
-          assert len(paths.list_resources("provider-profiles")) > 10
-          assert (paths.find_dir("sandboxes", "local-user") / "Dockerfile").is_file()
-          PY
+        run: python scripts/smoke-test-wheel.py dist/*.whl
 
   ci:
     name: CI
