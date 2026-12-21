@@ -93,6 +93,21 @@ def find_resource(kind: str, name: str, **options: object) -> Path | None:
     return list_resources(kind, name, **options).get(name)
 
 
+def find_relative_file(relative: Path, **options: object) -> Path | None:
+    """Find a data file by its relative path, such as ``policies/policy.yaml``.
+
+    Only plain relative paths are looked up; absolute paths and ``..`` never
+    leave the data directories.
+    """
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        return None
+    for directory in data_dirs(**options):  # type: ignore[arg-type]
+        candidate = directory / relative
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def find_dir(kind: str, name: str, **options: object) -> Path | None:
     """Return the highest-precedence directory ``<data dir>/<kind>/<name>``."""
     for directory in resource_dirs(kind, **options):

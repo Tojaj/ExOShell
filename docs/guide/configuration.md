@@ -96,8 +96,17 @@ Rebuild older images before using this feature.
 Select a policy with `--policy /path/to/policy.yaml` or the TOML `policy`
 setting. The launcher stops before provisioning if no policy is selected or
 the selected path does not exist or is not a regular file. For the portable
-baseline, pass the path to
-[`policies/policy.yaml`](https://github.com/Tojaj/ExOShell/blob/main/policies/policy.yaml) in your ExOShell checkout.
+baseline, use `--policy policies/policy.yaml`
+([the file](https://github.com/Tojaj/ExOShell/blob/main/policies/policy.yaml)).
+
+A relative policy path is resolved against the current directory (or the
+configuration file's directory). If no file is there, the launcher also looks in
+the ExOShell data directories: `~/.config/exoshell`, `/etc/exoshell`,
+`/usr/share/exoshell`, and the installed package. That is why
+`policies/policy.yaml` works from any directory after installing, and why your own
+`~/.config/exoshell/policies/policy.yaml` replaces the bundled one. Absolute
+paths, `~` paths and paths containing `..` are used exactly as given. A policy is
+still always selected explicitly.
 
 Explicit `--no-policy` clears any configured policy and lets OpenShell select
 one. This can select an environment or inherited image policy, including the

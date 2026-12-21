@@ -19,7 +19,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
-from exoshell import state
+from exoshell import paths, state
 
 CONTAINER_WORKSPACE = "/workspace"
 CONTAINER_HOME = "/sandbox"
@@ -223,6 +223,17 @@ def split_agent_args(argv: Sequence[str]) -> tuple[list[str], list[str]]:
 def _resolve_path(value: str | Path, base: Path) -> Path:
     path = Path(value).expanduser()
     return path if path.is_absolute() else base / path
+
+
+def _resolve_policy(value: str | Path, base: Path) -> Path:
+    """Resolve a policy path; a relative one that is missing is also looked up
+    in the ExOShell data directories (ADR-0066), so `policies/policy.yaml`
+    works from an installed package. A file at the given location wins."""
+    resolved = _resolve_path(value, base)
+    relative = Path(value)
+    if resolved.is_file() or relative.is_absolute() or str(value).startswith("~"):
+        return resolved
+    return paths.find_relative_file(relative) or resolved
 
 
 def _provider_list(value: Any, key: str) -> list[str]:
@@ -471,7 +482,8 @@ def load_config(path: Path, *, required: bool) -> dict[str, Any]:
             raise LauncherError(f"configuration key '{key}' must be a non-empty string")
 
     for key in PATH_KEYS & data.keys():
-        data[key] = _resolve_path(data[key], path.parent)
+        resolve = _resolve_policy if key == "policy" else _resolve_path
+        data[key] = resolve(data[key], path.parent)
     for key in ("skills", "instructions"):
         if key in data:
             data[key] = [_resolve_path(item, path.parent) for item in data[key]]
@@ -570,7 +582,8 @@ def resolve_settings(
         if getattr(args, f"no_{key}"):
             settings[key] = None
         elif getattr(args, key) is not None:
-            settings[key] = _resolve_path(getattr(args, key), cwd)
+            resolve = _resolve_policy if key == "policy" else _resolve_path
+            settings[key] = resolve(getattr(args, key), cwd)
 
     for key in ("github_host", "gitlab_host"):
         if getattr(args, f"no_{key}"):

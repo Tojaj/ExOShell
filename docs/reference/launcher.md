@@ -14,7 +14,7 @@ complete help, run `exoshell agent --help`.
 | `--config PATH` | — | Load exactly this configuration file |
 | `-v`, `--verbose` | — | Report configuration selection and effective settings |
 | `--image IMAGE` | `image` | Select the OCI image; default `localhost/exoshell-local:latest` |
-| `--policy PATH` / `--no-policy` | `policy` | Select a policy, or delegate selection to OpenShell (which may then apply an environment or inherited image policy — see [configuration](../guide/configuration.md#choose-a-policy)) |
+| `--policy PATH` / `--no-policy` | `policy` | Select a policy (a relative path that is missing is also looked up in the data directories), or delegate selection to OpenShell (which may then apply an environment or inherited image policy — see [configuration](../guide/configuration.md#choose-a-policy)) |
 | `--provider NAME` / `--no-providers` | `providers`, `agents.<agent>.providers` | Repeat to replace the composed provider list, or clear it |
 | `--host-share PATH` | `host_share` | Mount a source tree containing the selected project |
 | `--allow-broad-share` | — | Permit a share that is your home directory or an ancestor; CLI only |
