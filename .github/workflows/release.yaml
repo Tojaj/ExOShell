@@ -66,6 +66,9 @@ jobs:
           persist-credentials: false
       - name: Build base image
         run: docker build --tag exoshell-base:release sandboxes/exoshell-base
+      - name: Check the pinned sandbox identity
+        # The gateway's keep-id mapping targets these IDs (ADR-0070).
+        run: python3 scripts/check-image-identity.py exoshell-base:release
       - name: Run tests inside the image
         run: |
           docker run --rm \

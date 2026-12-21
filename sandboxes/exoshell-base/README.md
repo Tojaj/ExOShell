@@ -79,6 +79,11 @@ The `main` tag follows the `main` branch. Each published image is also tagged `s
 the test suite inside the image, including the installed-client tests, before it
 pushes. Images are `linux/amd64` only.
 
+The image creates `sandbox` with a fixed UID and GID, `1000:1000`, recorded in
+the `exoshell.sandbox-uid` and `exoshell.sandbox-gid` labels. A gateway with
+`userns = "keep-id:uid=1000,gid=1000"` maps the host user onto that account at
+runtime (ADR-0070); CI checks the IDs with `scripts/check-image-identity.py`.
+
 The local-user command is required for writable rootless-Podman bind mounts. It
 creates a thin image that changes `sandbox` to the current host UID/GID. See
 `../local-user/README.md` for base-image and tag overrides.

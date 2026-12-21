@@ -62,9 +62,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Users: sandbox ONLY (no supervisor user — supervisor runs outside the
-# workload since v0.1.11 driver split).
-RUN groupadd -r sandbox && useradd -r -g sandbox -d /sandbox -s /bin/bash sandbox \
-    && install -d -o sandbox -g sandbox /sandbox /workspace
+# workload since v0.1.11 driver split). The UID/GID are fixed so a gateway
+# `userns = "keep-id:uid=1000,gid=1000"` maps the host user onto `sandbox` at
+# runtime (ADR-0070); keep them in step with exoshell.images.SANDBOX_UID/GID.
+# Noble's `ubuntu` account, when present, occupies 1000:1000; remove it first.
+ARG SANDBOX_UID=1000
+ARG SANDBOX_GID=1000
+RUN set -eux; \
+    existing_user="$(getent passwd "${SANDBOX_UID}" | cut -d: -f1 || true)"; \
+    if [ -n "${existing_user}" ]; then userdel -r "${existing_user}" || userdel "${existing_user}"; fi; \
+    existing_group="$(getent group "${SANDBOX_GID}" | cut -d: -f1 || true)"; \
+    if [ -n "${existing_group}" ]; then groupdel "${existing_group}"; fi; \
+    groupadd --gid "${SANDBOX_GID}" sandbox; \
+    useradd --uid "${SANDBOX_UID}" --gid "${SANDBOX_GID}" --no-create-home \
+        --no-log-init -d /sandbox -s /bin/bash sandbox; \
+    install -d -o sandbox -g sandbox /sandbox /workspace
+LABEL exoshell.sandbox-uid="${SANDBOX_UID}" \
+      exoshell.sandbox-gid="${SANDBOX_GID}"
 
 # 3. Node 22 + npm 11 via immutable nodejs.org tarball (same pins as retired base).
 # MUST extract to /usr (not /usr/local): policy + providers allow only
