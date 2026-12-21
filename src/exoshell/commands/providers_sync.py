@@ -5,7 +5,10 @@ the definition's description, endpoints and binaries over it (keeping
 deployment metadata such as resource_version), lint, and update. Profiles are
 compared as data, so formatting differences never count as changes. The diff is
 shown by default; prompts can be skipped with --yes. Never imports profiles or
-creates instances (see `exoshell providers add`).
+creates instances (see `exoshell providers add`). Credentials that can be
+refreshed without a browser (the Atlassian OAuth access token) are refreshed
+too; an instance without usable authorization is reported as needing
+`exoshell providers rotate NAME`.
 
 Run on the gateway host (the `openshell` CLI is required, not inside the
 sandbox):
@@ -74,7 +77,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 1
         result = flows.sync(
-            gateway, prompter_for(args.yes), defs, ids, check=args.check
+            gateway,
+            prompter_for(args.yes),
+            defs,
+            ids,
+            check=args.check,
+            credential_types=set(args.ids) if args.ids else None,
         )
     except OpenShellMissing:
         print(
@@ -89,9 +97,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     # A full run that leaves nothing out of date records the current version.
     if not args.ids and result.complete:
         state.record(state.PROFILES_KEY)
-    if result.failed:
+    if not result.ok:
         return 1
-    return 1 if args.check and result.stale else 0
+    return 1 if args.check and result.attention else 0
 
 
 if __name__ == "__main__":

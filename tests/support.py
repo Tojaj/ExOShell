@@ -66,6 +66,8 @@ def image_helper_command(workspace: str | Path) -> list[str]:
 class FakePrompter:
     """Scripted answers for flow tests; records what was asked."""
 
+    interactive = True
+
     def __init__(self, answers: list[Any], secrets: list[str] | None = None) -> None:
         self.answers = list(answers)
         self.secrets = list(secrets or [])

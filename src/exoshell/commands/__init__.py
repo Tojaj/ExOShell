@@ -65,6 +65,11 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.providers_rotate",
     ),
     Command(
+        "providers remove",
+        "delete provider instances (revoking OAuth where used)",
+        "exoshell.commands.providers_remove",
+    ),
+    Command(
         "providers sync",
         "bring imported provider profiles up to date",
         "exoshell.commands.providers_sync",

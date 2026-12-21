@@ -13,6 +13,9 @@ class NeedsInput(Exception):
 
 
 class Prompter(Protocol):
+    # False when no one can answer: browser steps and secrets must fail instead.
+    interactive: bool
+
     def info(self, message: str) -> None: ...
     def warn(self, message: str) -> None: ...
     def confirm(self, question: str, default: bool = False) -> bool: ...
@@ -23,6 +26,8 @@ class Prompter(Protocol):
 
 class TerminalPrompter:
     """Asks on the terminal. Secrets use getpass and are never echoed."""
+
+    interactive = True
 
     def info(self, message: str) -> None:
         print(message)
@@ -69,6 +74,8 @@ class TerminalPrompter:
 
 class AssumeYesPrompter(TerminalPrompter):
     """Answers yes to every confirmation and refuses to ask anything else."""
+
+    interactive = False
 
     def confirm(self, question: str, default: bool = False) -> bool:
         print(f"{question} (--yes, proceeding)")
