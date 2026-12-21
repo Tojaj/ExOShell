@@ -1,6 +1,7 @@
 # Coverage for CI reports; run through scripts/run-unit-tests.py.
 [run]
 source =
+    src
     scripts
     policy-overlays
     sandboxes/exoshell-base

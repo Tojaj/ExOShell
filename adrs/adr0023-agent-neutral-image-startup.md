@@ -62,7 +62,7 @@ provider credential placeholder. GWS still requires its explicit opt-in.
 ## References
 
 - [Image executable](../sandboxes/exoshell-base/exoshell-agent)
-- [Host launcher](../scripts/exoshell_agent.py)
+- [Host launcher](../src/exoshell/launcher.py)
 - [GWS placeholder decision](adr0002-gws-credentials-via-provider-body-rewrite.md)
 - [Multi-agent launcher decision](adr0016-multi-agent-launcher-and-ephemeral-state.md)
 - [Sandbox lifecycle decision](adr0019-sandbox-lifecycle-for-agent-state.md)

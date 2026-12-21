@@ -42,8 +42,10 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("pyyaml is required: pip install pyyaml")
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import exoshell_paths
+_SRC = Path(__file__).resolve().parent.parent / "src"
+if _SRC.is_dir():
+    sys.path.insert(0, str(_SRC))
+from exoshell import paths as exoshell_paths
 
 POLICY_SOURCE_ANNOTATION = "exoshell.policy-source-file"
 

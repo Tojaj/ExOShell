@@ -45,5 +45,5 @@ OpenShell, including `~/.config/openshell`.
 ## References
 
 - [Launcher](../run-exoshell-agent.sh)
-- [Launcher implementation](../scripts/exoshell_agent.py)
+- [Launcher implementation](../src/exoshell/launcher.py)
 - [Architecture](../ARCHITECTURE.md)

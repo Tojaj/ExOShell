@@ -75,7 +75,7 @@ continues to apply.
 ## References
 
 - [Image helper](../sandboxes/exoshell-base/exoshell-agent)
-- [Launcher](../scripts/exoshell_agent.py)
+- [Launcher](../src/exoshell/launcher.py)
 - [GWS credential rewriting](adr0002-gws-credentials-via-provider-body-rewrite.md)
 - [Atlassian OAuth management](adr0017-atlassian-mcp-oauth-bearer.md)
 - [Codex embedded mode](adr0029-codex-embedded-mode-for-provider-controlled-mcp.md)

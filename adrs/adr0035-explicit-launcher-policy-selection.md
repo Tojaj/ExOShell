@@ -50,7 +50,7 @@ this explicit-selection requirement; `--no-policy` omits source metadata.
 - [OpenShell default policy](https://docs.nvidia.com/openshell/how-it-works/policies/default-policy)
 - [Community base image Dockerfile](https://github.com/NVIDIA/OpenShell-Community/blob/main/sandboxes/base/Dockerfile)
 - [OpenShell policy loading and defaults](https://github.com/NVIDIA/OpenShell/blob/main/crates/openshell-policy/src/lib.rs)
-- [Launcher](../scripts/exoshell_agent.py)
+- [Launcher](../src/exoshell/launcher.py)
 - [ADR-0034](adr0034-launcher-config-discovery.md)
 
 - [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: `policy lint` + drop-in merge affect UX; `--no-policy` delegation semantics unchanged.

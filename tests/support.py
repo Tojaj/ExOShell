@@ -27,7 +27,7 @@ def load_module(name: str, path: Path) -> ModuleType:
 
 
 def load_launcher() -> ModuleType:
-    return load_module("exoshell_agent", ROOT / "scripts/exoshell_agent.py")
+    return load_module("exoshell_agent", ROOT / "src/exoshell/launcher.py")
 
 
 def load_policy_overlay_apply() -> ModuleType:

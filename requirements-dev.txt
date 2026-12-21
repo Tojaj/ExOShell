@@ -10,3 +10,8 @@ shellcheck-py==0.11.0.1
 # TYPES_PYYAML_VERSION in sandboxes/exoshell-base/Dockerfile.
 mypy==2.5.0
 types-PyYAML==6.0.12.20261220
+# Build the wheel in CI; the backend is pinned in pyproject.toml.
+build==1.6.1
+# Package metadata checks in the build-wheel CI job.
+validate-pyproject==0.27
+twine==7.0.0

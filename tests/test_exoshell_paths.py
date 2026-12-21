@@ -6,9 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import ROOT, load_module
-
-paths = load_module("exoshell_paths", ROOT / "scripts/exoshell_paths.py")
+from exoshell import paths
 
 
 def write(directory: Path, kind: str, name: str, text: str = "x") -> Path:

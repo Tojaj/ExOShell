@@ -33,6 +33,6 @@ existing OpenShell and ExOShell interfaces rather than fork the launcher.
 ## References
 
 - [Separate customization repository](../docs/customize/index.md#separate-customization-repository)
-- [Launcher](../scripts/exoshell_agent.py)
+- [Launcher](../src/exoshell/launcher.py)
 - [Policy overlays](../policy-overlays/README.md)
 - [OpenShell provider profiles](https://docs.nvidia.com/openshell/sandboxes/providers-v2)

@@ -63,5 +63,5 @@ We will keep working-directory discovery but require trust for it:
 
 - [ADR-0034](adr0034-launcher-config-discovery.md)
 - [ADR-0037](adr0037-optional-host-sharing.md)
-- [Launcher](../scripts/exoshell_agent.py)
+- [Launcher](../src/exoshell/launcher.py)
 - [Configuration guide](../docs/guide/configuration.md)

@@ -1122,9 +1122,13 @@ class LauncherIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             checkout = root / "checkout"
-            checkout.joinpath("scripts").mkdir(parents=True)
+            checkout.mkdir()
             shutil.copy2(ROOT / "run-exoshell-agent.sh", checkout)
-            shutil.copy2(ROOT / "scripts/exoshell_agent.py", checkout / "scripts")
+            shutil.copytree(
+                ROOT / "src",
+                checkout / "src",
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
             # These must be ignored even though both locations contain configs.
             checkout.joinpath(".exoshell.local.toml").write_text("unknown = true\n")
             project = root / "project"

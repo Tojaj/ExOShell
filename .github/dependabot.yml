@@ -9,4 +9,5 @@ updates:
       default-days: 7
     allow:
       - dependency-name: zensical
+      - dependency-name: hatchling
     open-pull-requests-limit: 1

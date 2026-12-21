@@ -72,7 +72,7 @@ def _instruction_path(value: str) -> Path:
     return Path(value)
 
 
-def parser(*, prog: str = "run-exoshell-agent.sh") -> argparse.ArgumentParser:
+def parser(*, prog: str = "exoshell") -> argparse.ArgumentParser:
     """Build the launcher command-line parser."""
     result = argparse.ArgumentParser(
         prog=prog,

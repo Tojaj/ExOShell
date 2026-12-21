@@ -59,7 +59,7 @@ policy access and require an image capability marker for configured imports.
 
 ## References
 
-- [Launcher](../scripts/exoshell_agent.py)
+- [Launcher](../src/exoshell/launcher.py)
 - [Startup helper](../sandboxes/exoshell-base/exoshell-agent)
 - [ADR-0037](adr0037-optional-host-sharing.md)
 - [OpenShell 0.1.2 upload restriction](https://github.com/NVIDIA/OpenShell/blob/v0.1.2/crates/openshell-cli/src/run.rs)
