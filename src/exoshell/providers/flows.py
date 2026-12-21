@@ -115,6 +115,9 @@ class _AddSession:
                 "unable to disable terminal echo; run from an interactive terminal",
             )
             return
+        except credentials.CredentialError as error:
+            self._fail(pid, str(error))
+            return
         if acquired.missing:
             names = ", ".join(acquired.missing)
             if self.assume_yes:
@@ -230,10 +233,14 @@ def rotate(
     def rotate_one(instance: Instance, slots: list[definitions.Slot]) -> None:
         source = credentials.source_for(instance.type)
         try:
-            values = source.replacement(slots, ui, env)
+            values = source.replacement(instance.name, slots, ui, env)
         except getpass.GetPassWarning:
             ui.warn(f"error: {instance.name}: unable to disable terminal echo")
             result.failed.append((instance.name, "unable to disable terminal echo"))
+            return
+        except credentials.CredentialError as error:
+            ui.warn(f"error: {instance.name}: {error}")
+            result.failed.append((instance.name, str(error)))
             return
         if not values:
             if assume_yes:
@@ -299,11 +306,25 @@ class SyncResult:
     skipped: list[str] = field(default_factory=list)
     stale: list[str] = field(default_factory=list)  # only filled by check runs
     failed: list[str] = field(default_factory=list)
+    # Credentials kept fresh by their source (for example OAuth access tokens).
+    refreshed: list[str] = field(default_factory=list)
+    needs_rotate: list[str] = field(default_factory=list)
+    token_failed: list[str] = field(default_factory=list)
+    pending: list[str] = field(default_factory=list)  # only filled by check runs
 
     @property
     def complete(self) -> bool:
-        """Nothing was left out, failed or (in a check) still out of date."""
+        """No profile was left out, failed or (in a check) still out of date."""
         return not (self.skipped or self.failed or self.stale)
+
+    @property
+    def ok(self) -> bool:
+        return not (self.failed or self.token_failed)
+
+    @property
+    def attention(self) -> bool:
+        """Something is out of date (check runs)."""
+        return bool(self.stale or self.pending)
 
     def summary(self) -> str:
         """One line of counts; names appear only for groups that need attention."""
@@ -316,7 +337,18 @@ class SyncResult:
         ):
             if names:
                 parts.append(f"{len(names)} {label} ({', '.join(names)})")
-        return "summary: " + ", ".join(parts)
+        line = "summary: " + ", ".join(parts)
+        tokens = [
+            f"{len(names)} {label} ({', '.join(names)})"
+            for label, names in (
+                ("refreshed", self.refreshed),
+                ("to refresh", self.pending),
+                ("need rotate", self.needs_rotate),
+                ("failed", self.token_failed),
+            )
+            if names
+        ]
+        return f"{line}; credentials: {', '.join(tokens)}" if tokens else line
 
 
 def _apply_profile(
@@ -346,11 +378,16 @@ def sync(
     ids: list[str],
     *,
     check: bool = False,
+    credential_types: set[str] | None = None,
 ) -> SyncResult:
-    """Bring imported profiles up to date with their definitions (ADR-0062).
+    """Bring what exists up to date: imported profiles and refreshable credentials.
 
-    Shows the diff and any widening of access, asks before each update (the
-    prompter decides whether that is automatic), lints and updates. With
+    Profiles: shows the diff and any widening of access, asks before each
+    update (the prompter decides whether that is automatic), lints and updates
+    (ADR-0062). Credentials: instances whose source can refresh without a
+    browser (OAuth access tokens) get a new value; those without usable state
+    are reported as needing `rotate`, not as failures. ``credential_types``
+    limits that to instances of those profile types (None means all). With
     ``check`` nothing is changed. Never imports profiles or creates instances.
     """
     result = SyncResult()
@@ -395,4 +432,103 @@ def sync(
             result.updated.append(profile_id)
         else:
             result.failed.append(profile_id)
+    _sync_credentials(gateway, ui, result, check, credential_types)
     return result
+
+
+def _sync_credentials(
+    gateway: Gateway,
+    ui: Prompter,
+    result: SyncResult,
+    check: bool,
+    types: set[str] | None,
+) -> None:
+    for instance in gateway.instances():
+        source = credentials.source_for(instance.type)
+        if not source.refreshable or (types is not None and instance.type not in types):
+            continue
+        name = instance.name
+        if check:
+            health = source.describe(name)
+            if health is not None and health.state != "ok":
+                result.pending.append(name)
+            continue
+        try:
+            values = source.refresh(name)
+        except credentials.ReauthNeeded as error:
+            ui.info(f"note: {name}: {error}; run exoshell providers rotate {name}")
+            result.needs_rotate.append(name)
+            continue
+        except credentials.CredentialError as error:
+            ui.warn(f"error: {name}: {error}")
+            result.token_failed.append(name)
+            continue
+        if values is None:
+            ui.info(
+                f"note: {name} has no stored authorization; run exoshell providers rotate {name}"
+            )
+            result.needs_rotate.append(name)
+            continue
+        try:
+            gateway.set_credentials(name, values)
+        except GatewayError as error:
+            ui.warn(f"error: {error}")
+            result.token_failed.append(name)
+            continue
+        ui.info(f"refreshed credentials of {name}")
+        result.refreshed.append(name)
+
+
+def remove(
+    gateway: Gateway,
+    ui: Prompter,
+    names: list[str],
+) -> Result:
+    """Delete provider instances, revoking their authorization where possible.
+
+    A failed revoke is a warning. The local authorization state is cleared only
+    after a successful revoke, or when someone confirms it at a prompt; without
+    a prompt it is kept. Profiles are never deleted.
+    """
+    result = Result()
+    instances = {i.name: i for i in gateway.instances()}
+    for name in names:
+        instance = instances.get(name)
+        if instance is None:
+            ui.warn(f"error: {name}: no such provider instance")
+            result.failed.append((name, "no such provider instance"))
+            continue
+        if not ui.confirm(f"Remove provider {name} (type {instance.type})"):
+            ui.info(f"Skipped {name}.")
+            result.skipped.append((name, "declined"))
+            continue
+        source = credentials.source_for(instance.type)
+        if source.supports_revoke:
+            _revoke(ui, source, name)
+        try:
+            gateway.delete(name)
+        except GatewayError as error:
+            ui.warn(f"error: {error}")
+            result.failed.append((name, str(error)))
+            continue
+        ui.info(f"Removed provider {name}.")
+        result.done.append(name)
+    return result
+
+
+def _revoke(ui: Prompter, source: credentials.CredentialSource, name: str) -> None:
+    try:
+        if source.revoke(name, ui):
+            ui.info(f"Revoked the authorization of {name}.")
+        source.forget(name)
+    except credentials.CredentialError as error:
+        ui.warn(f"warning: could not revoke {name}: {error}")
+        if ui.interactive and ui.confirm(
+            "Clear the local authorization state anyway (the token stays valid)"
+        ):
+            try:
+                source.forget(name)
+            except credentials.CredentialError as forget_error:
+                ui.warn(f"warning: {forget_error}")
+        else:
+            ui.warn(f"warning: kept the local authorization state of {name}")

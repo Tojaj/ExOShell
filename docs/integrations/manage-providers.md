@@ -1,13 +1,14 @@
 # Manage providers
 
-Three commands cover the life of a provider after the first look at
+Four commands cover the life of a provider after the first look at
 `exoshell providers` ([status](index.md#check-provider-status)):
 
 | Command | Does |
 | --- | --- |
 | `exoshell providers add` | Imports a profile if needed and creates an instance ([Get started](../get-started.md), [Provider lifecycle](index.md#provider-lifecycle)). |
 | `exoshell providers rotate` | Replaces credentials stored in existing instances ([below](#rotate-provider-secrets)). |
-| `exoshell providers sync` | Brings imported profiles up to date with ExOShell's definitions ([below](#sync-provider-profiles)). |
+| `exoshell providers sync` | Brings imported profiles up to date with ExOShell's definitions, and refreshes OAuth access tokens ([below](#sync-provider-profiles)). |
+| `exoshell providers remove` | Deletes provider instances, revoking OAuth authorization where one is stored ([Atlassian](atlassian.md#set-up-the-provider)). |
 
 All of them run on the gateway host, work interactively, and are scriptable
 with `-y` (`--yes`, `--assume-yes`): they then never prompt and take secrets

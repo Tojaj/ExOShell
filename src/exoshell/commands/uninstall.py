@@ -116,12 +116,18 @@ def find_state_files() -> list[str]:
     return [str(directory / n) for n in names if (directory / n).is_file()]
 
 
+def find_oauth_state() -> list[str]:
+    path = state.state_dir() / "oauth" / "atlassian-mcp.json"
+    return [str(path)] if path.is_file() else []
+
+
 def remove_state_file(path: str) -> bool:
     try:
         Path(path).unlink()
-        parent = Path(path).parent
-        if not any(parent.iterdir()):
-            parent.rmdir()
+        directory = state.state_dir()
+        for parent in (Path(path).parent, directory):
+            if parent.is_dir() and not any(parent.iterdir()):
+                parent.rmdir()
     except OSError as error:
         print(f"  error: {path}: {error}", file=sys.stderr)
         return False
@@ -146,6 +152,12 @@ def build_groups() -> list[Group]:
             "imported provider profiles",
             find_profiles(ids),
             lambda n: _delete(["openshell", "provider", "profile", "delete", n]),
+            sensitive=True,
+        ),
+        Group(
+            "OAuth authorization state (holds a refresh token)",
+            find_oauth_state(),
+            remove_state_file,
             sensitive=True,
         ),
         Group(

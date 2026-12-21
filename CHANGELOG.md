@@ -14,6 +14,13 @@ All notable changes are recorded here. The project follows
 
 ### Added
 
+- The Atlassian OAuth helper is built into `exoshell providers` (standard library
+  only; no curl, jq or openssl). It verifies the OAuth `state` of the redirect,
+  stores its state in `~/.local/state/exoshell/oauth/` (`0700` directory, `0600`
+  file, never wider) and moves the old `~/.config/openshell` file there.
+  `scripts/atlassian-mcp-oauth.sh` is gone: use `providers add|rotate|sync|remove`.
+- `exoshell providers remove` deletes instances and revokes OAuth authorization.
+
 - `exoshell providers sync` replaces `providers update` (same diff, widening warning,
   `--check` and `-y`); `providers rotate` accepts instance names and `-y`, lists
   every instance with stored credentials, and no longer has `--all`.
@@ -27,7 +34,7 @@ All notable changes are recorded here. The project follows
   and `--check` are available, and `exoshell doctor` reports a summary.
 
 - `exoshell` command line with `agent`, `doctor`, `update`, `uninstall`,
-  `image build`, `completion` and `providers` (status), `providers add|rotate|sync` commands.
+  `image build`, `completion` and `providers` (status), `providers add|rotate|sync|remove` commands.
 - Python package with layered data directories, version stamp and bash/zsh
   completion.
 - Tag-driven release workflow publishing to PyPI, ghcr and GitHub releases.

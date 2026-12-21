@@ -42,6 +42,8 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
         else:
             # Same data as stored, deliberately dumped in a different style.
             yaml.dump(live, sys.stdout, default_style='"', sort_keys=True)
+    elif arguments[:4] == ["provider", "list", "-o", "json"]:
+        print(json.dumps({{"providers": [], "next_page_token": ""}}))
     elif arguments[:3] == ["provider", "profile", "lint"]:
         pass
     elif arguments[:3] == ["provider", "profile", "update"]:

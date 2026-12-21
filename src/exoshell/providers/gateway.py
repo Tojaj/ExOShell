@@ -268,6 +268,18 @@ class Gateway:
             command.extend(("--credential", key))
         self._run_with_secrets(command, secrets, f"OpenShell update failed for {name}")
 
+    def delete(self, name: str) -> None:
+        result = self._run(
+            ["openshell", "provider", "delete", name],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if result.returncode:
+            raise GatewayError(
+                f"OpenShell provider delete failed for {name} (exit {result.returncode})."
+            )
+
     def _run_with_secrets(
         self, command: list[str], secrets: dict[str, str], failure: str
     ) -> None:

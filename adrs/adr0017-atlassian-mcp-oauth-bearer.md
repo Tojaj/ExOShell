@@ -62,9 +62,10 @@ Option C is the intended long-term approach and is documented below for future
 implementation.
 
 The provider profile changes from `auth_style: basic` to `auth_style: bearer`.
-A host-side helper script (`scripts/atlassian-mcp-oauth.sh`) handles the OAuth
+A host-side helper (first `scripts/atlassian-mcp-oauth.sh`, now built into
+`exoshell providers`; see [ADR-0069](adr0069-atlassian-oauth-inside-exoshell-providers.md)) handles the OAuth
 2.1 authorization code flow with PKCE, dynamic client registration, and token
-refresh. The script persists the `client_id` and `refresh_token` on the host;
+refresh. The helper persists the `client_id` and `refresh_token` on the host;
 only the short-lived access token enters the provider credential store.
 
 ## Consequences
@@ -109,7 +110,7 @@ rotation limits leaked-token utility, and 90-day inactivity expiry.
 
 ## References
 
-- [`scripts/atlassian-mcp-oauth.sh`](../scripts/atlassian-mcp-oauth.sh) — host-side OAuth helper
+- [`exoshell.providers.oauth`](../src/exoshell/providers/oauth.py) — host-side OAuth helper (formerly `scripts/atlassian-mcp-oauth.sh`)
 - [`provider-profiles/provider-atlassian-mcp.yaml`](../provider-profiles/provider-atlassian-mcp.yaml) — provider profile
 - [ADR 2](adr0002-gws-credentials-via-provider-body-rewrite.md) — gws body rewrite (not applicable here due to refresh token rotation)
 - [ARCHITECTURE.md](../ARCHITECTURE.md) — invariants

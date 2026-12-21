@@ -1,18 +1,18 @@
 # Atlassian Rovo MCP with an OAuth 2.1 access token.
 #
-# The credential is a short-lived (~1h) Bearer access token obtained and stored
-# directly in the provider by scripts/atlassian-mcp-oauth.sh. The agent sends it in the
-# Authorization header and OpenShell replaces the placeholder only for the
-# bound Atlassian MCP endpoint.
+# The credential is a short-lived (~1h) Bearer access token obtained by
+# `exoshell providers` (OAuth 2.1 with PKCE; the refresh token stays on the host)
+# and stored directly in the provider. The agent sends it in the Authorization
+# header and OpenShell replaces the placeholder only for the bound Atlassian MCP
+# endpoint.
 #
-# See adrs/adr0017-atlassian-mcp-oauth-bearer.md.
+# See adrs/adr0017-atlassian-mcp-oauth-bearer.md and
+# adrs/adr0069-atlassian-oauth-inside-exoshell-providers.md.
 #
-# Provider instance creation (on the host):
+# Provider instance creation and token refresh (on the host):
 #
-#   openshell provider profile lint -f provider-profiles/provider-atlassian-mcp.yaml
-#   openshell provider profile import -f provider-profiles/provider-atlassian-mcp.yaml
-#
-#   ./scripts/atlassian-mcp-oauth.sh sync
+#   exoshell providers add exoshell-atlassian-mcp
+#   exoshell providers sync
 id: exoshell-atlassian-mcp
 annotations:
   exoshell-origin: ExOShell

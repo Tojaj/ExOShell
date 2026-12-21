@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from exoshell.providers import definitions, refresh
+from exoshell.providers import credentials, definitions, refresh
 from exoshell.providers.gateway import Gateway, GatewayError, Instance
 
 # Commands named in "next" actions; kept in one place so renames are one edit.
@@ -30,6 +30,9 @@ CRED_MISSING = "missing"
 CRED_NONE_NEEDED = "none needed"
 CRED_UNMANAGED = "unmanaged"
 CRED_NO_INSTANCE = "no instance"
+CRED_TOKEN_OK = "token ok"  # noqa: S105
+CRED_TOKEN_EXPIRED = "token expired"  # noqa: S105
+CRED_NO_OAUTH = "no OAuth state"
 
 
 @dataclass(frozen=True)
@@ -37,11 +40,14 @@ class InstanceStatus:
     name: str
     credentials: str
     missing: list[str] = field(default_factory=list)
+    detail: str = ""
 
     @property
     def text(self) -> str:
         if self.credentials == CRED_MISSING:
             return f"missing {', '.join(self.missing)}"
+        if self.detail and self.credentials != CRED_NO_OAUTH:
+            return f"{self.credentials} ({self.detail})"
         return self.credentials
 
 
@@ -62,7 +68,7 @@ class ProfileStatus:
 class Action:
     command: str
     reason: str
-    kind: str  # "stale", "credentials" or "instance"
+    kind: str  # "sync", "credentials" or "instance"
 
 
 @dataclass(frozen=True)
@@ -73,14 +79,27 @@ class Status:
 
     def summary(self) -> str:
         """One line for `doctor`; empty when nothing needs attention."""
+        instances = [i for p in self.profiles for i in p.instances]
         counts = [
             (sum(1 for p in self.profiles if p.state == STALE), "stale profile"),
             (
-                sum(1 for a in self.next if a.kind == "credentials"),
+                sum(
+                    1
+                    for i in instances
+                    if i.credentials in (CRED_MISSING, CRED_NO_OAUTH)
+                ),
                 "missing credential",
             ),
             (
-                sum(1 for a in self.next if a.kind == "instance"),
+                sum(1 for i in instances if i.credentials == CRED_TOKEN_EXPIRED),
+                "token to refresh",
+            ),
+            (
+                sum(
+                    1
+                    for p in self.profiles
+                    if p.imported and p.local and not p.instances
+                ),
                 "profile without instance",
             ),
         ]
@@ -101,6 +120,7 @@ class Status:
                             "name": i.name,
                             "credentials": i.credentials,
                             "missing": i.missing,
+                            "detail": i.detail,
                         }
                         for i in p.instances
                     ],
@@ -133,6 +153,15 @@ def instance_credentials(
     ]
     if missing:
         return InstanceStatus(instance.name, CRED_MISSING, missing)
+    # Sources with their own credential (OAuth tokens) report its health.
+    health = credentials.source_for(instance.type).describe(instance.name)
+    if health is not None:
+        label = {
+            "ok": CRED_TOKEN_OK,
+            "expired": CRED_TOKEN_EXPIRED,
+            "none": CRED_NO_OAUTH,
+        }[health.state]
+        return InstanceStatus(instance.name, label, detail=health.detail)
     return InstanceStatus(instance.name, CRED_OK)
 
 
@@ -203,24 +232,28 @@ def build_status(
 
 def next_actions(rows: list[ProfileStatus]) -> list[Action]:
     actions: list[Action] = []
-    stale = [r for r in rows if r.state == STALE]
+    stale = sum(1 for r in rows if r.state == STALE)
+    tokens = sum(
+        1 for r in rows for i in r.instances if i.credentials == CRED_TOKEN_EXPIRED
+    )
+    reasons = []
     if stale:
-        count = len(stale)
-        actions.append(
-            Action(
-                CMD_SYNC, f"{count} stale profile{'' if count == 1 else 's'}", "stale"
-            )
-        )
+        reasons.append(f"{stale} stale profile{'' if stale == 1 else 's'}")
+    if tokens:
+        reasons.append(f"{tokens} token{'' if tokens == 1 else 's'} to refresh")
+    if reasons:
+        actions.append(Action(CMD_SYNC, ", ".join(reasons), "sync"))
     for row in rows:
         for instance in row.instances:
             if instance.credentials == CRED_MISSING:
-                actions.append(
-                    Action(
-                        f"{CMD_ROTATE} {instance.name}",
-                        f"missing {', '.join(instance.missing)}",
-                        "credentials",
-                    )
-                )
+                reason = f"missing {', '.join(instance.missing)}"
+            elif instance.credentials == CRED_NO_OAUTH:
+                reason = CRED_NO_OAUTH
+            else:
+                continue
+            actions.append(
+                Action(f"{CMD_ROTATE} {instance.name}", reason, "credentials")
+            )
         if row.imported and row.local and not row.instances:
             actions.append(Action(f"{CMD_ADD} {row.id}", "no instance", "instance"))
     return actions

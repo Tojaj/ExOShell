@@ -214,7 +214,7 @@ class CommandTests(unittest.TestCase):
         payload = json.loads(out)
         self.assertEqual((code, payload["version"]), (0, 1))
         self.assertEqual(payload["hidden"], 2)
-        self.assertEqual(payload["next"][0]["kind"], "stale")
+        self.assertEqual(payload["next"][0]["kind"], "sync")
 
     def test_check_exit_status(self) -> None:
         self.assertEqual(self.run_command("--check")[0], 1)

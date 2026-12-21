@@ -1,7 +1,7 @@
 # Atlassian Rovo MCP
 
-*Run these commands on the gateway host, from your ExOShell checkout: the paths
-are relative to it. Blocks marked as sandbox commands run inside a sandbox.*
+*Run these commands on the gateway host. Blocks marked as sandbox commands run
+inside a sandbox.*
 
 `exoshell-atlassian-mcp` supplies a short-lived OAuth 2.1 Bearer token to the Atlassian
 Rovo MCP endpoint used by the image-provided Codex, Claude Code, and OpenCode
@@ -10,25 +10,42 @@ configurations. The refresh token remains on the host.
 ## Set up the provider
 
 ```bash
-openshell provider profile lint -f provider-profiles/provider-atlassian-mcp.yaml
-openshell provider profile import -f provider-profiles/provider-atlassian-mcp.yaml
+exoshell providers add exoshell-atlassian-mcp
 ```
+
+This lints and imports the profile if needed, opens a browser for authorization
+(the URL is also printed; the redirect comes back to `127.0.0.1:8793`, or the
+port in `ATLASSIAN_OAUTH_PORT`), and creates `exoshell-atlassian-mcp` with the
+access token. Complete the authorization in the browser within five minutes.
+The helper checks the OAuth `state` of the redirect, so only your own request
+completes the flow.
+
+The client ID and refresh token stay on the host in
+`~/.local/state/exoshell/oauth/atlassian-mcp.json` (a `0700` directory and a
+`0600` file, readable only by you from the moment they exist). Access tokens
+are never stored there. State from the old helper in
+`~/.config/openshell/atlassian-mcp-oauth.json` is moved there automatically the
+first time it is needed.
+
+Access tokens last about an hour. Refresh them before starting a sandbox:
 
 ```bash
-./scripts/atlassian-mcp-oauth.sh sync
+exoshell providers sync          # refreshes the token without a browser
+exoshell providers sync -y       # the same, never prompts
 ```
 
-`sync` creates `exoshell-atlassian-mcp` from the imported profile when needed, opens a
-browser for authorization when host-side OAuth state is unavailable, and
-otherwise refreshes the provider directly. It stores per-provider client and
-refresh-token state in `~/.config/openshell/atlassian-mcp-oauth.json`, never the
-access token. Use `--provider <name>` to manage a separately named instance.
-To revoke access and remove the default instance:
+`exoshell providers` shows whether the token is fresh. If the stored
+authorization is missing or was rejected, `sync` says so and
+`exoshell providers rotate exoshell-atlassian-mcp` authorizes again in the
+browser. To revoke access and delete the instance:
 
 ```bash
-./scripts/atlassian-mcp-oauth.sh revoke --provider exoshell-atlassian-mcp
-openshell provider delete exoshell-atlassian-mcp
+exoshell providers remove exoshell-atlassian-mcp
 ```
+
+The refresh token is revoked and the local state cleared before the instance is
+deleted. If revoking fails, the local state is kept unless you confirm clearing
+it.
 
 ## Use it in a session
 
