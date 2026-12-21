@@ -20,7 +20,7 @@ def _usage(prefix: str = "") -> str:
     return "\n".join(lines)
 
 
-def _find(argv: Sequence[str]) -> tuple[Command, list[str]] | None:
+def find_command(argv: Sequence[str]) -> tuple[Command, list[str]] | None:
     """Match the longest command name at the start of argv."""
     for command in sorted(COMMANDS, key=lambda c: -len(c.name.split())):
         words = command.name.split()
@@ -35,10 +35,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args or args[0] in ("-h", "--help", "help"):
         print(_usage())
         return 0 if args else 2
+    if args[0] == "__complete":
+        from exoshell import completion
+
+        words = args[2:] if args[1:2] == ["--"] else args[1:]
+        print("\n".join(completion.candidates(words)))
+        return 0
     if args[0] == "--version":
         print(f"exoshell {__version__}")
         return 0
-    match = _find(args)
+    match = find_command(args)
     if match is not None:
         command, rest = match
         module = importlib.import_module(command.module)

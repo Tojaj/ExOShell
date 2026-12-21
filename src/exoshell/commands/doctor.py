@@ -141,10 +141,12 @@ def run_checks() -> list[Check]:
     return checks
 
 
+def build_parser() -> argparse.ArgumentParser:
+    return argparse.ArgumentParser(prog="exoshell doctor", description=__doc__)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    argparse.ArgumentParser(prog="exoshell doctor", description=__doc__).parse_args(
-        argv
-    )
+    build_parser().parse_args(argv)
     print(f"exoshell {__version__}")
     checks = run_checks()
     width = max(len(c.name) for c in checks)

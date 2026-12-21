@@ -30,6 +30,16 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.update",
     ),
     Command(
+        "completion",
+        "print the bash or zsh completion script",
+        "exoshell.commands.completion",
+    ),
+    Command(
+        "uninstall",
+        "remove sandboxes, images, providers and state before uninstalling",
+        "exoshell.commands.uninstall",
+    ),
+    Command(
         "image build",
         "build the local image that maps the sandbox user to your UID",
         "exoshell.commands.image",
