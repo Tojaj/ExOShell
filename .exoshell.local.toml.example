@@ -10,6 +10,8 @@
 # No launcher/project/parent lookup, uppercase aliases, or XDG_CONFIG_DIRS.
 # A checkout config is discovered only when called from that checkout;
 # callers elsewhere must pass --config or move it to the user config path.
+# A config in the caller's directory must be trusted once (--trust-config, or the
+# interactive prompt), and the launcher refuses one that Git tracks.
 # Adjust paths for this machine, especially if moving this file.
 # Overlay users must supply --base-file explicitly; discovery does not set it.
 image = "localhost/exoshell-local:latest"

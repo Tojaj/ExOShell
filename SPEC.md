@@ -62,6 +62,12 @@ must be beneath that share and retains its relative path below `/workspace`.
 Paths are resolved before launch, including symlinks. The image entry point
 validates the container project path and starts the agent there.
 
+A working-directory `.exoshell.local.toml` is applied only if Git does not track
+it and the user has trusted its path and content hash (`--trust-config`; stored
+under `$XDG_STATE_HOME/exoshell/`). A `host_share` that is the home directory or
+an ancestor requires the CLI-only `--allow-broad-share`. A `kubeconfig` must
+look like a kubeconfig. See ADR-0058.
+
 The CLI-only `--no-share` option starts the agent in the image's writable
 `/workspace` without project or kubeconfig host bind mounts. It clears configured
 `host_share` and `kubeconfig` paths before checking their existence and rejects

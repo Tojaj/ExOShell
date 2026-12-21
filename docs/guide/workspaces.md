@@ -59,6 +59,12 @@ The launcher rejects a project outside the selected host share. A host share
 widens the writable mount from one project to the whole tree, so the warning
 above applies to every repository below it.
 
+!!! warning "Sharing your home directory needs a flag"
+    The agent can write everything you share. A share that is your home directory
+    or one of its ancestors could expose shell startup files and SSH keys, so the
+    launcher refuses it unless you pass `--allow-broad-share`. A config file
+    cannot set that flag.
+
 ## Work without a host project
 
 For a disposable workspace without host project or kubeconfig mounts, pass
@@ -94,6 +100,9 @@ configured path for one launch.
     readable by anything running there, and the read-only mount prevents
     modification, not disclosure. Mount a kubeconfig limited to the clusters
     and permissions the task needs, and omit it otherwise.
+
+The launcher refuses a file that does not look like a kubeconfig (UTF-8 text up
+to 1 MiB with `clusters`, `contexts`, `users`, or `current-context`).
 
 Reaching a cluster also needs a [policy](../customize/policies.md) entry for the
 API server endpoint that lists the `kubectl` or `oc` binary. The portable
