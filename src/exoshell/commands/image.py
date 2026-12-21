@@ -1,9 +1,10 @@
-"""Build the local ownership image used by the launcher.
+"""Build a local image whose `sandbox` user has your host UID and GID.
 
-The published base image runs as the community `sandbox` user. This command
-layers a copy whose `sandbox` account has your host UID and GID, so a rootless
-Podman sandbox can write the shared project directory (ADR-0015). Build it once
-per machine and again after upgrading ExOShell.
+Not needed with the recommended gateway setting
+`userns = "keep-id:uid=1000,gid=1000"`: the launcher then uses the published
+image directly (ADR-0070). Build this layer only for a gateway that keeps bare
+`userns = "keep-id"`, and select it with `image = "localhost/exoshell-local:latest"`
+in your configuration or `--image`. It is kept for one transition release.
 
   exoshell image build                        # layer over the published base
   exoshell image build --from-checkout        # build the base from this checkout
@@ -19,12 +20,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from exoshell import images, paths, state
+from exoshell import images, paths
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="exoshell image build", description="Build the local ownership image."
+        prog="exoshell image build",
+        description="Build the legacy local ownership image (bare keep-id gateways).",
     )
     parser.add_argument(
         "--base-image",
@@ -87,10 +89,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.tag,
         str(Path(context)),
     ]
-    status = podman(build)
-    if status == 0 and args.tag == images.LOCAL_IMAGE:
-        state.record(state.IMAGE_KEY)
-    return status
+    return podman(build)
 
 
 if __name__ == "__main__":

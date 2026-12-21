@@ -13,7 +13,7 @@ complete help, run `exoshell agent --help`.
 | `--agent codex\|claude\|opencode` | `agent` | Select the agent; default `codex` |
 | `--config PATH` | — | Load exactly this configuration file |
 | `-v`, `--verbose` | — | Report configuration selection and effective settings |
-| `--image IMAGE` | `image` | Select the OCI image; default `localhost/exoshell-local:latest` |
+| `--image IMAGE` | `image` | Select the OCI image; default `ghcr.io/tojaj/exoshell-base:<version>` (`main` for development versions) |
 | `--policy PATH` / `--no-policy` | `policy` | Select a policy (a relative path that is missing is also looked up in the data directories), or delegate selection to OpenShell (which may then apply an environment or inherited image policy — see [configuration](../guide/configuration.md#choose-a-policy)) |
 | `--provider NAME` / `--no-providers` | `providers`, `agents.<agent>.providers` | Repeat to replace the composed provider list, or clear it |
 | `--host-share PATH` | `host_share` | Mount a source tree containing the selected project |

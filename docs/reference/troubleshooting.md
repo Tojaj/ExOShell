@@ -95,11 +95,16 @@ above.
 `--no-policy` delegates to OpenShell, which may choose an environment or image
 policy. See [configuration](../guide/configuration.md).
 
-## Local image unavailable or project not writable
+## Image unavailable or project not writable
 
-Run `exoshell image build` on the gateway host. The local ownership image is needed in
-addition to the gateway's `userns = "keep-id"` setting. Check that the configured
-image exists in that host's rootless Podman image store.
+Run `exoshell doctor` on the gateway host. A project that the sandbox cannot
+write means the gateway's `userns` does not map your user onto the image's
+`sandbox` account: set `userns = "keep-id:uid=1000,gid=1000"` under
+`[openshell.drivers.podman]` and restart the gateway. Inside the sandbox,
+`stat -c %u /workspace` should then print `1000`. Run `exoshell image pull` if
+the image is missing or predates the fixed UID. A legacy
+`localhost/exoshell-local:latest` image needs bare `keep-id` instead (see the
+[upgrade guide](../guide/upgrade.md#moving-off-the-local-image)).
 
 Inside the sandbox, `id -un` should report `sandbox`, and the selected project
 should be below `/workspace`. See [image customization](../customize/images.md).

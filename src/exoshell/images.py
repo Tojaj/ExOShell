@@ -1,10 +1,11 @@
-"""Names of the published base image and the local ownership image."""
+"""Names of the published base image, the legacy local image, and the sandbox IDs."""
 
 from __future__ import annotations
 
 from exoshell import __version__
 
 REGISTRY_IMAGE = "ghcr.io/tojaj/exoshell-base"
+# Legacy per-machine ownership layer (ADR-0063), kept for gateways on bare keep-id.
 LOCAL_IMAGE = "localhost/exoshell-local:latest"
 CHECKOUT_BASE_IMAGE = "localhost/exoshell-base:latest"
 
@@ -27,3 +28,13 @@ def base_image_tag(version: str = __version__) -> str:
 
 def base_image(version: str = __version__) -> str:
     return f"{REGISTRY_IMAGE}:{base_image_tag(version)}"
+
+
+def default_image(version: str = __version__) -> str:
+    """The image the launcher uses by default: the published base (ADR-0070)."""
+    return base_image(version)
+
+
+def gateway_userns() -> str:
+    """The gateway ``userns`` value that maps the host user onto ``sandbox``."""
+    return f"keep-id:uid={SANDBOX_UID},gid={SANDBOX_GID}"

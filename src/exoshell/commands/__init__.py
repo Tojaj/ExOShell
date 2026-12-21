@@ -26,7 +26,7 @@ COMMANDS: tuple[Command, ...] = (
     ),
     Command(
         "update",
-        "rebuild the image and refresh profiles after an upgrade",
+        "pull the image and refresh profiles after an upgrade",
         "exoshell.commands.update",
     ),
     Command(
@@ -40,8 +40,13 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.uninstall",
     ),
     Command(
+        "image pull",
+        "pull the published sandbox image used by default",
+        "exoshell.commands.image_pull",
+    ),
+    Command(
         "image build",
-        "build the local image that maps the sandbox user to your UID",
+        "build the legacy local image for a bare keep-id gateway",
         "exoshell.commands.image",
     ),
     Command(

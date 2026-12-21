@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: adr0070-runtime-uid-remap-with-parameterized-keep-id.md
 date: 2026-09-19
 author: Tomas Mlcoch
 topics:
@@ -8,6 +9,8 @@ topics:
 ---
 
 # 15. Remap `sandbox` to the host UID; do not treat `keep-id` as ownership
+
+> Superseded by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md).
 
 ## Context
 

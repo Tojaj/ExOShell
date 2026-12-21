@@ -1,6 +1,7 @@
 """Check that the host is ready to run ExOShell.
 
-Reports Python, Podman, OpenShell (version and gateway), the local image, and
+Reports Python, Podman, OpenShell (version and gateway), the sandbox image and
+the gateway's user-namespace mapping, provider status, and
 whether an upgrade left the image or provider profiles out of date. Exits 1 if
 any check fails; warnings do not change the status.
 """
@@ -14,7 +15,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from exoshell import __version__, compat, images, paths, state
+from exoshell import __version__, compat, gateway_config, images, paths, state
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 
@@ -84,17 +85,59 @@ def check_gateway() -> Check:
 
 
 def check_image() -> Check:
-    result = _run(["podman", "image", "exists", images.LOCAL_IMAGE])
+    image = images.default_image()
+    result = _run(["podman", "image", "exists", image])
     if result is None:
-        return Check(WARN, "local image", "podman not available")
+        return Check(WARN, "image", "podman not available")
     if result.returncode:
         return Check(
-            FAIL,
-            "local image",
-            f"{images.LOCAL_IMAGE} is missing",
-            "run `exoshell image build`",
+            WARN,
+            "image",
+            f"{image} is not pulled yet (the gateway pulls it on first launch)",
+            "run `exoshell image pull`",
         )
-    return Check(OK, "local image", images.LOCAL_IMAGE)
+    label = _run(
+        [
+            "podman",
+            "image",
+            "inspect",
+            "--format",
+            f'{{{{ index .Config.Labels "{images.UID_LABEL}" }}}}',
+            image,
+        ]
+    )
+    uid = label.stdout.strip() if label is not None and not label.returncode else ""
+    if uid != str(images.SANDBOX_UID):
+        return Check(
+            FAIL,
+            "image",
+            f"{image} has sandbox UID {uid or 'unlabelled'}, "
+            f"expected {images.SANDBOX_UID}",
+            "run `exoshell image pull`",
+        )
+    return Check(OK, "image", f"{image} (sandbox {images.SANDBOX_UID})")
+
+
+def check_userns() -> Check:
+    want = images.gateway_userns()
+    hint = f'set [openshell.drivers.podman] userns = "{want}" and restart the gateway'
+    try:
+        setting = gateway_config.read_userns()
+    except (OSError, ValueError):
+        return Check(WARN, "gateway userns", "could not read gateway config", hint)
+    if not setting.sources:
+        return Check(
+            WARN, "gateway userns", "no gateway config on this host to check", hint
+        )
+    if not gateway_config.same_userns(setting.value, want):
+        found = setting.value if setting.value is not None else "unset"
+        return Check(
+            WARN,
+            "gateway userns",
+            f"{found}; project files will not be writable with the default image",
+            hint,
+        )
+    return Check(OK, "gateway userns", want)
 
 
 def check_stamp() -> list[Check]:
@@ -151,6 +194,7 @@ def run_checks() -> list[Check]:
         check_openshell,
         check_gateway,
         check_image,
+        check_userns,
         check_providers,
         check_stamp,
         check_data,

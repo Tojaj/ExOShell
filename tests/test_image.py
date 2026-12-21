@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from exoshell import images, launcher, paths, state
-from exoshell.commands import image
+from exoshell.commands import image, image_pull
 
 
 class ImageNameTests(unittest.TestCase):
@@ -18,8 +18,34 @@ class ImageNameTests(unittest.TestCase):
             images.base_image("1.2.3"), "ghcr.io/tojaj/exoshell-base:1.2.3"
         )
 
-    def test_launcher_default_image_matches_the_built_image(self) -> None:
-        self.assertEqual(launcher.DEFAULTS["image"], images.LOCAL_IMAGE)
+    def test_launcher_defaults_to_the_published_image(self) -> None:
+        self.assertEqual(launcher.DEFAULTS["image"], images.default_image())
+        self.assertEqual(launcher.DEFAULTS["image"], images.base_image())
+
+    def test_gateway_userns_targets_the_pinned_ids(self) -> None:
+        self.assertEqual(
+            images.gateway_userns(),
+            f"keep-id:uid={images.SANDBOX_UID},gid={images.SANDBOX_GID}",
+        )
+
+
+class PullTests(unittest.TestCase):
+    def run_main(self, *arguments: str, status: int = 0) -> list[list[str]]:
+        calls: list[list[str]] = []
+        with mock.patch.object(
+            image_pull, "podman", side_effect=lambda a: calls.append(a) or status
+        ):
+            self.assertEqual(image_pull.main(list(arguments)), status)
+        return calls
+
+    def test_default_pulls_the_published_image_and_records_the_stamp(self) -> None:
+        self.assertEqual(self.run_main(), [["pull", images.default_image()]])
+        self.assertIn(state.IMAGE_KEY, state.read())
+
+    def test_other_image_or_failure_does_not_record_the_stamp(self) -> None:
+        self.run_main("--image", "example.test/other:1")
+        self.run_main(status=125)
+        self.assertNotIn(state.IMAGE_KEY, state.read())
 
 
 class SandboxIdentityTests(unittest.TestCase):
@@ -59,11 +85,9 @@ class BuildTests(unittest.TestCase):
         context = Path(call[-1])
         self.assertTrue((context / "Dockerfile").is_file())
 
-    def test_default_build_records_the_stamp_but_custom_tag_does_not(self) -> None:
-        self.run_main("--tag", "custom")
-        self.assertNotIn(state.IMAGE_KEY, state.read())
+    def test_legacy_build_does_not_record_the_image_stamp(self) -> None:
         self.run_main()
-        self.assertIn(state.IMAGE_KEY, state.read())
+        self.assertNotIn(state.IMAGE_KEY, state.read())
 
     def test_local_base_is_not_pulled_and_tag_is_configurable(self) -> None:
         (call,) = self.run_main(

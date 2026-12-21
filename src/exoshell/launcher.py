@@ -19,7 +19,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
-from exoshell import paths, state
+from exoshell import images, paths, state
 
 CONTAINER_WORKSPACE = "/workspace"
 CONTAINER_HOME = "/sandbox"
@@ -43,7 +43,8 @@ AGENTS: dict[str, dict[str, Any]] = {
 }
 DEFAULTS: dict[str, Any] = {
     "agent": "codex",
-    "image": "localhost/exoshell-local:latest",
+    # The published image; the gateway maps the host user onto `sandbox` (ADR-0070).
+    "image": images.default_image(),
     "providers": [],
     "policy": None,
     "kubeconfig": None,
@@ -1263,7 +1264,8 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
             ) from error
         if image_result.returncode:
             raise LauncherError(
-                f"local image is missing: {settings['image']} (run `exoshell image build`)"
+                f"local image is missing: {settings['image']} (run `exoshell image build`, "
+                "or drop the image setting to use the published image)"
             )
     name, email = git_identity(settings["project"])
     try:

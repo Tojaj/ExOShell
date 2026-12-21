@@ -38,7 +38,7 @@ class StateTests(unittest.TestCase):
         state.record(state.IMAGE_KEY, "1.0.0")
         state.record(state.PROFILES_KEY, "2.0.0")
         notice = state.notice("2.0.0")
-        self.assertIn("local image", notice)
+        self.assertIn("sandbox image", notice)
         self.assertNotIn("provider profiles", notice)
         self.assertIn("exoshell update", notice)
         self.assertEqual(state.stale("2.0.0"), [state.IMAGE_KEY])
@@ -79,6 +79,7 @@ class FakeTools:
         openshell: str = "0.1.12",
         gateway: int = 0,
         image: int = 0,
+        uid: str = "1000",
     ) -> None:
         directory.mkdir(exist_ok=True)
         self.write(
@@ -86,6 +87,7 @@ class FakeTools:
             f"""
             if [ "$1" = "--version" ]; then echo "podman version 5.0"; exit 0; fi
             if [ "$1 $2" = "image exists" ]; then exit {image}; fi
+            if [ "$1 $2" = "image inspect" ]; then echo "{uid}"; exit 0; fi
             exit 99""",
         )
         self.write(
@@ -134,11 +136,36 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("0 failed", out)
         self.assertIn("never recorded", out)
 
-    def test_missing_image_and_gateway_fail_with_hints(self) -> None:
+    def test_unreachable_gateway_fails_and_missing_image_warns(self) -> None:
         status, out = self.run_doctor(image=1, gateway=1)
         self.assertEqual(status, 1)
-        self.assertIn("run `exoshell image build`", out)
+        self.assertIn("[warn] image", out)
+        self.assertIn("run `exoshell image pull`", out)
         self.assertIn("openshell status failed", out)
+
+    def test_image_without_the_pinned_uid_fails(self) -> None:
+        status, out = self.run_doctor(uid="<no value>")
+        self.assertEqual(status, 1)
+        self.assertIn("[FAIL] image", out)
+        self.assertIn("expected 1000", out)
+
+    def test_gateway_userns_is_checked_when_config_is_local(self) -> None:
+        config = self.root / "gateway.toml"
+        config.write_text(
+            '[openshell]\nversion = 2\n[openshell.drivers.podman]\nuserns = "keep-id"\n'
+        )
+        with mock.patch.dict(os.environ, {"OPENSHELL_GATEWAY_CONFIG": str(config)}):
+            status, out = self.run_doctor()
+        self.assertEqual(status, 0)
+        self.assertIn("[warn] gateway userns", out)
+        self.assertIn('userns = "keep-id:uid=1000,gid=1000"', out)
+        config.write_text(
+            "[openshell]\nversion = 2\n[openshell.drivers.podman]\n"
+            'userns = "keep-id:uid=1000,gid=1000"\n'
+        )
+        with mock.patch.dict(os.environ, {"OPENSHELL_GATEWAY_CONFIG": str(config)}):
+            _, out = self.run_doctor()
+        self.assertIn("[  ok] gateway userns", out)
 
     def test_other_openshell_version_warns(self) -> None:
         status, out = self.run_doctor(openshell="0.1.5")
@@ -164,7 +191,7 @@ class DoctorTests(unittest.TestCase):
 class UpdateTests(unittest.TestCase):
     def run_update(self, *arguments: str, answers: tuple[str, ...] = ()):
         with (
-            mock.patch.object(update.image, "main", return_value=0) as build,
+            mock.patch.object(update.image_pull, "main", return_value=0) as build,
             mock.patch.object(
                 update.providers_sync, "main", return_value=0
             ) as profiles,
@@ -192,7 +219,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_first_failure_sets_status_but_later_steps_still_run(self) -> None:
         with (
-            mock.patch.object(update.image, "main", return_value=3),
+            mock.patch.object(update.image_pull, "main", return_value=3),
             mock.patch.object(
                 update.providers_sync, "main", return_value=0
             ) as profiles,
@@ -200,6 +227,19 @@ class UpdateTests(unittest.TestCase):
         ):
             self.assertEqual(update.main(["--yes"]), 3)
         profiles.assert_called_once()
+
+
+class UpdateGatewayHintTests(unittest.TestCase):
+    def test_update_warns_about_a_bare_keep_id_gateway(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(
+                update.gateway_config, "userns_hint", return_value="gateway userns is x"
+            ),
+            redirect_stdout(out),
+        ):
+            update.main(["--yes", "--no-image", "--no-providers"])
+        self.assertIn("warning: gateway userns is x", out.getvalue())
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ name with values configured on your gateway:
 
 ```bash
 openshell sandbox create \
-  --from localhost/exoshell-local:latest \
+  --from ghcr.io/tojaj/exoshell-base:main \
   --provider AGENT_PROVIDER \
   --policy ./policies/policy.yaml \
   --driver-config-json='{"podman":{"mounts":[{"type":"bind","source":"/absolute/path/to/share","target":"/workspace","read_only":false,"selinux_label":"shared"}]}}' \
@@ -64,15 +64,13 @@ is deleted; the normal `--no-keep` lifecycle deletes the container layer.
 
 ```bash
 podman build -t exoshell-base sandboxes/exoshell-base
-./sandboxes/local-user/build.sh
 ```
 
-To skip the base build, pull the image that CI publishes from `main` and use it
-as the base of the local layer:
+To skip the build, pull the image that CI publishes (`exoshell image pull` picks
+the tag matching your ExOShell version):
 
 ```bash
 podman pull ghcr.io/tojaj/exoshell-base:main
-./sandboxes/local-user/build.sh --base-image ghcr.io/tojaj/exoshell-base:main
 ```
 
 The `main` tag follows the `main` branch. Each published image is also tagged `sha-<first 12 commit characters>`. CI runs
@@ -83,10 +81,8 @@ The image creates `sandbox` with a fixed UID and GID, `1000:1000`, recorded in
 the `exoshell.sandbox-uid` and `exoshell.sandbox-gid` labels. A gateway with
 `userns = "keep-id:uid=1000,gid=1000"` maps the host user onto that account at
 runtime (ADR-0070); CI checks the IDs with `scripts/check-image-identity.py`.
-
-The local-user command is required for writable rootless-Podman bind mounts. It
-creates a thin image that changes `sandbox` to the current host UID/GID. See
-`../local-user/README.md` for base-image and tag overrides.
+No local layer is needed for writable rootless-Podman bind mounts; the legacy
+`../local-user` layer remains for one release for gateways on bare `keep-id`.
 
 The image includes these command-line tools:
 

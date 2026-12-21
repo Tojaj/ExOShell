@@ -58,7 +58,9 @@ compute_driver = "podman"
 [openshell.drivers.podman]
 allow_driver_config = true
 enable_bind_mounts = true
-userns = "keep-id"
+# Map your host user onto the image's `sandbox` account (1000:1000), so the
+# sandbox can write your project files. See ADR-0070.
+userns = "keep-id:uid=1000,gid=1000"
 
 [openshell.drivers.podman.resource_admission]
 enabled = false
@@ -91,21 +93,25 @@ If sandboxes must reach services behind a private certificate authority, set
 JSON on v0.1.12 — keep it only as fallback during transition); see
 [private CA trust](customize/images.md#private-ca-for-inspected-podman-https-egress).
 
-## 3. Build the images
+## 3. Pull the image
 
 ```bash
-exoshell image build
+exoshell image pull
 ```
 
-This pulls the published tools image (`ghcr.io/tojaj/exoshell-base`; development
-versions follow its `main` tag) and builds a local layer that maps the `sandbox`
-account to your host UID/GID. Both this local layer and `userns = "keep-id"`
-are needed for writable project mounts. If the registry package is not public,
-run `podman login ghcr.io` first. Rerun the command after upgrading ExOShell.
+This pulls the published tools image (`ghcr.io/tojaj/exoshell-base`, tagged with
+the ExOShell version; development versions follow its `main` tag). No local
+build is needed: the gateway's `userns = "keep-id:uid=1000,gid=1000"` maps your
+host user onto the image's `sandbox` account, so files you and the sandbox
+create in the project belong to you. The gateway also pulls the image on first
+launch if you skip this. If the registry package is not public, run
+`podman login ghcr.io` first. `exoshell doctor` checks the image and, when the
+gateway configuration is on this host, its `userns` setting.
 
 To build the tools image from your checkout instead (it installs the agent CLIs,
-so expect several minutes), run `exoshell image build --from-checkout` or
-`./build.sh`.
+so expect several minutes), run
+`podman build -t exoshell-base sandboxes/exoshell-base` and launch with
+`--image localhost/exoshell-base:latest`.
 
 ## 4. Set up one inference provider
 
