@@ -7,7 +7,7 @@ topics:
   - packaging
 ---
 
-# 64. Map the host user onto a pinned `sandbox` UID at runtime
+# 67. Map the host user onto a pinned `sandbox` UID at runtime
 
 ## Context
 
@@ -81,6 +81,32 @@ acceptance check below on an OpenShell 0.1.12 gateway on Fedora:
   `exoshell image build` and `sandboxes/local-user` will be retired after one
   release in which both setups work.
 
+The commands from [ADR-0064](adr0064-version-stamp-doctor-and-update.md) and
+[ADR-0065](adr0065-uninstall-and-shell-completion.md) change with it:
+
+- `exoshell update`: the image step will pull the published image for the
+  running version instead of rebuilding `exoshell-local`. During the transition
+  it will also tell users still on bare `keep-id` to change the gateway
+  `userns` setting.
+- `exoshell doctor`: the image check will look for the published image, not
+  `localhost/exoshell-local:latest`. A new check will compare the gateway's
+  `userns` with the image's UID label when the gateway configuration is
+  readable on this host, and warn when they differ or when the configuration
+  cannot be read.
+- Version stamp: `image_version` will record the version whose image was
+  pulled, and the launcher notice will say to pull rather than rebuild.
+- `exoshell uninstall`: already removes ghcr base images; the
+  `exoshell-local` and checkout image entries stay until the transition release
+  ends, so old images can still be cleaned up.
+- Launcher: the default `image` setting and the missing-image message move to
+  the published image; a `localhost/` image configured by the user keeps the
+  existing `podman image exists` check.
+- Docs: get-started (gateway `userns`, no build step), the upgrade guide (one
+  migration step for the gateway setting), troubleshooting (a share that is not
+  writable means the gateway `userns` and image UID differ), and
+  [ADR-0063](adr0063-published-base-image-and-image-build-command.md) and
+  [ADR-0015](adr0015-host-uid-remap-not-keep-id.md), which become superseded.
+
 Acceptance check: a sandbox from the published image, with a host share on a
 Fedora host with SELinux enforcing, can create, edit, and delete files in the
 share and in `/sandbox`; new files are owned by the host user on the host; and
@@ -116,6 +142,7 @@ the existing workspace and git identity flows pass.
 - [ADR-0063: published base image and image build command](adr0063-published-base-image-and-image-build-command.md)
 - [Local user image](../sandboxes/local-user/Dockerfile)
 - [Base image user creation](../sandboxes/exoshell-base/Dockerfile)
+- [Doctor](../src/exoshell/commands/doctor.py), [update](../src/exoshell/commands/update.py), [uninstall](../src/exoshell/commands/uninstall.py)
 - [OpenShell v0.1.12 Podman driver config (`userns`)](https://github.com/NVIDIA/OpenShell/blob/v0.1.12/crates/openshell-driver-podman/src/config.rs)
 - [OpenShell v0.1.12 Podman container spec](https://github.com/NVIDIA/OpenShell/blob/v0.1.12/crates/openshell-driver-podman/src/container.rs)
 - [Podman `--userns=keep-id`](https://docs.podman.io/en/latest/markdown/podman-run.1.html#userns-mode)
