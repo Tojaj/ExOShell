@@ -72,19 +72,17 @@ Build the layers in order:
 ```bash
 podman build -t exoshell-base sandboxes/exoshell-base
 podman build -t example-base sandboxes/example-base
-exoshell image build \
-  --base-image localhost/example-base:latest \
-  --tag example-local
 ```
 
-The final local layer remaps the image's `sandbox` account to the current host
-UID and GID. This is required for writable rootless-Podman bind mounts and keeps
-personal numeric IDs out of shared Dockerfiles.
+A derived image inherits `sandbox` at the fixed UID/GID 1000:1000, which the
+gateway's `userns = "keep-id:uid=1000,gid=1000"` maps onto your host user, so no
+per-machine layer is needed. Do not change the account's IDs in a derived image:
+the gateway setting applies to every sandbox it runs.
 
 Select the resulting image in the ignored local configuration:
 
 ```toml
-image = "localhost/example-local:latest"
+image = "localhost/example-base:latest"
 ```
 
 For a remote gateway, push the image to a registry the gateway can access and

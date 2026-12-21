@@ -18,9 +18,9 @@ Upgrade the package first, with the tool you installed it with:
 pipx upgrade exoshell       # or: uv tool upgrade exoshell
 ```
 
-An upgrade can leave two things behind: the local image (built over the base
-image for the matching version) and the provider profiles already imported into
-your gateway. Repeat both with one command:
+An upgrade can leave two things behind: the sandbox image for the new version
+and the provider profiles already imported into your gateway. Repeat both with
+one command:
 
 ```bash
 exoshell update
@@ -28,16 +28,36 @@ exoshell update
 
 It asks before each step; `--yes` skips the questions (provider diffs are still
 printed), and `--no-image` or `--no-providers` skips a step. The steps are the
-same as running `exoshell image build` and `exoshell providers sync` yourself.
-`update` rebuilds only the default image; if you built a customized one, rerun
-`exoshell image build` with your `--base-image` and `--tag`.
+same as running `exoshell image pull` and `exoshell providers sync` yourself.
+`update` pulls only the default image; a customized image is yours to rebuild.
+It also warns when the local gateway configuration does not have the `userns`
+setting below.
 
 If you skip this, the launcher reminds you on stderr once it sees that the image
 or profiles were last handled by an older version:
 
 ```text
-exoshell: notice: local image and provider profiles predate ExOShell 1.2.0; run `exoshell update`
+exoshell: notice: sandbox image and provider profiles predate ExOShell 1.2.0; run `exoshell update`
 ```
+
+## Moving off the local image
+
+Earlier versions built `localhost/exoshell-local:latest`, which renumbered
+`sandbox` to your host UID, and used bare `userns = "keep-id"`. The launcher now
+uses the published image directly ([ADR-0070](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0070-runtime-uid-remap-with-parameterized-keep-id.md)).
+Change the gateway once:
+
+```toml
+[openshell.drivers.podman]
+userns = "keep-id:uid=1000,gid=1000"
+```
+
+Restart the gateway, run `exoshell update`, and check with `exoshell doctor`.
+Without this change the sandbox cannot write your project files. To stay on the
+old setup for now, keep bare `keep-id`, run `exoshell image build`, and set
+`image = "localhost/exoshell-local:latest"` in your configuration. That command
+is kept for one transition release. Afterwards `exoshell uninstall` (or
+`podman rmi localhost/exoshell-local:latest`) removes the old image.
 
 ## What is recorded
 

@@ -113,7 +113,7 @@ image instead:
 
 ```bash
 podman run --rm -it --entrypoint /usr/local/bin/claude \
-  localhost/exoshell-local:latest setup-token
+  ghcr.io/tojaj/exoshell-base:main setup-token
 ```
 
 The entrypoint override is needed because the image otherwise starts

@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: superseded
+superseded-by: adr0070-runtime-uid-remap-with-parameterized-keep-id.md
 date: 2026-12-21
 topics:
   - packaging
@@ -7,6 +8,8 @@ topics:
 ---
 
 # 63. Layer the local ownership image over the published base with `exoshell image build`
+
+> Superseded by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md).
 
 ## Context
 

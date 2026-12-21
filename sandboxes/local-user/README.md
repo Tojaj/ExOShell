@@ -1,4 +1,10 @@
-# Local user image
+# Local user image (legacy)
+
+Not needed with the recommended gateway setting
+`userns = "keep-id:uid=1000,gid=1000"`, which maps the host user onto the
+published image's `sandbox` account at runtime (ADR-0070). This layer is kept
+for one transition release for gateways that still use bare `userns = "keep-id"`;
+select it with `image = "localhost/exoshell-local:latest"`.
 
 This thin, machine-local layer changes the community `sandbox` account to the
 current host UID/GID. That lets a rootless Podman sandbox write files in the

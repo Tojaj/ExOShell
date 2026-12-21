@@ -88,10 +88,13 @@ into each agent's native config. Versions are pinned in the Dockerfile, not
 repeated here ([ADR-0011](adrs/adr0011-pin-sandbox-cli-versions.md),
 [ADR-0051](adrs/adr0051-nvcr-minimal-base-image.md)).
 
-A machine-local layer (`sandboxes/local-user`, built by `exoshell image build`) remaps the
-`sandbox` user to the host UID/GID so rootless Podman can write bind-mounted
-files ([ADR-0015](adrs/adr0015-host-uid-remap-not-keep-id.md)). Because of it,
-no numeric identity is committed. Organizations derive further images for CA
+The image creates `sandbox` with a fixed UID/GID (1000:1000), and the gateway's
+`userns = "keep-id:uid=1000,gid=1000"` maps the host user onto it at runtime, so
+rootless Podman can write bind-mounted files with the published image and no
+personal numeric identity is committed
+([ADR-0070](adrs/adr0070-runtime-uid-remap-with-parameterized-keep-id.md)). The
+older machine-local layer (`sandboxes/local-user`, `exoshell image build`) is
+kept for one transition release for gateways on bare `keep-id`. Organizations derive further images for CA
 trust or extra tools; a launch hook lets them extend startup
 ([ADR-0049](adrs/adr0049-derived-image-agent-launch-hook.md)). Coupling to
 remember: tool install paths in the image must match what the policy and
@@ -168,7 +171,7 @@ organization-specific logic.
 | Path | Contents |
 | --- | --- |
 | `scripts/` | Launcher and sandbox helper scripts |
-| `sandboxes/` | Base image, local-user layer, shared agent instructions |
+| `sandboxes/` | Base image, legacy local-user layer, shared agent instructions |
 | `policies/`, `policy-overlays/` | Baseline policy and runtime overlays |
 | `provider-profiles/` | Credential bindings and endpoint rules |
 | `docs/` | User, integration, and customization guides |

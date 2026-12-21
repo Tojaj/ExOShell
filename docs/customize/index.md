@@ -46,7 +46,8 @@ is an absolute path on the launching host, so another host needs its own
 explicit baseline. It records provenance, not a copy of the file.
 
 For image builds, build the public base first, then the organization-specific
-workload, and finally use the upstream local-user build script to remap identity.
+workload; it inherits the fixed `sandbox` identity that the gateway maps onto
+the host user.
 Configure private supervisor trust through the gateway's
 `[openshell.supervisor.network] additional_ca_bundle` (canonical on 0.1.12);
 no custom supervisor image is needed. Record the reviewed public revision only

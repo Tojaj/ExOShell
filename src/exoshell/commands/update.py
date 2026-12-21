@@ -2,10 +2,11 @@
 
 Upgrade the package first (`pipx upgrade exoshell` or `uv tool upgrade
 exoshell`). Then this command repeats the steps an upgrade can leave stale:
-rebuild the local image over the matching base image, and refresh the imported
+pull the published sandbox image for this version, and refresh the imported
 provider profiles. It asks before each step; --yes skips the questions.
-A customized image (another base or tag) is not rebuilt here; run
-`exoshell image build` with your options instead.
+It also warns when the local gateway configuration does not map your user onto
+the image's `sandbox` account. A legacy local image (`exoshell image build`) is
+not rebuilt here.
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 
-from exoshell.commands import image, providers_sync
+from exoshell import gateway_config
+from exoshell.commands import image_pull, providers_sync
 from exoshell.providers.ui import prompter_for
 
 
@@ -27,9 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="do each step without asking (provider diffs are still printed)",
     )
-    parser.add_argument(
-        "--no-image", action="store_true", help="skip the image rebuild"
-    )
+    parser.add_argument("--no-image", action="store_true", help="skip the image pull")
     parser.add_argument(
         "--no-providers", action="store_true", help="skip the provider profile update"
     )
@@ -43,11 +43,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     status = 0
+    hint = gateway_config.userns_hint()
+    if hint:
+        print(f"warning: {hint}")
     if not args.no_image:
-        if prompter_for(args.yes).confirm(
-            "rebuild the local image (pulls the base image)"
-        ):
-            result = image.main([])
+        if prompter_for(args.yes).confirm("pull the sandbox image"):
+            result = image_pull.main([])
             print("image: done" if result == 0 else f"image: failed (exit {result})")
             status = status or result
         else:

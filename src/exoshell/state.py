@@ -1,6 +1,6 @@
 """Per-user state: where it lives and which version last ran each setup step.
 
-The stamp records the ExOShell version that last built the local image and last
+The stamp records the ExOShell version that last pulled the default image and last
 brought the provider profiles up to date, so the launcher can tell you when an
 upgrade needs those steps repeated. A missing stamp is not an error.
 """
@@ -17,7 +17,7 @@ from exoshell import __version__
 IMAGE_KEY = "image_version"
 PROFILES_KEY = "profiles_version"
 LABELS = {
-    IMAGE_KEY: ("local image", "exoshell image build"),
+    IMAGE_KEY: ("sandbox image", "exoshell image pull"),
     PROFILES_KEY: ("provider profiles", "exoshell providers sync"),
 }
 
