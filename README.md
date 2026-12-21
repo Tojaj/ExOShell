@@ -31,9 +31,8 @@ carry instructions aimed at the agent.
 - **Prompt injection is the real risk.** A hostile README or issue can talk a
   well-behaved model into working for the attacker, and the model has no way to
   tell the difference.
-- **Unsandboxed, the agent is you.** It can read your SSH keys, API tokens, `.env`
-  files, saved passwords, and browser or password-manager data, touch every other
-  project, and reach services on your internal network.
+- **Unsandboxed, the agent is you.** It can read your keys, tokens, and
+  passwords, and change any other file you own.
 - **Approval prompts wear out.** People click through them. A sandbox bounds the
   damage up front, so you can approve less without betting your machine.
 
