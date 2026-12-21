@@ -160,8 +160,8 @@ openshell provider profile import \
 ```
 
 For profiles supplied by ExOShell, the
-[profile update helper](../integrations/update-provider-profiles.md) applies
-the checkout's description, endpoints, and binaries while preserving other
+[`exoshell providers update`](../integrations/update-provider-profiles.md) applies
+the ExOShell definition's description, endpoints, and binaries while preserving other
 live fields. Use the manual workflow below for custom profiles or changes to
 other fields.
 

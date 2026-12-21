@@ -31,4 +31,9 @@ COMMANDS: tuple[Command, ...] = (
         "replace stored provider credentials",
         "exoshell.commands.providers_rotate",
     ),
+    Command(
+        "providers update",
+        "refresh imported provider profiles from the definitions",
+        "exoshell.commands.providers_update",
+    ),
 )
