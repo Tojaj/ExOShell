@@ -13,8 +13,8 @@ Repeatable `--skill PATH` options replace the configured list for one launch
 and resolve relative to the caller. `--no-skills` ignores configured sources:
 
 ```bash
-./run-exoshell-agent.sh --skill ~/shared-skills --skill ./example-skill
-./run-exoshell-agent.sh --no-skills
+exoshell agent --skill ~/shared-skills --skill ./example-skill
+exoshell agent --no-skills
 ```
 
 The launcher snapshots complete skill directories, following symlinks and

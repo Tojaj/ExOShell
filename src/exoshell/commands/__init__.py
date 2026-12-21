@@ -1,0 +1,34 @@
+"""Command registry.
+
+A command is a module with ``main(argv: Sequence[str]) -> int`` that parses its
+own arguments. Commands load lazily, so ``exoshell --help`` never imports a
+command's dependencies. To add a command, write the module and add one entry.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Command:
+    """A named command, possibly in a group (``providers setup``)."""
+
+    name: str
+    summary: str
+    module: str
+
+
+COMMANDS: tuple[Command, ...] = (
+    Command("agent", "run a coding agent in a disposable sandbox", "exoshell.launcher"),
+    Command(
+        "providers setup",
+        "import provider profiles and create providers",
+        "exoshell.commands.providers_setup",
+    ),
+    Command(
+        "providers rotate",
+        "replace stored provider credentials",
+        "exoshell.commands.providers_rotate",
+    ),
+)

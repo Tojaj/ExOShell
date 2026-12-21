@@ -14,7 +14,7 @@ from unittest import mock
 import yaml
 from support import ROOT, load_module
 
-SCRIPT = ROOT / "scripts/setup-providers.py"
+SCRIPT = ROOT / "src/exoshell/commands/providers_setup.py"
 setup = load_module("setup_providers", SCRIPT)
 
 FAKE_OPENSHELL = textwrap.dedent(f"""\
@@ -287,6 +287,7 @@ class NonInteractiveRunTests(unittest.TestCase):
                 **base,
                 "PATH": f"{self.directory / 'bin'}:{os.environ['PATH']}",
                 "FAKE_STATE": str(self.state_path),
+                "PYTHONPATH": str(ROOT / "src"),
                 **environment,
             },
         )

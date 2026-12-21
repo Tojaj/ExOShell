@@ -40,7 +40,7 @@ the sandbox with `--keep` so it outlives the agent, look up the name OpenShell
 assigned to it, then apply overlays from your ExOShell checkout:
 
 ```bash
-./run-exoshell-agent.sh --keep --policy policies/policy.yaml /path/to/project
+exoshell agent --keep --policy policies/policy.yaml /path/to/project
 openshell sandbox list --selector managed-by=exoshell
 ```
 

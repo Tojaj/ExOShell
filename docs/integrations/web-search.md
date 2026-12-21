@@ -34,7 +34,7 @@ Attach the instance alongside the agent's inference provider only for sessions
 that need web research:
 
 ```bash
-./run-exoshell-agent.sh --policy policies/policy.yaml --agent codex \
+exoshell agent --policy policies/policy.yaml --agent codex \
   --provider exoshell-codex --provider exoshell-tavily-search \
   . -- exec 'reply with OK'
 ```

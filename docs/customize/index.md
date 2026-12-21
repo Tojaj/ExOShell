@@ -32,7 +32,7 @@ For example, with public sources in `../ExOShell` and configuration in the
 current customization repository:
 
 ```bash
-../ExOShell/run-exoshell-agent.sh --config "$PWD/.exoshell.local.toml" /path/to/project
+exoshell agent --config "$PWD/.exoshell.local.toml" /path/to/project
 ../ExOShell/policy-overlays/apply.py --sandbox <sandbox-name> \
   --base-file "$PWD/policies/policy-local.yaml" --revert \
   "$PWD/policy-overlays/example-issues.yaml"

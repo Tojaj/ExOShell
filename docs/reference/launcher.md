@@ -1,12 +1,12 @@
 # Launcher options
 
 ```text
-./run-exoshell-agent.sh [options] [project] [-- agent-arguments...]
+exoshell agent [options] [project] [-- agent-arguments...]
 ```
 
 `project` is an existing host directory, defaulting to the caller's current
 directory. Options after `--` belong to the agent. For the installed launcher's
-complete help, run `./run-exoshell-agent.sh --help`.
+complete help, run `exoshell agent --help`.
 
 | Option | TOML key | Meaning |
 | --- | --- | --- |

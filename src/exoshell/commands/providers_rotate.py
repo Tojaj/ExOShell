@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Interactively replace stored OpenShell provider credentials."""
 
 from __future__ import annotations
@@ -10,13 +9,9 @@ import os
 import subprocess
 import sys
 import warnings
-from pathlib import Path
 
 import yaml
 
-_SRC = Path(__file__).resolve().parents[1] / "src"
-if _SRC.is_dir():
-    sys.path.insert(0, str(_SRC))
 from exoshell import paths as exoshell_paths
 
 
@@ -114,14 +109,16 @@ def rotate(name: str, credentials: list[tuple[str, list[str]]]) -> bool:
     return True
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="exoshell providers rotate", description=__doc__
+    )
     parser.add_argument(
         "--all",
         action="store_true",
         help="include providers outside the bundled ExOShell profiles",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not sys.stdin.isatty():
         print(
             "Run this helper from an interactive terminal on the gateway host.",
