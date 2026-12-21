@@ -1,134 +1,95 @@
-"""Interactively replace stored OpenShell provider credentials."""
+"""Replace stored credentials of existing provider instances.
+
+Run on the gateway host (the `openshell` CLI is required, not inside the
+sandbox):
+
+  exoshell providers rotate                    # menu of instances with stored credentials
+  exoshell providers rotate exoshell-github    # one or more instances by name
+  exoshell providers rotate exoshell-github -y # no prompts; values from the environment
+
+Each stored credential is read from the environment variable the profile names
+(you confirm it) or prompted without echo; press Enter to skip one. Instances
+of profiles ExOShell does not define are rotated by their stored key names.
+Values reach `openshell` only through the subprocess environment. Slots with no
+new value are left unchanged. With -y, an instance with no value in the
+environment fails and the run continues.
+"""
 
 from __future__ import annotations
 
 import argparse
 import getpass
 import sys
+from collections.abc import Sequence
 
-import yaml
-
-from exoshell import paths as exoshell_paths
-from exoshell.providers import definitions
+from exoshell.providers import definitions, flows
 from exoshell.providers.gateway import Gateway, GatewayError, OpenShellMissing
-from exoshell.providers.ui import Prompter, TerminalPrompter
-
-
-def rotate(
-    gateway: Gateway, ui: Prompter, name: str, credentials: list[definitions.Slot]
-) -> bool:
-    replacements: dict[str, str] = {}
-    for description, keys in credentials:
-        value = ui.secret(description)
-        if value.strip():
-            replacements.update(dict.fromkeys(keys, value))
-
-    if not replacements:
-        print("No replacements entered.")
-        return True
-
-    key_names = ", ".join(replacements)
-    if not ui.confirm(f"Save replacements for {name} ({key_names})"):
-        print(f"Skipped {name}.")
-        return True
-
-    try:
-        gateway.set_credentials(name, replacements)
-    except GatewayError as error:
-        print(error, file=sys.stderr)
-        return False
-
-    print(f"Saved credential replacements for {name}.")
-    return True
+from exoshell.providers.ui import prompter_for
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="exoshell providers rotate", description=__doc__
+        prog="exoshell providers rotate",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--all",
+        "names",
+        nargs="*",
+        metavar="INSTANCE",
+        help="provider instance names (default: choose from a menu)",
+    )
+    parser.add_argument(
+        "-y",
+        "--yes",
+        "--assume-yes",
+        dest="yes",
         action="store_true",
-        help="include providers outside the bundled ExOShell profiles",
+        help="answer yes to every confirmation and never prompt; new values must "
+        "be in the environment",
     )
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if not sys.stdin.isatty():
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.yes and not args.names:
+        parser.error("--yes needs provider instance names")
+    if not args.yes and not sys.stdin.isatty():
+        print("error: run from a terminal or pass --yes", file=sys.stderr)
+        return 1
+    gateway = Gateway()
+    try:
+        if not gateway.available():
+            raise OpenShellMissing("")
+        defs = definitions.load_profiles(
+            None, lambda m: print(f"warning: {m}", file=sys.stderr)
+        )
+        result = flows.rotate(
+            gateway, prompter_for(args.yes), defs, args.names, assume_yes=args.yes
+        )
+    except (EOFError, KeyboardInterrupt):
+        print("\nRotation interrupted.", file=sys.stderr)
+        return 1
+    except getpass.GetPassWarning:
         print(
-            "Run this helper from an interactive terminal on the gateway host.",
+            "error: unable to disable terminal echo; run from an interactive terminal",
             file=sys.stderr,
         )
         return 1
-
-    profiles = {}
-    for path in exoshell_paths.list_resources("provider-profiles").values():
-        profile = yaml.safe_load(path.read_text(encoding="utf-8"))
-        profiles[profile["id"]] = profile
-
-    gateway = Gateway()
-    ui = TerminalPrompter()
-    # OpenShell resolves the gateway and workspace from its active configuration.
-    entries = []
-    for provider in gateway.instances():
-        profile_id = provider.type
-        if profile_id in profiles:
-            credentials = definitions.stored_credentials(
-                provider.credential_keys, profiles[profile_id]
-            )
-        elif args.all:
-            credentials = [(key, [key]) for key in provider.credential_keys]
-        else:
-            continue
-        entries.append((provider.name, profile_id, credentials))
-    if not entries:
-        if args.all:
-            print("No providers found in the active OpenShell workspace.")
-        else:
-            print("No provider instances match the bundled ExOShell profiles.")
-        return 0
-
-    heading = "Providers" if args.all else "ExOShell providers"
-    status = 0
-    while True:
-        print(f"\n{heading} in the active OpenShell workspace")
-        for index, (name, profile_id, credentials) in enumerate(entries, 1):
-            label = str(index) if credentials else "-"
-            suffix = ""
-            if not credentials:
-                suffix = (
-                    " [no matching stored credentials]"
-                    if profile_id in profiles
-                    else " [no stored credentials]"
-                )
-            print(f"  {label:>2}  {name} ({profile_id}){suffix}")
-        if not any(credentials for _, _, credentials in entries):
-            return status
-
-        choice = ui.text("Select a provider (Enter to finish): ")
-        if not choice:
-            return status
-        for index, (name, _, credentials) in enumerate(entries, 1):
-            if choice == str(index) and credentials:
-                if not rotate(gateway, ui, name, credentials):
-                    status = 1
-                break
-        else:
-            print("Choose a numbered provider.")
+    except OpenShellMissing:
+        print(
+            "error: 'openshell' CLI not found; run this on the gateway host.",
+            file=sys.stderr,
+        )
+        return 1
+    except GatewayError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(result.summary("rotated"))
+    return 0 if result.ok else 1
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except (EOFError, KeyboardInterrupt):
-        sys.exit("\nRotation interrupted.")
-    except getpass.GetPassWarning:
-        sys.exit(
-            "Unable to disable terminal echo. Run this helper from an interactive terminal."
-        )
-    except OpenShellMissing:
-        sys.exit("OpenShell CLI not found. Run this helper on the gateway host.")
-    except GatewayError as error:
-        sys.exit(f"Rotation failed: {error}")
+    raise SystemExit(main())

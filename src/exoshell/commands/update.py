@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 
-from exoshell.commands import image, providers_update
+from exoshell.commands import image, providers_sync
 from exoshell.providers.ui import prompter_for
 
 
@@ -54,7 +54,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("image: skipped")
     if not args.no_providers:
         if prompter_for(args.yes).confirm("refresh imported provider profiles"):
-            result = providers_update.main(["--yes"] if args.yes else [])
+            result = providers_sync.main(["--yes"] if args.yes else [])
             print(
                 "providers: done"
                 if result == 0

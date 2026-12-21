@@ -105,7 +105,7 @@ profiles require no credentials; omit credential and discovery flags.
       --type exoshell-nvcr-registry-ro
     ```
 
-For an already-imported profile, follow [Update provider profiles](update-provider-profiles.md).
+For an already-imported profile, follow [Manage providers](manage-providers.md#sync-provider-profiles).
 
 ## Attach instances to a session
 

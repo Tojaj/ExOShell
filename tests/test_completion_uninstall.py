@@ -24,16 +24,16 @@ class CompletionTests(unittest.TestCase):
 
     def test_group_subcommands(self) -> None:
         got = completion.candidates(["providers", ""])
-        self.assertEqual(got[:4], ["add", "rotate", "status", "update"])
+        self.assertEqual(got[:4], ["add", "rotate", "status", "sync"])
         self.assertIn("exoshell-github-cli", got)  # profile IDs follow
-        self.assertEqual(completion.candidates(["providers", "up"]), ["update"])
+        self.assertEqual(completion.candidates(["providers", "sy"]), ["sync"])
 
     def test_options_come_from_the_command_parser(self) -> None:
-        options = completion.candidates(["providers", "update", "--"])
+        options = completion.candidates(["providers", "sync", "--"])
         self.assertIn("--check", options)
         self.assertIn("--yes", options)
         self.assertEqual(
-            completion.candidates(["providers", "update", "--c"]), ["--check"]
+            completion.candidates(["providers", "sync", "--c"]), ["--check"]
         )
 
     def test_option_choices_are_suggested(self) -> None:
@@ -43,7 +43,7 @@ class CompletionTests(unittest.TestCase):
         )
 
     def test_profile_ids_complete_positionals(self) -> None:
-        ids = completion.candidates(["providers", "update", "exoshell-gith"])
+        ids = completion.candidates(["providers", "sync", "exoshell-gith"])
         self.assertEqual(ids, ["exoshell-github-cli"])
 
     def test_free_form_values_give_no_candidates(self) -> None:
@@ -56,7 +56,7 @@ class CompletionTests(unittest.TestCase):
             status = cli.main(["__complete", "--", "providers", ""])
         self.assertEqual(status, 0)
         self.assertEqual(
-            out.getvalue().splitlines()[:4], ["add", "rotate", "status", "update"]
+            out.getvalue().splitlines()[:4], ["add", "rotate", "status", "sync"]
         )
 
     def test_completion_script_registers_the_function(self) -> None:
