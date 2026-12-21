@@ -10,17 +10,61 @@
 
 # ExOShell
 
-Run Codex, Claude Code, or OpenCode against local projects in disposable
-[NVIDIA OpenShell](https://docs.nvidia.com/openshell/) sandboxes with rootless Podman.
-ExOShell provides the launcher, pinned tools image, provider profiles, and policies.
+**Give your coding agent the project, not your whole machine.**
 
-- Share only the project you choose, or opt into a larger source tree.
-- Keep supported long-lived credentials behind provider-backed placeholders.
-- Discard the sandbox and agent state on exit; keep mounted project edits.
-- Extend images, policies, and integrations in a separate customization repository.
+ExOShell runs Codex, Claude Code, or OpenCode against a local project inside a
+disposable [NVIDIA OpenShell](https://docs.nvidia.com/openshell/) sandbox on
+rootless Podman. One command, and the agent sees your project and nothing else.
 
+![ExOShell launching an OpenCode session in a sandbox](docs/brand/assets/exoshell-demo.gif)
+
+```bash
+./run-exoshell-agent.sh /path/to/project
+```
+
+## Why sandbox a coding agent?
+
+Coding agents run shell commands, install packages, and read text nobody on
+your team wrote: issues, web pages, dependencies, MCP output. Any of that can
+carry instructions aimed at the agent.
+
+- **Prompt injection is the real risk.** A hostile README or issue can steer a
+  well-meaning agent, whatever the model's intentions.
+- **Unsandboxed, the agent is you.** It can read your SSH keys and API tokens,
+  touch every other project, and reach services on your internal network.
+- **Approval prompts wear out.** People click through them. A sandbox bounds the
+  damage up front, so you can approve less without betting your machine.
+
+A sandbox does not make the agent behave. It limits what a misbehaving agent can reach.
+
+## Why ExOShell, if OpenShell exists?
+
+OpenShell is the isolation engine: sandboxes, policy enforcement, and credential
+handling. ExOShell is the ready-to-run setup on top of it, so you do not have to
+assemble one yourself.
+
+| ExOShell adds | So you get |
+| --- | --- |
+| **A launcher** | One command that shares only the project you choose. A config file that Git tracks is refused, an untrusted one in the working directory needs your approval, and sharing `$HOME` or above needs an explicit `--allow-broad-share`. |
+| **A pinned tools image** | Codex, Claude Code, OpenCode, and common CLIs, ready to go. Build it locally or [pull the base image from ghcr](sandboxes/exoshell-base/README.md). |
+| **Provider profiles** | The agent holds placeholders. OpenShell substitutes the real credentials only on permitted requests, so long-lived secrets stay on the gateway host. |
+| **Baseline policies** | Filesystem, process, and network rules to start from, with provider endpoints enforced. |
+| **A customization seam** | Site-specific images, policies, and profiles live in [a separate repository](docs/customize/index.md), so this one stays portable. |
+
+## What you get per session
+
+- Only the project you choose is mounted, or a larger source tree if you opt in.
+- Supported long-lived credentials stay behind provider-backed placeholders.
+- The sandbox and agent state are discarded on exit; edits to the mounted project stay.
+- Switch between Codex, Claude Code, and OpenCode with `--agent`.
+
+## Honest limits
+
+The agent can modify the project you share, so keep it under version control.
 The baseline audits general network traffic and enforces provider endpoint
-boundaries. Mounted project files remain writable by the agent.
+boundaries; it is not a blanket network deny. A mounted kubeconfig stays readable
+in the sandbox. The [threat model](THREAT_MODEL.md) spells out what ExOShell
+protects and where that protection ends.
 
 **[Documentation](https://tojaj.github.io/ExOShell/)** ·
 **[Get started](docs/get-started.md)** ·
