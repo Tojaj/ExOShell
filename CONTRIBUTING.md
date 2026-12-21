@@ -49,6 +49,9 @@ without PyPI access. Pass extra pytest arguments after `--`, for example
 `python scripts/run-unit-tests.py tests -- -k policy -x`. Running
 `python -m pytest tests` directly also works but does not check skips.
 
+Run `mypy` to type-check the non-test Python (configured in `mypy.ini`,
+required by CI and shipped in the base image).
+
 CI runs the tests on Python 3.14, the version in the ExOShell base image, and
 reports line coverage in the job summary. To see it locally:
 

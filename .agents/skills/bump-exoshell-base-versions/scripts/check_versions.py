@@ -58,6 +58,8 @@ PINS = tuple(
             "TKN_VERSION",
             "PRE_COMMIT_VERSION",
             "PYTEST_VERSION",
+            "MYPY_VERSION",
+            "TYPES_PYYAML_VERSION",
             "AST_GREP_VERSION",
             "GH_VERSION",
             "NODE_VERSION",
@@ -336,7 +338,12 @@ def glab_release(lag, get=fetch):
     return candidate, date, source
 
 
-PYPI = {"PRE_COMMIT_VERSION": "pre-commit", "PYTEST_VERSION": "pytest"}
+PYPI = {
+    "PRE_COMMIT_VERSION": "pre-commit",
+    "PYTEST_VERSION": "pytest",
+    "MYPY_VERSION": "mypy",
+    "TYPES_PYYAML_VERSION": "types-PyYAML",
+}
 
 
 def pypi_release(lag, get=fetch, package="pre-commit"):

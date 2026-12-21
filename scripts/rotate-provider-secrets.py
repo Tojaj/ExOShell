@@ -67,7 +67,7 @@ def stored_credentials(provider: dict, profile: dict) -> list[tuple[str, list[st
 
 
 def rotate(name: str, credentials: list[tuple[str, list[str]]]) -> bool:
-    replacements = {}
+    replacements: dict[str, str] = {}
     for description, keys in credentials:
         with warnings.catch_warnings():
             # getpass can otherwise fall back to reading with terminal echo on.
@@ -80,8 +80,8 @@ def rotate(name: str, credentials: list[tuple[str, list[str]]]) -> bool:
         print("No replacements entered.")
         return True
 
-    keys = ", ".join(replacements)
-    if input(f"Save replacements for {name} ({keys})? [y/N] ").lower() not in {
+    key_names = ", ".join(replacements)
+    if input(f"Save replacements for {name} ({key_names})? [y/N] ").lower() not in {
         "y",
         "yes",
     }:

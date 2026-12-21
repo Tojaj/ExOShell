@@ -98,9 +98,8 @@ def load_yaml(path: Path) -> Any:
     except DuplicateKeyError as error:
         raise PolicyError(f"{path}: {error}") from error
     except yaml.YAMLError as error:
-        raise PolicyError(
-            f"cannot parse YAML {path}: {error.problem or error}"
-        ) from error
+        detail = getattr(error, "problem", None) or error
+        raise PolicyError(f"cannot parse YAML {path}: {detail}") from error
 
 
 def validate_network_policies(
