@@ -134,6 +134,14 @@ provider profiles allow.
 
 ## Startup init and persistence
 
+The `exoshell providers` commands are layered. `exoshell.providers` holds a
+UI-free core: a gateway that is the only code running `openshell provider ...`,
+profile definitions, semantic refresh, status, and credential sources (kept in
+code, never read from profile YAML). Flows (`add`, `rotate`, `sync`, `remove`)
+return results and never print, prompt or exit; they talk to the user through a
+`Prompter`. The command modules and the terminal prompter are a thin shell over
+that core, so a TUI can be added later without changing it.
+
 Provider-backed setup runs in the helper from the environment it receives, so a
 provider change needs a fresh launch. Bare agent subcommands bypass it.
 
@@ -159,7 +167,7 @@ organization-specific logic.
 
 | Path | Contents |
 | --- | --- |
-| `scripts/` | Launcher, provider setup, secret rotation |
+| `scripts/` | Launcher and sandbox helper scripts |
 | `sandboxes/` | Base image, local-user layer, shared agent instructions |
 | `policies/`, `policy-overlays/` | Baseline policy and runtime overlays |
 | `provider-profiles/` | Credential bindings and endpoint rules |
