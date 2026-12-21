@@ -35,7 +35,8 @@ openshell status
 
 This installs the `exoshell` command. It is not on PyPI yet, so install from
 the checkout. To run from the checkout without installing (for development),
-use `./run-exoshell-agent.sh` wherever this guide says `exoshell agent`.
+use `bin/exoshell` wherever this guide says `exoshell` (`./run-exoshell-agent.sh`
+still runs `exoshell agent`).
 
 ## 2. Configure the gateway
 

@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# Development entry point: runs the `exoshell` command from this checkout
+# without installing it, for example `bin/exoshell providers update --check`.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m exoshell "$@"
