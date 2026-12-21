@@ -19,10 +19,10 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from exoshell import images, paths
+from exoshell import images, paths, state
 
 
-def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="exoshell image build", description="Build the local ownership image."
     )
@@ -41,7 +41,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="first build the base image from sandboxes/exoshell-base in a "
         "source checkout, and layer over that",
     )
-    return parser.parse_args(argv)
+    return parser
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    return build_parser().parse_args(argv)
 
 
 def podman(arguments: list[str]) -> int:
@@ -83,7 +87,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.tag,
         str(Path(context)),
     ]
-    return podman(build)
+    status = podman(build)
+    if status == 0 and args.tag == images.LOCAL_IMAGE:
+        state.record(state.IMAGE_KEY)
+    return status
 
 
 if __name__ == "__main__":

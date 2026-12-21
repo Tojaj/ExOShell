@@ -22,6 +22,24 @@ class Command:
 COMMANDS: tuple[Command, ...] = (
     Command("agent", "run a coding agent in a disposable sandbox", "exoshell.launcher"),
     Command(
+        "doctor", "check the host, gateway, image and setup", "exoshell.commands.doctor"
+    ),
+    Command(
+        "update",
+        "rebuild the image and refresh profiles after an upgrade",
+        "exoshell.commands.update",
+    ),
+    Command(
+        "completion",
+        "print the bash or zsh completion script",
+        "exoshell.commands.completion",
+    ),
+    Command(
+        "uninstall",
+        "remove sandboxes, images, providers and state before uninstalling",
+        "exoshell.commands.uninstall",
+    ),
+    Command(
         "image build",
         "build the local image that maps the sandbox user to your UID",
         "exoshell.commands.image",

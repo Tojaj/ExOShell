@@ -28,6 +28,7 @@ from typing import Any
 
 import yaml
 
+from exoshell import state
 from exoshell.commands import providers_setup as setup
 
 # Fields refreshed from the definition; everything else on the live profile is kept.
@@ -147,7 +148,7 @@ def apply_update(profile_id: str, merged: dict[str, Any]) -> bool:
     return True
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="exoshell providers update", description=__doc__
     )
@@ -171,7 +172,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="show differences only; exit 1 if any profile is out of date",
     )
-    return parser.parse_args(argv)
+    return parser
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    return build_parser().parse_args(argv)
 
 
 def summary(
@@ -244,6 +249,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             failed.append(profile_id)
     print(summary(updated, current, skipped, stale if args.check else [], failed))
+    # A full run that leaves nothing out of date records the current version.
+    complete = not (args.ids or failed or skipped)
+    remaining = stale if args.check else []
+    if complete and not remaining:
+        state.record(state.PROFILES_KEY)
     if failed:
         return 1
     return 1 if args.check and stale else 0

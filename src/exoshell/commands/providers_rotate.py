@@ -109,7 +109,7 @@ def rotate(name: str, credentials: list[tuple[str, list[str]]]) -> bool:
     return True
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="exoshell providers rotate", description=__doc__
     )
@@ -118,7 +118,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="include providers outside the bundled ExOShell profiles",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     if not sys.stdin.isatty():
         print(
             "Run this helper from an interactive terminal on the gateway host.",

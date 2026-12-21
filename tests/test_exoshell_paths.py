@@ -115,6 +115,19 @@ class DataDirTests(unittest.TestCase):
             )
         )
 
+    def test_find_relative_file_rejects_escapes(self) -> None:
+        write(self.bundled, "policies", "policy.yaml")
+        kwargs = {"bundled": self.bundled, "system_dirs": (self.system,)}
+        self.assertEqual(
+            paths.find_relative_file(Path("policies/policy.yaml"), **kwargs),
+            self.bundled / "policies/policy.yaml",
+        )
+        for bad in (
+            "../policies/policy.yaml",
+            str(self.bundled / "policies/policy.yaml"),
+        ):
+            self.assertIsNone(paths.find_relative_file(Path(bad), **kwargs))
+
     def test_repository_data_resolves_from_checkout(self) -> None:
         found = paths.list_resources("provider-profiles")
         self.assertIn("provider-codex-cli.yaml", found)

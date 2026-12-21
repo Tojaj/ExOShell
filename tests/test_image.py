@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from exoshell import images, launcher, paths
+from exoshell import images, launcher, paths, state
 from exoshell.commands import image
 
 
@@ -44,6 +44,12 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(call[call.index("--tag") + 1], images.LOCAL_IMAGE)
         context = Path(call[-1])
         self.assertTrue((context / "Dockerfile").is_file())
+
+    def test_default_build_records_the_stamp_but_custom_tag_does_not(self) -> None:
+        self.run_main("--tag", "custom")
+        self.assertNotIn(state.IMAGE_KEY, state.read())
+        self.run_main()
+        self.assertIn(state.IMAGE_KEY, state.read())
 
     def test_local_base_is_not_pulled_and_tag_is_configurable(self) -> None:
         (call,) = self.run_main(

@@ -4,6 +4,9 @@ Run the checks below on the gateway host, in order. Each step rules out one
 layer before moving to the next. The symptom sections afterwards refer back to
 these steps instead of repeating commands.
 
+`exoshell doctor` runs most of these checks for you and names the fix for each
+failure.
+
 ## Health check in order
 
 ### 1. Gateway reachable?
@@ -82,7 +85,8 @@ file; for an already-imported profile, an `already exists` report from
 
 ## No policy selected or configuration not found
 
-Pass `--policy policies/policy.yaml` from the checkout, or set `policy` in the
+Pass `--policy policies/policy.yaml` (found in the installed package or your
+checkout), or set `policy` in the
 selected TOML file. The launcher does not discover configuration beside itself
 or inside the positional project unless that is also the caller's current
 directory. Use `--config PATH` to select it explicitly. Confirm with step 3

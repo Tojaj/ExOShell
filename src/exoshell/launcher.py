@@ -19,6 +19,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from exoshell import paths, state
+
 CONTAINER_WORKSPACE = "/workspace"
 CONTAINER_HOME = "/sandbox"
 # The launcher mounts both snapshots read-only at these paths inside the sandbox.
@@ -223,6 +225,17 @@ def _resolve_path(value: str | Path, base: Path) -> Path:
     return path if path.is_absolute() else base / path
 
 
+def _resolve_policy(value: str | Path, base: Path) -> Path:
+    """Resolve a policy path; a relative one that is missing is also looked up
+    in the ExOShell data directories (ADR-0066), so `policies/policy.yaml`
+    works from an installed package. A file at the given location wins."""
+    resolved = _resolve_path(value, base)
+    relative = Path(value)
+    if resolved.is_file() or relative.is_absolute() or str(value).startswith("~"):
+        return resolved
+    return paths.find_relative_file(relative) or resolved
+
+
 def _provider_list(value: Any, key: str) -> list[str]:
     if not isinstance(value, list) or any(
         type(item) is not str or not item for item in value
@@ -309,13 +322,7 @@ TRUST_SUMMARY_KEYS = (
 
 def trust_store_path() -> Path:
     """Locate the per-user list of trusted configurations, outside any project."""
-    state_home = os.environ.get("XDG_STATE_HOME", "")
-    base = (
-        Path(state_home)
-        if Path(state_home).is_absolute()
-        else Path.home() / ".local" / "state"
-    )
-    return base / "exoshell" / "trusted-configs.toml"
+    return state.state_dir() / "trusted-configs.toml"
 
 
 def _read_trusted(store: Path) -> dict[str, str]:
@@ -475,7 +482,8 @@ def load_config(path: Path, *, required: bool) -> dict[str, Any]:
             raise LauncherError(f"configuration key '{key}' must be a non-empty string")
 
     for key in PATH_KEYS & data.keys():
-        data[key] = _resolve_path(data[key], path.parent)
+        resolve = _resolve_policy if key == "policy" else _resolve_path
+        data[key] = resolve(data[key], path.parent)
     for key in ("skills", "instructions"):
         if key in data:
             data[key] = [_resolve_path(item, path.parent) for item in data[key]]
@@ -574,7 +582,8 @@ def resolve_settings(
         if getattr(args, f"no_{key}"):
             settings[key] = None
         elif getattr(args, key) is not None:
-            settings[key] = _resolve_path(getattr(args, key), cwd)
+            resolve = _resolve_policy if key == "policy" else _resolve_path
+            settings[key] = resolve(getattr(args, key), cwd)
 
     for key in ("github_host", "gitlab_host"):
         if getattr(args, f"no_{key}"):
@@ -1151,6 +1160,11 @@ def _verbose_value(key: str, value: Any) -> None:
     print(f"exoshell: {key} = {json.dumps(value)}", file=sys.stderr, flush=True)
 
 
+def build_parser() -> argparse.ArgumentParser:
+    """The parser used for command-line completion."""
+    return parser()
+
+
 def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
     launcher_args, agent_args = split_agent_args(argv)
     args = parser(prog=prog).parse_args(launcher_args)
@@ -1262,6 +1276,9 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    hint = state.notice()
+    if hint:
+        print(f"exoshell: notice: {hint}", file=sys.stderr)
     try:
         return run(sys.argv[1:] if argv is None else argv, cwd=Path.cwd())
     except LauncherError as error:
