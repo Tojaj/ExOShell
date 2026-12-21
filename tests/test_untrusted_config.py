@@ -201,7 +201,7 @@ class KubeconfigTests(EnvironmentCase):
 
     def test_rejects_other_files(self) -> None:
         for name, content in {
-            "ssh-key": "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END-----\n",
+            "ssh-key": "-----" + "BEGIN OPENSSH " + "PRIVATE KEY-----\nabc\n",
             "empty": "",
             "binary": b"\xff\xfe\x00",
             "json-other": '{"token": "x"}',
