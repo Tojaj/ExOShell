@@ -31,8 +31,8 @@ carry instructions aimed at the agent.
 - **Prompt injection is the real risk.** A hostile README or issue can talk a
   well-behaved model into working for the attacker, and the model has no way to
   tell the difference.
-- **Unsandboxed, the agent is you.** It can read your keys, tokens, and
-  passwords, and change any other file you own.
+- **Unsandboxed, the agent is you.** It can read your SSH keys and API tokens,
+  touch every other project, and reach services on your internal network.
 - **Approval prompts wear out.** People click through them. A sandbox bounds the
   damage up front, so you can approve less without betting your machine.
 
@@ -46,7 +46,7 @@ assemble one yourself.
 
 | ExOShell adds | So you get |
 | --- | --- |
-| **A launcher** | One command that shares only the project you choose. A config file that Git tracks is refused, an untrusted one in the working directory needs your approval, and sharing `$HOME` or above needs an explicit `--allow-broad-share`. |
+| **A launcher** | One command that shares only the project you choose, with guardrails against accidentally exposing more. |
 | **A pinned tools image** | Codex, Claude Code, OpenCode, and common CLIs, ready to go. Build it locally or [pull the base image from ghcr](sandboxes/exoshell-base/README.md). |
 | **Provider profiles** | The agent holds placeholders. OpenShell substitutes the real credentials only on permitted requests, so long-lived secrets stay on the gateway host. |
 | **Baseline policies** | Filesystem, process, and network rules to start from, with provider endpoints enforced. |
