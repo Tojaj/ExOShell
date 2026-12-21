@@ -34,6 +34,8 @@ tracks both pins. `requirements-dev.txt` pins the same versions.
 
 - New code in the checked paths must type-check; use `# type: ignore[code]`
   with a reason only when needed (`warn_unused_ignores` is on).
+- Every checked file is fully annotated, and `mypy.ini` sets
+  `disallow_untyped_defs` and `disallow_incomplete_defs` so that stays true.
 - Strictness can be raised per module later; `exoshell_agent.py` is ready for
   `--strict`.
 - Four pins (`requirements-dev.txt` and the Dockerfile) must move together.

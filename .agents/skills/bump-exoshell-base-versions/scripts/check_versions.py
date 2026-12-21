@@ -8,8 +8,10 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[4]
 DOCKERFILE = ROOT / "sandboxes/exoshell-base/Dockerfile"
@@ -68,13 +70,27 @@ PINS = tuple(
 )
 
 
+Getter = Callable[..., Any]
+Roundtrip = Callable[..., tuple[int, dict[str, str], bytes]]
+Release = tuple[str, str | None, str]
+Row = dict[str, Any]
+
+
 class AssetError(LookupError):
-    def __init__(self, message, candidate, date, source):
+    def __init__(
+        self, message: str, candidate: str, date: str | None, source: str
+    ) -> None:
         super().__init__(message)
         self.candidate, self.date, self.source = candidate, date, source
 
 
-def fetch(url, *, method="GET", json_data=True, headers=None):
+def fetch(
+    url: str,
+    *,
+    method: str = "GET",
+    json_data: bool = True,
+    headers: dict[str, str] | None = None,
+) -> Any:
     request_headers = {
         "User-Agent": "ExOShell-version-checker/1",
         "Accept": "application/json" if json_data else "text/plain",
@@ -97,7 +113,7 @@ def fetch(url, *, method="GET", json_data=True, headers=None):
         raise LookupError(f"{url}: invalid JSON: {exc}") from exc
 
 
-def parse_pins(path=DOCKERFILE):
+def parse_pins(path: Path = DOCKERFILE) -> dict[str, str]:
     found = dict(
         re.findall(r"^ARG ([A-Z_]+_VERSION)=([^\s#]+)", path.read_text(), re.MULTILINE)
     )
@@ -116,7 +132,7 @@ def parse_pins(path=DOCKERFILE):
     return pins
 
 
-def parse_base_image(reference):
+def parse_base_image(reference: str) -> tuple[str, str, str, str | None]:
     """Split a BASE_IMAGE reference into (registry, repo, tag, digest).
 
     Accepts `registry/repo:tag` with an optional `@sha256:<digest>` suffix.
@@ -131,7 +147,7 @@ def parse_base_image(reference):
     return registry, repo, tag, digest
 
 
-def base_tag_key(tag):
+def base_tag_key(tag: str) -> tuple[str, int] | None:
     """Order nvcr date tags (`noble-YYYYMMDD[.N]`) newest first; else None."""
     match = re.fullmatch(r"noble-(\d{8})(?:\.(\d+))?", tag)
     if not match:
@@ -139,22 +155,19 @@ def base_tag_key(tag):
     return (match.group(1), int(match.group(2) or 0))
 
 
-def version_key(value):
+def version_key(value: str) -> tuple[int, ...] | None:
     value = re.sub(r"^(?:rust-)?v", "", value)
     if not re.fullmatch(r"\d+\.\d+\.\d+", value):
         return None
     return tuple(map(int, value.split(".")))
 
 
-def stable_versions(versions):
-    return sorted(
-        {v for v in versions if version_key(v) is not None},
-        key=version_key,
-        reverse=True,
-    )
+def stable_versions(versions: Iterable[str]) -> list[str]:
+    keyed = {v: key for v in versions if (key := version_key(v)) is not None}
+    return sorted(keyed, key=keyed.__getitem__, reverse=True)
 
 
-def selected(versions, lag):
+def selected(versions: Iterable[str], lag: int) -> str:
     ordered = stable_versions(versions)
     if len(ordered) <= lag:
         raise LookupError(
@@ -163,33 +176,40 @@ def selected(versions, lag):
     return ordered[lag]
 
 
-def require_names(actual, expected):
+def require_names(actual: Iterable[str], expected: Iterable[str]) -> None:
     missing = sorted(set(expected) - set(actual))
     if missing:
         raise LookupError("missing Linux amd64/arm64 assets: " + ", ".join(missing))
 
 
-def validate_assets(actual, expected, candidate, date, source):
+def validate_assets(
+    actual: Iterable[str],
+    expected: Iterable[str],
+    candidate: str,
+    date: str | None,
+    source: str,
+) -> None:
     try:
         require_names(actual, expected)
     except LookupError as exc:
         raise AssetError(str(exc), candidate, date, source) from exc
 
 
-def npm_release(pin, lag, get=fetch):
+def npm_release(pin: str, lag: int, get: Getter = fetch) -> Release:
     package = NPM[pin]
     url = "https://registry.npmjs.org/" + urllib.parse.quote(package, safe="")
     data = get(url)
     versions = data["versions"]
     latest = data.get("dist-tags", {}).get("latest")
-    if version_key(latest or "") is None:
+    latest_key = version_key(latest or "")
+    if latest_key is None:
         raise LookupError("npm latest dist-tag is unavailable or not a stable version")
     candidate = selected(
         (
             v
             for v in versions
-            if version_key(v)
-            and version_key(v) <= version_key(latest)
+            if (key := version_key(v)) is not None
+            and key <= latest_key
             and not versions[v].get("deprecated")
         ),
         lag,
@@ -235,7 +255,7 @@ def npm_release(pin, lag, get=fetch):
     return candidate, date, url
 
 
-def github_release(pin, lag, get=fetch):
+def github_release(pin: str, lag: int, get: Getter = fetch) -> Release:
     repo, patterns = GITHUB[pin]
     url = f"https://api.github.com/repos/{repo}/releases?per_page=100"
     releases = get(url)
@@ -287,7 +307,7 @@ def github_release(pin, lag, get=fetch):
     return candidate, date, source
 
 
-def claude_release(lag, get=fetch):
+def claude_release(lag: int, get: Getter = fetch) -> Release:
     if lag:
         raise LookupError(
             "lagged native stable-channel releases are unavailable; use --lag 0"
@@ -310,7 +330,7 @@ def claude_release(lag, get=fetch):
     return candidate, date, url
 
 
-def glab_release(lag, get=fetch):
+def glab_release(lag: int, get: Getter = fetch) -> Release:
     url = "https://gitlab.com/api/v4/projects/34675721/releases?per_page=100"
     releases = get(url)
     stable = {
@@ -346,7 +366,7 @@ PYPI = {
 }
 
 
-def pypi_release(lag, get=fetch, package="pre-commit"):
+def pypi_release(lag: int, get: Getter = fetch, package: str = "pre-commit") -> Release:
     url = f"https://pypi.org/pypi/{package}/json"
     data = get(url)
     releases = {
@@ -372,7 +392,9 @@ def pypi_release(lag, get=fetch, package="pre-commit"):
     )
 
 
-def oc_release(pinned, lag, get=fetch):
+def oc_release(
+    pinned: str, lag: int, get: Getter = fetch
+) -> tuple[str, str | None, str, list[str]]:
     stream = ".".join(pinned.split(".")[:2])
     listing_url = (
         "https://api.github.com/repos/openshift/cincinnati-graph-data/contents/channels"
@@ -412,7 +434,9 @@ def oc_release(pinned, lag, get=fetch):
     return candidate, None, url, newer
 
 
-def node_release(pinned, lag, get=fetch):
+def node_release(
+    pinned: str, lag: int, get: Getter = fetch
+) -> tuple[str, str | None, str, list[str]]:
     """Check the pinned Node major line against the nodejs.org release index."""
     pinned_major = pinned.split(".")[0]
     entries = get(NODE_DIST_INDEX)
@@ -454,7 +478,9 @@ def node_release(pinned, lag, get=fetch):
     return candidate, date, source, newer
 
 
-def http_roundtrip(method, url, headers=None):
+def http_roundtrip(
+    method: str, url: str, headers: dict[str, str] | None = None
+) -> tuple[int, dict[str, str], bytes]:
     """Low-level HTTPS request returning (status, headers, body).
 
     HTTP error statuses are returned (not raised) so callers can follow
@@ -480,7 +506,9 @@ def http_roundtrip(method, url, headers=None):
         raise LookupError(f"{url}: {exc}") from exc
 
 
-def registry_bearer_token(registry, repo, roundtrip=http_roundtrip):
+def registry_bearer_token(
+    registry: str, repo: str, roundtrip: Roundtrip = http_roundtrip
+) -> str | None:
     """Fetch an anonymous pull token, following the registry bearer challenge."""
     status, headers, _ = roundtrip(
         "GET", f"https://{registry}/v2/", {"Accept": "application/json"}
@@ -510,7 +538,9 @@ def registry_bearer_token(registry, repo, roundtrip=http_roundtrip):
     return token
 
 
-def registry_tags(registry, repo, token, roundtrip=http_roundtrip):
+def registry_tags(
+    registry: str, repo: str, token: str | None, roundtrip: Roundtrip = http_roundtrip
+) -> list[str]:
     url = f"https://{registry}/v2/{repo}/tags/list"
     headers = {"Accept": "application/json"}
     if token:
@@ -526,8 +556,12 @@ def registry_tags(registry, repo, token, roundtrip=http_roundtrip):
 
 
 def registry_manifest_digest(
-    registry, repo, reference, token, roundtrip=http_roundtrip
-):
+    registry: str,
+    repo: str,
+    reference: str,
+    token: str | None,
+    roundtrip: Roundtrip = http_roundtrip,
+) -> str:
     url = f"https://{registry}/v2/{repo}/manifests/{reference}"
     headers = {
         "Accept": "application/vnd.oci.image.index.v1+json, "
@@ -546,7 +580,7 @@ def registry_manifest_digest(
     return digest
 
 
-def base_image_check(pinned, lag, roundtrip=None):
+def base_image_check(pinned: str, lag: int, roundtrip: Roundtrip | None = None) -> Row:
     """Check the BASE_IMAGE date tag and digest pin against the registry."""
     roundtrip = roundtrip if roundtrip is not None else http_roundtrip
     row = {
@@ -568,15 +602,12 @@ def base_image_check(pinned, lag, roundtrip=None):
     row["source"] = source
     try:
         token = registry_bearer_token(registry, repo, roundtrip)
-        dated = sorted(
-            (
-                tag
-                for tag in registry_tags(registry, repo, token, roundtrip)
-                if base_tag_key(tag)
-            ),
-            key=base_tag_key,
-            reverse=True,
-        )
+        tag_keys = {
+            tag: key
+            for tag in registry_tags(registry, repo, token, roundtrip)
+            if (key := base_tag_key(tag))
+        }
+        dated = sorted(tag_keys, key=tag_keys.__getitem__, reverse=True)
         if len(dated) <= lag:
             raise LookupError(
                 f"only {len(dated)} dated tag(s) available; --lag {lag} requires {lag + 1}"
@@ -616,7 +647,13 @@ def base_image_check(pinned, lag, roundtrip=None):
     return row
 
 
-def check(pin, pinned, lag, get=fetch, roundtrip=None):
+def check(
+    pin: str,
+    pinned: str,
+    lag: int,
+    get: Getter = fetch,
+    roundtrip: Roundtrip | None = None,
+) -> Row:
     if pin == BASE_PIN:
         return base_image_check(pinned, lag, roundtrip)
     if pin in NPM:
@@ -660,11 +697,15 @@ def check(pin, pinned, lag, get=fetch, roundtrip=None):
             if newer:
                 row["note"] = "newer major lines: " + ", ".join(newer)
         row.update(candidate=candidate, date=date, source=source)
-        if version_key(pinned) is None:
+        pinned_key = version_key(pinned)
+        candidate_key = version_key(candidate)
+        if pinned_key is None:
             raise LookupError("pinned version is not numeric semver")
+        if candidate_key is None:
+            raise LookupError("candidate version is not numeric semver")
         row["status"] = (
             "upgrade"
-            if version_key(candidate) > version_key(pinned)
+            if candidate_key > pinned_key
             else ("current" if candidate == pinned else "ahead; no downgrade")
         )
     except AssetError as exc:
@@ -675,7 +716,7 @@ def check(pin, pinned, lag, get=fetch, roundtrip=None):
     return row
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--lag",
