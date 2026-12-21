@@ -28,6 +28,7 @@ from typing import Any
 
 import yaml
 
+from exoshell import state
 from exoshell.commands import providers_setup as setup
 
 # Fields refreshed from the definition; everything else on the live profile is kept.
@@ -244,6 +245,11 @@ def main(argv: list[str] | None = None) -> int:
         else:
             failed.append(profile_id)
     print(summary(updated, current, skipped, stale if args.check else [], failed))
+    # A full run that leaves nothing out of date records the current version.
+    complete = not (args.ids or failed or skipped)
+    remaining = stale if args.check else []
+    if complete and not remaining:
+        state.record(state.PROFILES_KEY)
     if failed:
         return 1
     return 1 if args.check and stale else 0

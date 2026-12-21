@@ -1,0 +1,162 @@
+"""Check that the host is ready to run ExOShell.
+
+Reports Python, Podman, OpenShell (version and gateway), the local image, and
+whether an upgrade left the image or provider profiles out of date. Exits 1 if
+any check fails; warnings do not change the status.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from exoshell import __version__, compat, images, paths, state
+
+OK, WARN, FAIL = "ok", "warn", "FAIL"
+
+
+@dataclass(frozen=True)
+class Check:
+    status: str
+    name: str
+    detail: str
+    hint: str = ""
+
+
+def _run(command: list[str]) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(  # noqa: S603
+            command, capture_output=True, text=True, check=False, timeout=30
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+
+
+def check_python() -> Check:
+    version = ".".join(map(str, sys.version_info[:3]))
+    wanted = ".".join(map(str, compat.MIN_PYTHON))
+    if sys.version_info[:2] >= compat.MIN_PYTHON:
+        return Check(OK, "python", version)
+    return Check(FAIL, "python", f"{version}; ExOShell needs {wanted} or newer")
+
+
+def check_podman() -> Check:
+    result = _run(["podman", "--version"])
+    if result is None or result.returncode:
+        return Check(FAIL, "podman", "not found", "install rootless Podman")
+    return Check(OK, "podman", result.stdout.strip())
+
+
+def check_openshell() -> Check:
+    result = _run(["openshell", "--version"])
+    if result is None or result.returncode:
+        return Check(
+            FAIL, "openshell", "not found", "see docs/get-started.md to install it"
+        )
+    found = re.search(r"\d+\.\d+\.\d+", result.stdout)
+    version = found.group(0) if found else result.stdout.strip()
+    if version != compat.TARGET_OPENSHELL:
+        return Check(
+            WARN,
+            "openshell",
+            f"{version}; this ExOShell targets {compat.TARGET_OPENSHELL}",
+            "follow the upgrade guide in docs/reference",
+        )
+    return Check(OK, "openshell", version)
+
+
+def check_gateway() -> Check:
+    result = _run(["openshell", "status"])
+    if result is None:
+        return Check(WARN, "gateway", "openshell not available")
+    if result.returncode:
+        return Check(
+            FAIL,
+            "gateway",
+            "openshell status failed",
+            "start or authenticate the gateway",
+        )
+    return Check(OK, "gateway", "reachable")
+
+
+def check_image() -> Check:
+    result = _run(["podman", "image", "exists", images.LOCAL_IMAGE])
+    if result is None:
+        return Check(WARN, "local image", "podman not available")
+    if result.returncode:
+        return Check(
+            FAIL,
+            "local image",
+            f"{images.LOCAL_IMAGE} is missing",
+            "run `exoshell image build`",
+        )
+    return Check(OK, "local image", images.LOCAL_IMAGE)
+
+
+def check_stamp() -> list[Check]:
+    stamp = state.read()
+    checks = []
+    for key, (label, command) in state.LABELS.items():
+        recorded = stamp.get(key)
+        if recorded is None:
+            checks.append(Check(WARN, label, "never recorded", f"run `{command}`"))
+        elif recorded != __version__:
+            checks.append(
+                Check(
+                    WARN,
+                    label,
+                    f"last done with {recorded}, now {__version__}",
+                    f"run `{command}` (or `exoshell update`)",
+                )
+            )
+        else:
+            checks.append(Check(OK, label, f"up to date for {__version__}"))
+    return checks
+
+
+def check_data() -> Check:
+    existing = [str(d) for d in paths.data_dirs() if d.is_dir()]
+    return Check(OK, "data dirs", ", ".join(existing) or "none found")
+
+
+def run_checks() -> list[Check]:
+    steps: list[Callable[[], Check | list[Check]]] = [
+        check_python,
+        check_podman,
+        check_openshell,
+        check_gateway,
+        check_image,
+        check_stamp,
+        check_data,
+    ]
+    checks: list[Check] = []
+    for step in steps:
+        outcome = step()
+        checks.extend(outcome if isinstance(outcome, list) else [outcome])
+    return checks
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    argparse.ArgumentParser(prog="exoshell doctor", description=__doc__).parse_args(
+        argv
+    )
+    print(f"exoshell {__version__}")
+    checks = run_checks()
+    width = max(len(c.name) for c in checks)
+    for check in checks:
+        line = f"[{check.status:>4}] {check.name:<{width}}  {check.detail}"
+        print(line)
+        if check.hint and check.status != OK:
+            print(f"       {'':<{width}}  -> {check.hint}")
+    failures = [c for c in checks if c.status == FAIL]
+    warnings = [c for c in checks if c.status == WARN]
+    print(f"{len(failures)} failed, {len(warnings)} warnings")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -14,6 +14,7 @@ from unittest import mock
 
 import yaml
 
+from exoshell import state
 from exoshell.commands import providers_update as update
 
 FAKE_OPENSHELL = textwrap.dedent(f"""\
@@ -186,6 +187,16 @@ class MainTests(unittest.TestCase):
         self.assertIn("summary: 1 up to date", out)
         self.assertNotIn("---", out)
         self.assertEqual(self.state["updated"], [])
+        self.assertIn(state.PROFILES_KEY, state.read())
+
+    def test_selecting_profiles_does_not_record_the_stamp(self) -> None:
+        self.run_main("exoshell-test")
+        self.assertNotIn(state.PROFILES_KEY, state.read())
+
+    def test_declined_update_does_not_record_the_stamp(self) -> None:
+        self.set_live({"exoshell-test": live_copy(description="Old.")})
+        self.run_main(answer="n")
+        self.assertNotIn(state.PROFILES_KEY, state.read())
 
     def test_stale_profile_shows_diff_and_applies_when_confirmed(self) -> None:
         self.set_live({"exoshell-test": live_copy(description="Old.")})
