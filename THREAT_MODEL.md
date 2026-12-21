@@ -2,8 +2,8 @@
 
 ExOShell runs a coding agent against a local project inside a disposable
 OpenShell sandbox. This document says what it protects, from whom, and where the
-protection ends. For how the pieces work, see [ARCHITECTURE.md](ARCHITECTURE.md)
-and [SPEC.md](SPEC.md); the ADRs record why each control exists.
+protection ends. For how the pieces work, see [ARCHITECTURE.md](ARCHITECTURE.md);
+the ADRs record why each control exists.
 
 ## Assets
 

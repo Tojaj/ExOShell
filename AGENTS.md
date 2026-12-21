@@ -1,8 +1,8 @@
 # ExOShell
 
 ExOShell provides reusable NVIDIA OpenShell provider profiles, sandbox policies,
-images, and a launcher for coding agents. Read SPEC.md for the implemented
-behavior and [the customization guide](docs/customize/index.md) for extension points.
+images, and a launcher for coding agents. Read ARCHITECTURE.md for the mental model and
+invariants, the docs for behavior, and [the customization guide](docs/customize/index.md) for extension points.
 
 ## Environment and discovery
 

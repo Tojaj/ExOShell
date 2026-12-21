@@ -28,6 +28,13 @@ valid conversation placeholders without resolving their secret values. Body
 rewriting and `allow_uninspected_credentials` remain disabled. See
 [ADR-0042](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0042-native-inference-body-classification.md).
 
+At startup, the image helper runs `codex login --with-api-key` with the
+provider placeholder when `OPENAI_API_KEY` is set, so Codex starts logged in
+without a real key in the sandbox. The login is saved under `CODEX_HOME`
+(normally `/sandbox/.codex`) and discarded with the sandbox. Bare `codex`
+subcommands bypass this step but can reuse the saved login. See
+[ADR-0033](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0033-provider-backed-codex-login.md).
+
 Smoke test by launching Codex with the provider and asking it to complete a
 small request:
 

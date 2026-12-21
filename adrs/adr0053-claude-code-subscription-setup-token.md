@@ -41,7 +41,7 @@ provider, which Claude Code prefers.
 **Option B — Interactive login or mounted host credentials.**
 Mounting the host's `.claude` credentials, or logging in afresh inside
 each sandbox, places a readable rotating refresh token within reach of
-the agent. This violates the credential goal in `SPEC.md` §1 and
+the agent. This violates the placeholders-not-secrets invariant in `ARCHITECTURE.md` and
 risks host/sandbox token divergence after rotation.
 
 **Option C — Host proxy or third-party OAuth client.** A host-side
@@ -103,4 +103,4 @@ this ADR narrows only its blanket subscription statement.
 - [`provider-claude-code-subscription.yaml`](../provider-profiles/provider-claude-code-subscription.yaml)
 - [`provider-claude-code-cli.yaml`](../provider-profiles/provider-claude-code-cli.yaml) — API-key profile mirrored here
 - [Claude Code setup-token](https://code.claude.com/docs/en/authentication) — long-lived token for CI/headless use
-- [`SPEC.md` §1](../SPEC.md) — credential handling goals
+- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — invariants

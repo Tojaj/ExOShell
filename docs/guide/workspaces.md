@@ -67,6 +67,11 @@ above applies to every repository below it.
 
 ## Work without a host project
 
+The launcher also passes the shared project's effective Git `user.name` and
+`user.email` into the sandbox, so commits made by the agent carry your identity
+without mounting your Git configuration or credentials. Missing identity does
+not block launch.
+
 For a disposable workspace without host project or kubeconfig mounts, pass
 `--no-share`. The agent starts in the image's writable `/workspace`, where it
 can clone a repository and work entirely inside the sandbox:
