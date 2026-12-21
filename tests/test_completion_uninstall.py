@@ -24,7 +24,7 @@ class CompletionTests(unittest.TestCase):
 
     def test_group_subcommands(self) -> None:
         got = completion.candidates(["providers", ""])
-        self.assertEqual(got[:4], ["rotate", "setup", "status", "update"])
+        self.assertEqual(got[:4], ["add", "rotate", "status", "update"])
         self.assertIn("exoshell-github-cli", got)  # profile IDs follow
         self.assertEqual(completion.candidates(["providers", "up"]), ["update"])
 
@@ -56,7 +56,7 @@ class CompletionTests(unittest.TestCase):
             status = cli.main(["__complete", "--", "providers", ""])
         self.assertEqual(status, 0)
         self.assertEqual(
-            out.getvalue().splitlines()[:4], ["rotate", "setup", "status", "update"]
+            out.getvalue().splitlines()[:4], ["add", "rotate", "status", "update"]
         )
 
     def test_completion_script_registers_the_function(self) -> None:

@@ -22,7 +22,7 @@ from exoshell.commands import COMMANDS, Command
 PROFILE_ID_COMMANDS = {
     "providers",
     "providers status",
-    "providers setup",
+    "providers add",
     "providers update",
 }
 

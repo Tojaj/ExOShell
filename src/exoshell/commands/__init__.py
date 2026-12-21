@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Command:
-    """A named command, possibly in a group (``providers setup``)."""
+    """A named command, possibly in a group (``providers add``)."""
 
     name: str
     summary: str
@@ -55,9 +55,9 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.providers_status",
     ),
     Command(
-        "providers setup",
-        "import provider profiles and create providers",
-        "exoshell.commands.providers_setup",
+        "providers add",
+        "import provider profiles as needed and create providers",
+        "exoshell.commands.providers_add",
     ),
     Command(
         "providers rotate",

@@ -115,6 +115,10 @@ one local copy of that type holding your actual key, which OpenShell resolves
 into permitted requests so the agent only ever sees a placeholder. See
 [providers](integrations/index.md) for the full rules.
 
+The shortest route is `exoshell providers add exoshell-codex-cli` (or the
+profile ID you need): it imports the profile and creates the instance, asking
+for the key without echo. The tabs below show the same steps with `openshell`.
+
 Choose one tab. Import the profile once, then create its credential-bearing
 instance. The credential command prompts for the API key; keep keys out of
 configuration files and command-line literals.
