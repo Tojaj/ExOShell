@@ -93,13 +93,18 @@ JSON on v0.1.12 — keep it only as fallback during transition); see
 ## 3. Build the images
 
 ```bash
-./build.sh
+exoshell image build
 ```
 
-This builds the shared tools image and a local layer that maps the `sandbox`
+This pulls the published tools image (`ghcr.io/tojaj/exoshell-base`; development
+versions follow its `main` tag) and builds a local layer that maps the `sandbox`
 account to your host UID/GID. Both this local layer and `userns = "keep-id"`
-are needed for writable project mounts. The first run pulls the community base
-image and installs the agent CLIs, so expect it to take several minutes.
+are needed for writable project mounts. If the registry package is not public,
+run `podman login ghcr.io` first. Rerun the command after upgrading ExOShell.
+
+To build the tools image from your checkout instead (it installs the agent CLIs,
+so expect several minutes), run `exoshell image build --from-checkout` or
+`./build.sh`.
 
 ## 4. Set up one inference provider
 

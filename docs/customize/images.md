@@ -72,7 +72,7 @@ Build the layers in order:
 ```bash
 podman build -t exoshell-base sandboxes/exoshell-base
 podman build -t example-base sandboxes/example-base
-./sandboxes/local-user/build.sh \
+exoshell image build \
   --base-image localhost/example-base:latest \
   --tag example-local
 ```

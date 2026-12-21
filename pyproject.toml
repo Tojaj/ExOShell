@@ -33,6 +33,7 @@ packages = ["src/exoshell"]
 "policies" = "exoshell/data/policies"
 "provider-profiles" = "exoshell/data/provider-profiles"
 "policy-overlays" = "exoshell/data/policy-overlays"
+"sandboxes/local-user" = "exoshell/data/sandboxes/local-user"
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -40,6 +41,7 @@ include = [
   "/policies",
   "/provider-profiles",
   "/policy-overlays",
+  "/sandboxes/local-user",
   "/README.md",
   "/LICENSE",
   "/pyproject.toml",

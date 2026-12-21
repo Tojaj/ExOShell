@@ -1249,7 +1249,7 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
             ) from error
         if image_result.returncode:
             raise LauncherError(
-                f"local image is missing: {settings['image']} (build sandboxes/local-user first)"
+                f"local image is missing: {settings['image']} (run `exoshell image build`)"
             )
     name, email = git_identity(settings["project"])
     try:

@@ -91,3 +91,11 @@ def list_resources(
 def find_resource(kind: str, name: str, **options: object) -> Path | None:
     """Return the highest-precedence file called ``name``, or None."""
     return list_resources(kind, name, **options).get(name)
+
+
+def find_dir(kind: str, name: str, **options: object) -> Path | None:
+    """Return the highest-precedence directory ``<data dir>/<kind>/<name>``."""
+    for directory in resource_dirs(kind, **options):
+        if (directory / name).is_dir():
+            return directory / name
+    return None

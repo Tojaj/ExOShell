@@ -22,6 +22,11 @@ class Command:
 COMMANDS: tuple[Command, ...] = (
     Command("agent", "run a coding agent in a disposable sandbox", "exoshell.launcher"),
     Command(
+        "image build",
+        "build the local image that maps the sandbox user to your UID",
+        "exoshell.commands.image",
+    ),
+    Command(
         "providers setup",
         "import provider profiles and create providers",
         "exoshell.commands.providers_setup",

@@ -102,6 +102,19 @@ class DataDirTests(unittest.TestCase):
         )
         self.assertEqual(found, {})
 
+    def test_find_dir_returns_highest_precedence_directory(self) -> None:
+        write(self.bundled, "sandboxes/local-user", "Dockerfile")
+        user_dir = write(self.user / "exoshell", "sandboxes/local-user", "Dockerfile")
+        found = paths.find_dir(
+            "sandboxes", "local-user", bundled=self.bundled, system_dirs=(self.system,)
+        )
+        self.assertEqual(found, user_dir.parent)
+        self.assertIsNone(
+            paths.find_dir(
+                "sandboxes", "none", bundled=self.bundled, system_dirs=(self.system,)
+            )
+        )
+
     def test_repository_data_resolves_from_checkout(self) -> None:
         found = paths.list_resources("provider-profiles")
         self.assertIn("provider-codex-cli.yaml", found)

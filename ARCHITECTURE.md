@@ -88,7 +88,7 @@ into each agent's native config. Versions are pinned in the Dockerfile, not
 repeated here ([ADR-0011](adrs/adr0011-pin-sandbox-cli-versions.md),
 [ADR-0051](adrs/adr0051-nvcr-minimal-base-image.md)).
 
-A machine-local layer (`sandboxes/local-user`, built by `build.sh`) remaps the
+A machine-local layer (`sandboxes/local-user`, built by `exoshell image build`) remaps the
 `sandbox` user to the host UID/GID so rootless Podman can write bind-mounted
 files ([ADR-0015](adrs/adr0015-host-uid-remap-not-keep-id.md)). Because of it,
 no numeric identity is committed. Organizations derive further images for CA
