@@ -174,6 +174,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def summary(
+    updated: list[str],
+    current: list[str],
+    skipped: list[str],
+    stale: list[str],
+    failed: list[str],
+) -> str:
+    """One line of counts; names appear only for groups that need attention."""
+    parts = [f"{len(current)} up to date"]
+    for label, names in (
+        ("out of date", stale),
+        ("updated", updated),
+        ("skipped", skipped),
+        ("failed", failed),
+    ):
+        if names:
+            parts.append(f"{len(names)} {label} ({', '.join(names)})")
+    return "summary: " + ", ".join(parts)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     setup.check_openshell()
@@ -187,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     skipped: list[str] = []
     current: list[str] = []
     stale: list[str] = []
-    failed = False
+    failed: list[str] = []
     for profile_id in ids:
         entry = definitions.get(profile_id)
         if entry is None:
@@ -196,13 +216,13 @@ def main(argv: list[str] | None = None) -> int:
             continue
         live = export_live(profile_id)
         if live is None:
-            failed = True
+            failed.append(profile_id)
             continue
         try:
             merged = merge(live, entry["profile"], str(entry["path"]))
         except ValueError as error:
             print(f"error: {error}", file=sys.stderr)
-            failed = True
+            failed.append(profile_id)
             continue
         if not differs(live, merged):
             print(f"up to date: {profile_id}")
@@ -222,12 +242,8 @@ def main(argv: list[str] | None = None) -> int:
         if apply_update(profile_id, merged):
             updated.append(profile_id)
         else:
-            failed = True
-    print(
-        f"updated: {' '.join(updated) or 'none'}; "
-        f"up to date: {' '.join(current) or 'none'}; "
-        f"skipped: {' '.join(skipped) or 'none'}"
-    )
+            failed.append(profile_id)
+    print(summary(updated, current, skipped, stale if args.check else [], failed))
     if failed:
         return 1
     return 1 if args.check and stale else 0

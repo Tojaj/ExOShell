@@ -121,6 +121,21 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(len(changed), 4)  # two headers, one removed, one added
 
 
+class SummaryTests(unittest.TestCase):
+    def test_lists_names_only_for_groups_needing_attention(self) -> None:
+        self.assertEqual(
+            update.summary([], ["a", "b"], [], [], []), "summary: 2 up to date"
+        )
+        self.assertEqual(
+            update.summary(["u"], ["a"], ["s"], [], ["f", "g"]),
+            "summary: 1 up to date, 1 updated (u), 1 skipped (s), 2 failed (f, g)",
+        )
+        self.assertEqual(
+            update.summary([], [], [], ["x"], []),
+            "summary: 0 up to date, 1 out of date (x)",
+        )
+
+
 class MainTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
@@ -168,6 +183,7 @@ class MainTests(unittest.TestCase):
         status, out, _ = self.run_main()
         self.assertEqual(status, 0)
         self.assertIn("up to date: exoshell-test", out)
+        self.assertIn("summary: 1 up to date", out)
         self.assertNotIn("---", out)
         self.assertEqual(self.state["updated"], [])
 
@@ -184,7 +200,7 @@ class MainTests(unittest.TestCase):
         self.set_live({"exoshell-test": live_copy(description="Old.")})
         status, out, _ = self.run_main(answer="n")
         self.assertEqual(status, 0)
-        self.assertIn("skipped: exoshell-test", out)
+        self.assertIn("1 skipped (exoshell-test)", out)
         self.assertEqual(self.state["updated"], [])
 
     def test_yes_applies_without_prompting_and_still_prints_diff(self) -> None:
