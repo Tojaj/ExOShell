@@ -20,7 +20,7 @@ flowchart TD
 
 ## Images and identity
 
-The base image extends the OpenShell community image with pinned agents and
+The base image extends a pinned NVIDIA base image with pinned agents and
 supporting tools. A local layer maps the `sandbox` account to the host UID/GID
 for writable rootless Podman mounts. Shared images contain no personal IDs or
 credentials.
@@ -46,7 +46,10 @@ Host selection configures CLI/Git behavior; it does not create a provider or
 grant access. Organization-specific profiles, policies, and images belong in a
 [separate customization repository](../customize/index.md#separate-customization-repository).
 
-For implementation details, read the
-[architecture notes](https://github.com/Tojaj/ExOShell/blob/main/ARCHITECTURE.md),
-[specification](https://github.com/Tojaj/ExOShell/blob/main/SPEC.md), and
-[design decisions](https://github.com/Tojaj/ExOShell/tree/main/adrs).
+For the full mental model, invariants, trust boundaries, launch flow, and a
+state persistence table, read the
+[architecture overview](https://github.com/Tojaj/ExOShell/blob/main/ARCHITECTURE.md).
+For reasons behind decisions, see the
+[design decisions](https://github.com/Tojaj/ExOShell/tree/main/adrs), and for
+what ExOShell protects against, the
+[threat model](https://github.com/Tojaj/ExOShell/blob/main/THREAT_MODEL.md).
