@@ -1,7 +1,7 @@
 #!/usr/bin/bash
-# Build the generic workload and machine-local ownership layers.
+# Build the base image from this checkout and the machine-local ownership layer.
+# Development convenience; installed users run `exoshell image build`.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-podman build -t exoshell-base "$ROOT/sandboxes/exoshell-base"
-"$ROOT/sandboxes/local-user/build.sh"
+exec "$ROOT/bin/exoshell" image build --from-checkout "$@"

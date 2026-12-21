@@ -7,7 +7,7 @@ pairs. Each links to the page that covers it in full.
 
 | Term | Meaning |
 | --- | --- |
-| **Gateway host** | The machine running the OpenShell gateway, where you run `openshell`, `./build.sh`, and the launcher. On a single-machine setup this is your own Linux box. |
+| **Gateway host** | The machine running the OpenShell gateway, where you run `openshell`, `exoshell image build`, and the launcher. On a single-machine setup this is your own Linux box. |
 | **Gateway** | The OpenShell service that creates and supervises sandboxes, resolves provider credentials, and inspects requests. Configured in `~/.config/openshell/gateway.toml`. |
 | **Sandbox** | One disposable rootless-Podman container holding one agent session. OpenShell names it; the launcher deletes it on exit unless you pass `--keep`. See [sessions](guide/sessions.md). |
 | **Launcher** | `exoshell agent`, which resolves configuration, selects a policy and providers, and asks the gateway for a sandbox. See [launcher options](reference/launcher.md). |

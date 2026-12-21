@@ -93,7 +93,7 @@ policy. See [configuration](../guide/configuration.md).
 
 ## Local image unavailable or project not writable
 
-Run `./build.sh` on the gateway host. The local ownership image is needed in
+Run `exoshell image build` on the gateway host. The local ownership image is needed in
 addition to the gateway's `userns = "keep-id"` setting. Check that the configured
 image exists in that host's rootless Podman image store.
 

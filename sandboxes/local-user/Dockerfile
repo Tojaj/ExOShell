@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Local-only ownership layer. Use build.sh so the IDs come from the host.
+# Local-only ownership layer. Build with `exoshell image build` so the IDs come from the host.
 ARG BASE_IMAGE=localhost/exoshell-base:latest
 FROM ${BASE_IMAGE}
 
