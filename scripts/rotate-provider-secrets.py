@@ -14,7 +14,8 @@ from pathlib import Path
 
 import yaml
 
-PROFILE_DIR = Path(__file__).resolve().parents[1] / "provider-profiles"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exoshell_paths
 
 
 def list_providers() -> list[dict]:
@@ -127,7 +128,7 @@ def main() -> int:
         return 1
 
     profiles = {}
-    for path in sorted(PROFILE_DIR.glob("*.yaml")):
+    for path in exoshell_paths.list_resources("provider-profiles").values():
         profile = yaml.safe_load(path.read_text(encoding="utf-8"))
         profiles[profile["id"]] = profile
 
