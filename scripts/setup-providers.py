@@ -46,8 +46,8 @@ import warnings
 from pathlib import Path
 from typing import NoReturn
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_PROFILE_DIR = REPO_ROOT / "provider-profiles"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exoshell_paths
 
 
 def die(message: str, code: int = 1) -> NoReturn:
@@ -67,17 +67,25 @@ def check_openshell() -> None:
         die("'openshell' CLI not found; run this helper on the gateway host.")
 
 
-def load_profiles(profile_dir: Path) -> dict[str, dict]:
+def load_profiles(profile_dir: Path | None = None) -> dict[str, dict]:
     """Load *.yaml profiles keyed by profile id.
+
+    An explicit directory is used alone. Otherwise profiles come from the
+    ExOShell data directories, where user files shadow system files of the
+    same name (ADR-0059).
 
     Returns {profile_id: {"path": Path, "profile": dict}}.
     """
     import yaml
 
-    if not profile_dir.is_dir():
-        die(f"profile directory not found: {profile_dir}")
+    if profile_dir is None:
+        paths = list(exoshell_paths.list_resources("provider-profiles").values())
+    else:
+        if not profile_dir.is_dir():
+            die(f"profile directory not found: {profile_dir}")
+        paths = sorted(profile_dir.glob("*.yaml"))
     profiles: dict[str, dict] = {}
-    for path in sorted(profile_dir.glob("*.yaml")):
+    for path in paths:
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
         except Exception as error:  # noqa: BLE001
@@ -651,7 +659,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--profile-dir",
         type=Path,
         default=None,
-        help="directory of provider-profile YAML files (default: provider-profiles/)",
+        help="directory of provider-profile YAML files (default: provider-profiles/ in the ExOShell data directories)",
     )
     parser.add_argument(
         "ids",
@@ -681,7 +689,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     check_openshell()
-    profile_dir = args.profile_dir or DEFAULT_PROFILE_DIR
+    profile_dir = args.profile_dir
     if not sys.stdin.isatty() and not args.yes:
         print(
             "Run this helper from an interactive terminal, or pass --yes.",
@@ -690,7 +698,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     profiles = load_profiles(profile_dir)
     if not profiles:
-        print(f"No provider profiles found in {profile_dir}.")
+        print(
+            f"No provider profiles found in {profile_dir or 'the ExOShell data directories'}."
+        )
         return 0
     unknown = [pid for pid in args.ids if pid not in profiles]
     if unknown:

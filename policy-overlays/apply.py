@@ -42,8 +42,9 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("pyyaml is required: pip install pyyaml")
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-OVERLAY_DIR = REPO_ROOT / "policy-overlays"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import exoshell_paths
+
 POLICY_SOURCE_ANNOTATION = "exoshell.policy-source-file"
 
 
@@ -162,9 +163,9 @@ def resolve_overlay(name: str) -> Path:
         return path.resolve()
 
     filename = name if name.endswith(".yaml") else f"{name}.yaml"
-    candidate = OVERLAY_DIR / filename
-    if not candidate.is_file():
-        raise PolicyError(f"overlay not found: {candidate}")
+    candidate = exoshell_paths.find_resource("policy-overlays", filename)
+    if candidate is None:
+        raise PolicyError(f"overlay not found: {name}")
     return candidate.resolve()
 
 
