@@ -59,10 +59,10 @@ class PytestCollector:
         path, *names = nodeid.split("::")
         return ".".join([Path(path).stem, *(name.split("[")[0] for name in names)])
 
-    def pytest_collection_finish(self, session) -> None:
+    def pytest_collection_finish(self, session: pytest.Session) -> None:
         self.outcome.tests_run = len(session.items)
 
-    def pytest_runtest_logreport(self, report) -> None:
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         test_id = self.node_id(report.nodeid)
         if report.failed:
             self.outcome.failed.append(test_id)
