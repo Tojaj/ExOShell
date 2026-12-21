@@ -5,6 +5,8 @@ are relative to it. Blocks marked as sandbox commands run inside a sandbox.*
 
 ## Codex CLI
 
+Quick setup: `exoshell providers add exoshell-codex-cli` lints, imports and creates the provider, and prompts for any credential. The commands below are the manual equivalent with the `openshell` CLI.
+
 `exoshell-codex-cli` runs Codex with an OpenAI API key, rather than ChatGPT OAuth. It
 allows unresolved provider placeholders in inference request bodies so a
 credential from another provider is never substituted into a conversation sent
@@ -44,6 +46,8 @@ exoshell agent --policy policies/policy.yaml --agent codex --provider exoshell-c
 
 ## Claude Code CLI
 
+Quick setup: `exoshell providers add exoshell-claude-code-cli` lints, imports and creates the provider, and prompts for any credential. The commands below are the manual equivalent with the `openshell` CLI.
+
 `exoshell-claude-code-cli` supplies an Anthropic API key to Claude Code. Inference
 request bodies can contain opaque placeholders from other providers, so the
 native body classifier forwards valid placeholders unchanged. Only the
@@ -75,6 +79,8 @@ exoshell agent --policy policies/policy.yaml --agent claude --provider exoshell-
 ```
 
 ## Claude Code subscription (setup token)
+
+Quick setup: `exoshell providers add exoshell-claude-code-subscription` lints, imports and creates the provider, and prompts for any credential. The commands below are the manual equivalent with the `openshell` CLI.
 
 `exoshell-claude-code-subscription` runs Claude Code on a Claude Pro, Max,
 Ultra, Team, or Enterprise subscription instead of a Console API key. The
@@ -171,6 +177,8 @@ credential denial. Never use a real credential for this test.
 
 ## OpenCode with OpenRouter
 
+Quick setup: `exoshell providers add exoshell-opencode-openrouter` lints, imports and creates the provider, and prompts for any credential. The commands below are the manual equivalent with the `openshell` CLI.
+
 `exoshell-opencode-openrouter` supplies an OpenRouter API key to OpenCode. It is the
 default OpenCode provider in the example launcher configuration.
 
@@ -204,6 +212,8 @@ smoke tests. See [ADR-0040](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr
 
 ## OpenCode with OpenAI
 
+Quick setup: `exoshell providers add exoshell-opencode-openai` lints, imports and creates the provider, and prompts for any credential. The commands below are the manual equivalent with the `openshell` CLI.
+
 `exoshell-opencode-openai` supplies an OpenAI API key to OpenCode. Use it when OpenCode
 should call OpenAI directly instead of OpenRouter.
 
@@ -227,6 +237,8 @@ Smoke test by launching OpenCode with this provider and selecting an OpenAI
 model supported by the image configuration.
 
 ## OpenCode with Anthropic
+
+Quick setup: `exoshell providers add exoshell-opencode-anthropic` lints, imports and creates the provider, and prompts for any credential. The commands below are the manual equivalent with the `openshell` CLI.
 
 `exoshell-opencode-anthropic` supplies an Anthropic API key to OpenCode. Use it when
 OpenCode should call Anthropic directly.

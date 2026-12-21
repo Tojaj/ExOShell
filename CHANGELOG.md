@@ -8,6 +8,8 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- Integration guides lead with `exoshell providers add <id>` and keep the raw
+  `openshell provider` commands as the manual equivalent.
 - Provider commands share one core in `exoshell.providers` (OpenShell gateway,
   profile definitions, refresh logic and prompting) instead of importing each
   other's helpers.

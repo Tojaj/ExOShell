@@ -11,6 +11,8 @@ researched URLs.
 
 ## Set up the provider
 
+Quick setup: `exoshell providers add exoshell-tavily-search` prompts for the key without echoing it. The commands below are the manual equivalent with the `openshell` CLI.
+
 ```bash
 openshell provider profile lint -f provider-profiles/provider-tavily-search.yaml
 openshell provider profile import -f provider-profiles/provider-tavily-search.yaml

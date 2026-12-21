@@ -14,6 +14,8 @@ This profile requires a policy with one `github_graphql` endpoint for
 `api.github.com`; without it, GraphQL requests are denied. Do not duplicate that
 endpoint in a policy override.
 
+Quick setup: `exoshell providers add exoshell-github-cli` (or `exoshell-gitlab-cli`) imports the profile and creates the provider, reusing a host token or prompting for one. The commands below are the manual equivalent with the `openshell` CLI.
+
 ```bash
 openshell provider profile lint -f provider-profiles/provider-github-cli.yaml
 openshell provider profile import -f provider-profiles/provider-github-cli.yaml
