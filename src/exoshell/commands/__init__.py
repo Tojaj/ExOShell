@@ -45,6 +45,16 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.image",
     ),
     Command(
+        "providers",
+        "show provider status and what to fix",
+        "exoshell.commands.providers_status",
+    ),
+    Command(
+        "providers status",
+        "same as `providers`",
+        "exoshell.commands.providers_status",
+    ),
+    Command(
         "providers setup",
         "import provider profiles and create providers",
         "exoshell.commands.providers_setup",

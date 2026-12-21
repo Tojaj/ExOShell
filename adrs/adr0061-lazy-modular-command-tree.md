@@ -37,7 +37,8 @@ scripts such as `scripts/run-unit-tests.py` stay outside the command tree.
 - `exoshell --help` and dispatch do not import PyYAML or other command
   dependencies.
 - Each command keeps its own parser and `prog`, so help names the full command.
-- The two provider commands stay separate until they are unified in a follow-up.
+- The two provider commands stay separate until they are unified in a follow-up
+  (superseded in part by [ADR-0068](adr0068-one-providers-group-with-status-as-default.md)).
 - Entry-point plugins from other packages are possible later by extending the
   registry lookup; they are not implemented.
 - Documentation now says `exoshell agent`, and users of the old script names
