@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -116,6 +117,16 @@ def parser(*, prog: str = "run-exoshell-agent.sh") -> argparse.ArgumentParser:
     )
     result.add_argument(
         "--host-share", type=Path, help="host directory mounted at /workspace"
+    )
+    result.add_argument(
+        "--trust-config",
+        action="store_true",
+        help="trust the working-directory configuration without prompting",
+    )
+    result.add_argument(
+        "--allow-broad-share",
+        action="store_true",
+        help="permit sharing your home directory or one of its ancestors",
     )
     # The shared destination retains the order of mixed file and text flags.
     for option, kind in (("--instruction", "PATH"), ("--instruction-text", "TEXT")):
@@ -249,6 +260,148 @@ def discover_config(explicit: Path | None, *, cwd: Path) -> Path | None:
             ) from error
         return candidate
     return None
+
+
+def reject_tracked_config(path: Path) -> None:
+    """Refuse a working-directory config that Git tracks.
+
+    A genuine local config is machine-specific and ignored. A tracked one came
+    with the repository, so its author, not the user, chose its mounts, policy,
+    image, and credentials.
+    """
+    try:
+        tracked = subprocess.call(  # noqa: S603
+            [  # noqa: S607
+                "git",
+                "-C",
+                str(path.parent),
+                "ls-files",
+                "--error-unmatch",
+                "--",
+                path.name,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        return  # Without Git there is no repository to track it.
+    if tracked == 0:
+        raise LauncherError(
+            f"refusing {path}: Git tracks this file, so it came from the repository "
+            "and not from you. Review it and pass it with --config to use it, or "
+            "remove it from the repository"
+        )
+
+
+TRUST_SUMMARY_KEYS = (
+    "image",
+    "host_share",
+    "policy",
+    "providers",
+    "kubeconfig",
+    "skills",
+    "instructions",
+    "instruction_text",
+    "github_host",
+    "gitlab_host",
+)
+
+
+def trust_store_path() -> Path:
+    """Locate the per-user list of trusted configurations, outside any project."""
+    state_home = os.environ.get("XDG_STATE_HOME", "")
+    base = (
+        Path(state_home)
+        if Path(state_home).is_absolute()
+        else Path.home() / ".local" / "state"
+    )
+    return base / "exoshell" / "trusted-configs.toml"
+
+
+def _read_trusted(store: Path) -> dict[str, str]:
+    try:
+        with store.open("rb") as stream:
+            data = tomllib.load(stream)
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise LauncherError(f"cannot read trust store {store}: {error}") from error
+    trusted: dict[str, str] = {}
+    for entry in data.get("config", []):
+        if (
+            isinstance(entry, dict)
+            and type(entry.get("path")) is str
+            and type(entry.get("sha256")) is str
+        ):
+            trusted[entry["path"]] = entry["sha256"]
+    return trusted
+
+
+def _write_trusted(store: Path, trusted: dict[str, str]) -> None:
+    lines = ["# Configurations trusted by exoshell. Edit with care.\n"]
+    for path, digest in sorted(trusted.items()):
+        lines.append(
+            f"\n[[config]]\npath = {json.dumps(path)}\nsha256 = {json.dumps(digest)}\n"
+        )
+    try:
+        store.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        temporary = store.with_name(f".{store.name}.{os.getpid()}")
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write("".join(lines))
+        temporary.replace(store)
+    except OSError as error:
+        raise LauncherError(f"cannot update trust store {store}: {error}") from error
+
+
+def config_digest(path: Path) -> str:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError as error:
+        raise LauncherError(f"cannot read configuration {path}: {error}") from error
+
+
+def require_trusted_config(
+    path: Path, config: dict[str, Any], *, assume_yes: bool
+) -> None:
+    """Load a working-directory config only after the user has trusted its content.
+
+    Such a file may have arrived with a cloned repository. Trust is bound to the
+    resolved path and a hash of the content, so any edit, including one made by
+    the agent through the project mount, asks again. Referenced files such as
+    policies, skills, and instructions are not covered by the hash.
+    """
+    digest = config_digest(path)
+    store = trust_store_path()
+    trusted = _read_trusted(store)
+    if trusted.get(str(path)) == digest:
+        return
+    print(f"The configuration {path} is not trusted yet.", file=sys.stderr)
+    print("It controls what the sandbox can reach. Its settings:", file=sys.stderr)
+    for key in TRUST_SUMMARY_KEYS:
+        if key in config:
+            value = "<inline text>" if key == "instruction_text" else config[key]
+            print(f"  {key} = {value}", file=sys.stderr)
+    for agent, agent_config in config.get("agents", {}).items():
+        if "providers" in agent_config:
+            print(
+                f"  agents.{agent}.providers = {agent_config['providers']}",
+                file=sys.stderr,
+            )
+    if not assume_yes:
+        if not (sys.stdin.isatty() and sys.stderr.isatty()):
+            raise LauncherError(
+                f"configuration {path} is not trusted. Review it, then run once "
+                "with --trust-config, or select it with --config"
+            )
+        try:
+            answer = input("Trust this configuration? [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() not in {"y", "yes"}:
+            raise LauncherError(f"configuration {path} was not trusted")
+    trusted[str(path)] = digest
+    _write_trusted(store, trusted)
 
 
 def load_config(path: Path, *, required: bool) -> dict[str, Any]:
@@ -453,6 +606,7 @@ def resolve_settings(
         settings["container_project"] = str(
             Path(CONTAINER_WORKSPACE) / relative_project
         )
+        check_broad_share(settings["host_share"], allow=args.allow_broad_share)
 
     for key in ("policy", "kubeconfig"):
         value = settings[key]
@@ -461,6 +615,8 @@ def resolve_settings(
             if not value.is_file():
                 raise LauncherError(f"{key} file does not exist: {value}")
             settings[key] = value.resolve(strict=True)
+    if settings["kubeconfig"] is not None:
+        check_kubeconfig(settings["kubeconfig"])
     for key, display_name in (("github_host", "GitHub"), ("gitlab_host", "GitLab")):
         host = settings[key]
         if host is not None and not HOST_RE.fullmatch(host):
@@ -473,6 +629,65 @@ def resolve_settings(
             "(which may come from the image rather than the restrictive default)"
         )
     return settings
+
+
+def check_broad_share(host_share: Path, *, allow: bool) -> None:
+    """Require explicit consent to share the home directory or an ancestor.
+
+    The share is writable by the agent, so exposing shell startup files, SSH
+    keys, or other repositories turns a compromised agent into host access.
+    """
+    try:
+        home = Path.home().resolve()
+    except (OSError, RuntimeError):
+        return
+    if host_share != home and host_share not in home.parents:
+        return
+    if not allow:
+        raise LauncherError(
+            f"host share {host_share} contains your home directory; the agent could "
+            "modify shell startup files, SSH keys, and other projects. Share a "
+            "narrower directory, or pass --allow-broad-share to accept this risk"
+        )
+    print(
+        f"warning: sharing {host_share}, which contains your home directory, "
+        "read-write with the agent",
+        file=sys.stderr,
+    )
+
+
+KUBECONFIG_MAX_BYTES = 1024 * 1024
+KUBECONFIG_KEY_RE = re.compile(
+    r"^(?:clusters|contexts|users|current-context)\s*:", re.MULTILINE
+)
+
+
+def check_kubeconfig(path: Path) -> None:
+    """Reject files that do not look like a kubeconfig before mounting them."""
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(KUBECONFIG_MAX_BYTES + 1)
+        text = raw.decode("utf-8")
+    except (OSError, UnicodeError) as error:
+        raise LauncherError(f"kubeconfig is not readable text: {path}") from error
+    looks_like_kubeconfig = len(raw) <= KUBECONFIG_MAX_BYTES and (
+        KUBECONFIG_KEY_RE.search(text) is not None or _json_kubeconfig(text)
+    )
+    if not looks_like_kubeconfig:
+        raise LauncherError(
+            f"kubeconfig does not look like a kubeconfig (expected clusters, contexts, "
+            f"or users, at most 1 MiB): {path}"
+        )
+
+
+def _json_kubeconfig(text: str) -> bool:
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and bool(
+        data.keys() & {"clusters", "contexts", "users", "current-context"}
+    )
 
 
 def canonical_directory(path: Path, label: str) -> Path:
@@ -940,6 +1155,15 @@ def run(argv: Sequence[str], *, cwd: Path) -> int:
     launcher_args, agent_args = split_agent_args(argv)
     args = parser().parse_args(launcher_args)
     config_path = discover_config(args.config, cwd=cwd)
+    if (
+        args.config is None
+        and config_path is not None
+        and config_path == cwd / ".exoshell.local.toml"
+    ):
+        reject_tracked_config(config_path)
+        needs_trust = True
+    else:
+        needs_trust = False
     config = {}
     if config_path is not None:
         try:
@@ -951,6 +1175,8 @@ def run(argv: Sequence[str], *, cwd: Path) -> int:
         if args.verbose:
             _verbose_value("config", config_path)
         config = load_config(config_path, required=True)
+        if needs_trust:
+            require_trusted_config(config_path, config, assume_yes=args.trust_config)
     elif args.verbose:
         _verbose_value("config", "built-in defaults")
     settings = resolve_settings(args, config, cwd=cwd)

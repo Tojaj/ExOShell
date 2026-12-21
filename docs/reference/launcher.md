@@ -17,6 +17,8 @@ complete help, run `./run-exoshell-agent.sh --help`.
 | `--policy PATH` / `--no-policy` | `policy` | Select a policy, or delegate selection to OpenShell (which may then apply an environment or inherited image policy — see [configuration](../guide/configuration.md#choose-a-policy)) |
 | `--provider NAME` / `--no-providers` | `providers`, `agents.<agent>.providers` | Repeat to replace the composed provider list, or clear it |
 | `--host-share PATH` | `host_share` | Mount a source tree containing the selected project |
+| `--allow-broad-share` | — | Permit a share that is your home directory or an ancestor; CLI only |
+| `--trust-config` | — | Trust the working-directory configuration without prompting; see [trust](../guide/configuration.md#trust-a-working-directory-configuration) |
 | `--no-share` | — | Suppress project and kubeconfig mounts; use a disposable workspace |
 | `--skill PATH` / `--no-skills` | `skills` | Repeat to replace skill sources, or disable imports |
 | `--instruction PATH` | `instructions` | Add a file or directory of instructions (repeatable) |

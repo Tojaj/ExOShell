@@ -40,6 +40,25 @@ itself; CLI paths resolve relative to the caller's directory. Absent discovery
 candidates are skipped, but an invalid, unreadable, or non-file candidate stops
 the launch, as does a missing explicit `--config` file.
 
+## Trust a working-directory configuration
+
+A repository you clone can contain its own `.exoshell.local.toml`, and a config
+decides what the sandbox can reach: which host directory is mounted writable,
+which policy and image apply, which providers attach credentials, and which host
+files are copied in. The launcher therefore does not apply a config found in the
+current directory until you trust it:
+
+- A file that Git tracks is refused: your own local config is ignored, so a
+  tracked one came from the repository. Review it and pass it with `--config`
+  if you want it.
+- Otherwise the launcher shows the file's security-relevant settings and asks
+  whether to trust it. Scripts and CI pass `--trust-config` instead.
+- Trust is stored in `~/.local/state/exoshell/trusted-configs.toml` (or under
+  `$XDG_STATE_HOME`), keyed by path and content hash. Editing the file asks again.
+  Files it references, such as policies and skills, are not covered by the hash.
+
+`--config`, the user config, and `/etc` are your own choices and are not checked.
+
 Each `--no-*` option discards the configured value for one launch rather than
 replacing it: `--no-providers`, `--no-policy`, `--no-skills`, `--no-instructions`, `--no-model`,
 `--no-effort`, `--no-kubeconfig`, `--no-github-host`, and `--no-gitlab-host`.

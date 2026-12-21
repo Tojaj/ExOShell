@@ -94,6 +94,10 @@ class DiscoveryTests(unittest.TestCase):
         system = mock.patch.object(launcher, "SYSTEM_CONFIG_FILE", self.system)
         system.start()
         self.addCleanup(system.stop)
+        # Trust prompting is covered by TrustTests; these tests exercise discovery.
+        trust = mock.patch.object(launcher, "require_trusted_config")
+        trust.start()
+        self.addCleanup(trust.stop)
 
     def command(self, *arguments: str) -> list[str]:
         with (
@@ -351,7 +355,7 @@ class DiscoveryTests(unittest.TestCase):
         policy = self.user.parent / "policy.yaml"
         policy.write_text("network_policies: {}\n")
         kubeconfig = self.user.parent / "kubeconfig"
-        kubeconfig.write_text("")
+        kubeconfig.write_text("clusters: []\n")
         project = self.user.parent / "source/project"
         project.mkdir(parents=True)
         self.user.write_text(
@@ -464,7 +468,7 @@ class DiscoveryTests(unittest.TestCase):
         policy = self.user.parent / "policy.yaml"
         policy.write_text("")
         kubeconfig = self.user.parent / "kubeconfig"
-        kubeconfig.write_text("private contents")
+        kubeconfig.write_text("clusters: []\n# private contents\n")
         self.user.write_text(
             f'host_share = "{project.parent}"\n'
             'policy = "policy.yaml"\nkubeconfig = "kubeconfig"\n'
@@ -1070,6 +1074,8 @@ class LauncherIntegrationTests(unittest.TestCase):
             environment["EXOSHELL_TEST_SECRET"] = "secret must not be dumped"  # noqa: S105
             config = root / "launcher.toml"
             config.write_text('image = "localhost/test-image:latest"\n')
+            project = root / "project"
+            project.mkdir()
             commands = []
             for flags in ([], ["-v"], ["--verbose"]):
                 result = subprocess.run(
@@ -1079,6 +1085,7 @@ class LauncherIntegrationTests(unittest.TestCase):
                         str(config),
                         *flags,
                         "--no-policy",
+                        str(project),
                         "--",
                         "-v",
                         "--verbose",
@@ -1138,6 +1145,7 @@ class LauncherIntegrationTests(unittest.TestCase):
                     result = subprocess.run(
                         [
                             str(checkout / "run-exoshell-agent.sh"),
+                            "--trust-config",
                             "--no-policy",
                             str(project),
                         ],
