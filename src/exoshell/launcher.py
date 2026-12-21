@@ -1147,6 +1147,11 @@ def _verbose_value(key: str, value: Any) -> None:
     print(f"exoshell: {key} = {json.dumps(value)}", file=sys.stderr, flush=True)
 
 
+def build_parser() -> argparse.ArgumentParser:
+    """The parser used for command-line completion."""
+    return parser()
+
+
 def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
     launcher_args, agent_args = split_agent_args(argv)
     args = parser(prog=prog).parse_args(launcher_args)

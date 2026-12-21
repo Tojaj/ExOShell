@@ -34,7 +34,8 @@ openshell status
 ```
 
 This installs the `exoshell` command. It is not on PyPI yet, so install from
-the checkout. To run from the checkout without installing (for development),
+the checkout. For Tab completion, add `eval "$(exoshell completion bash)"` to `~/.bashrc`
+(zsh: `exoshell completion zsh`). To run from the checkout without installing (for development),
 use `bin/exoshell` wherever this guide says `exoshell` (`./run-exoshell-agent.sh`
 still runs `exoshell agent`).
 

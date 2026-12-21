@@ -22,7 +22,7 @@ from pathlib import Path
 from exoshell import images, paths, state
 
 
-def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="exoshell image build", description="Build the local ownership image."
     )
@@ -41,7 +41,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="first build the base image from sandboxes/exoshell-base in a "
         "source checkout, and layer over that",
     )
-    return parser.parse_args(argv)
+    return parser
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    return build_parser().parse_args(argv)
 
 
 def podman(arguments: list[str]) -> int:

@@ -47,4 +47,38 @@ version that last left all profiles up to date. A missing file is fine: nothing
 is reported until a step has run once. Deleting the file only silences the
 reminder.
 
+## Uninstall
+
+Run this before removing the package, because the package no longer knows about
+the things it created:
+
+```bash
+exoshell uninstall --dry-run     # list what would be removed
+exoshell uninstall               # ask before each group
+```
+
+It removes, one group at a time and after asking: sandboxes the launcher created,
+ExOShell provider instances (these hold stored credentials), imported ExOShell
+provider profiles, the local and downloaded images, and ExOShell's state files.
+`--yes` skips the questions but keeps provider instances and profiles unless you
+add `--include-providers`. Your configuration in `~/.config/exoshell`, the OpenShell
+gateway and Podman itself are never touched. Then remove the package:
+
+```bash
+pipx uninstall exoshell     # or: uv tool uninstall exoshell
+```
+
+## Shell completion
+
+Add one line to your shell startup file to complete commands, options and
+provider profile IDs with Tab:
+
+```bash
+eval "$(exoshell completion bash)"   # in ~/.bashrc
+eval "$(exoshell completion zsh)"    # in ~/.zshrc
+```
+
+Completion reads the locally installed definitions only, so it is instant and
+never calls OpenShell.
+
 Upgrading OpenShell itself follows the [upgrade guides](../reference/upgrade-openshell-0.1.12.md).
