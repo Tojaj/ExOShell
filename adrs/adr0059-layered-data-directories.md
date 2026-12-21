@@ -38,7 +38,7 @@ union across layers, and a higher layer shadows a lower one only for the same
 file name. Files are never merged. The working directory is not searched,
 because it is not trusted ([ADR-0058](adr0058-untrusted-working-directory-config.md)).
 `--profile-dir` and explicit overlay paths keep bypassing the search.
-Lookup lives in one module, `scripts/exoshell_paths.py`, which the packaging
+Lookup lives in one module, `src/exoshell/paths.py`, which the packaging
 work will move into the package.
 
 ## Consequences
@@ -53,6 +53,6 @@ work will move into the package.
 
 ## References
 
-- [Lookup module](../scripts/exoshell_paths.py)
+- [Lookup module](../src/exoshell/paths.py)
 - [ADR-0034: launcher configuration discovery](adr0034-launcher-config-discovery.md)
 - [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/)

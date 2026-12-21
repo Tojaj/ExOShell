@@ -45,7 +45,7 @@ will not be used.
 ## References
 
 - [Generic launcher](../run-exoshell-agent.sh)
-- [Launcher implementation](../scripts/exoshell_agent.py)
+- [Launcher implementation](../src/exoshell/launcher.py)
 - [Provider setup](../docs/integrations/index.md)
 - [ADR-0053](adr0053-claude-code-subscription-setup-token.md) — subscription
   setup-token exception to the API-key-only consequence above

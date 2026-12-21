@@ -8,7 +8,8 @@ name wins (ADR-0059):
 3. the source checkout, when running from one,
 4. ``/etc/exoshell``,
 5. ``/usr/share/exoshell``,
-6. the bundled data directory next to this file.
+6. the bundled data: ``exoshell/data`` in an installed package, the
+   repository root in a checkout.
 
 The working directory is never searched: it is not a trusted source of
 profiles or overlays (ADR-0058).
@@ -23,7 +24,12 @@ from pathlib import Path
 DATA_DIRS_ENV = "EXOSHELL_DATA_DIRS"
 SYSTEM_CONFIG_DIR = Path("/etc/exoshell")
 SYSTEM_DATA_DIR = Path("/usr/share/exoshell")
-BUNDLED_ROOT = Path(__file__).resolve().parents[1]
+# An installed wheel carries the data below the package; a checkout keeps it at
+# the repository root next to src/.
+_PACKAGE_DATA = Path(__file__).resolve().parent / "data"
+BUNDLED_ROOT = (
+    _PACKAGE_DATA if _PACKAGE_DATA.is_dir() else Path(__file__).resolve().parents[2]
+)
 
 
 def user_config_dir() -> Path:

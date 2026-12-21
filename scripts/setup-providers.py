@@ -46,8 +46,10 @@ import warnings
 from pathlib import Path
 from typing import NoReturn
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import exoshell_paths
+_SRC = Path(__file__).resolve().parents[1] / "src"
+if _SRC.is_dir():
+    sys.path.insert(0, str(_SRC))
+from exoshell import paths as exoshell_paths
 
 
 def die(message: str, code: int = 1) -> NoReturn:

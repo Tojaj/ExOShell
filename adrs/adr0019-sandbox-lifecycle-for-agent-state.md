@@ -49,7 +49,7 @@ base image.
 
 ## References
 
-- [Launcher implementation](../scripts/exoshell_agent.py)
+- [Launcher implementation](../src/exoshell/launcher.py)
 - [Derived image configuration](../docs/customize/images.md)
 - [OpenCode configuration](https://opencode.ai/docs/config/)
 

@@ -143,10 +143,45 @@ jobs:
       - name: Run mypy
         run: mypy
 
+  build-wheel:
+    name: build-wheel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install check dependencies
+        run: python -m pip install --no-cache-dir -r requirements-dev.txt
+      - name: Build wheel and sdist
+        run: python -m build
+      - name: Smoke-test the installed wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --no-cache-dir dist/*.whl
+          # Run from outside the checkout so only the installed package is used.
+          cd "$RUNNER_TEMP"
+          venv/bin/exoshell --help > /dev/null
+          venv/bin/python -I - <<'PY'
+          from exoshell import paths
+
+          assert not paths.is_source_checkout(), paths.BUNDLED_ROOT
+          assert paths.find_resource("policies", "policy.yaml")
+          assert paths.find_resource("policy-overlays", "github-push.yaml")
+          assert len(paths.list_resources("provider-profiles")) > 10
+          PY
+
   ci:
     name: CI
     if: ${{ always() }}
-    needs: [pre-commit, unit-tests, type-check, commit-messages]
+    needs: [pre-commit, unit-tests, type-check, build-wheel, commit-messages]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions: {}
@@ -156,13 +191,15 @@ jobs:
           PRE_COMMIT_RESULT: ${{ needs.pre-commit.result }}
           UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
           TYPE_CHECK_RESULT: ${{ needs.type-check.result }}
+          BUILD_WHEEL_RESULT: ${{ needs.build-wheel.result }}
           COMMIT_MESSAGES_RESULT: ${{ needs.commit-messages.result }}
         run: |
-          printf 'pre-commit: %s\nunit-tests: %s\ntype-check: %s\ncommit-messages: %s\n' \
+          printf 'pre-commit: %s\nunit-tests: %s\ntype-check: %s\nbuild-wheel: %s\ncommit-messages: %s\n' \
             "$PRE_COMMIT_RESULT" "$UNIT_TESTS_RESULT" "$TYPE_CHECK_RESULT" \
-            "$COMMIT_MESSAGES_RESULT"
+            "$BUILD_WHEEL_RESULT" "$COMMIT_MESSAGES_RESULT"
           test "$PRE_COMMIT_RESULT" = success
           test "$UNIT_TESTS_RESULT" = success
           test "$TYPE_CHECK_RESULT" = success
+          test "$BUILD_WHEEL_RESULT" = success
           # Skipped on pushes to main, where only pull requests are checked.
           case "$COMMIT_MESSAGES_RESULT" in success | skipped) ;; *) exit 1 ;; esac

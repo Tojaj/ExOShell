@@ -27,7 +27,7 @@ When these disagree with this file, fix the file that is wrong in the same PR.
           │                            │        │ init: git identity, skills,
           ▼                            │        │ instructions, provider setup
  run-exoshell-agent.sh                 │        ▼
-   scripts/exoshell_agent.py           │   Codex / Claude Code / OpenCode
+   src/exoshell/launcher.py           │   Codex / Claude Code / OpenCode
           │ openshell sandbox create   │        │              │
           ▼                            │        ▼              ▼
  OpenShell gateway ── Podman ──────────┼─►  /workspace      outbound HTTPS
@@ -73,7 +73,7 @@ A change that breaks one of these needs an ADR and a conversation first.
 
 | Component | Role | Trusts / is trusted by |
 | --- | --- | --- |
-| Launcher (`scripts/exoshell_agent.py`) | Validates input, resolves paths, builds the `openshell` command | Trusts the user and their config once trusted; trusted by nothing in the sandbox |
+| Launcher (`src/exoshell/launcher.py`) | Validates input, resolves paths, builds the `openshell` command | Trusts the user and their config once trusted; trusted by nothing in the sandbox |
 | Gateway, Podman, supervisor | Create the sandbox, mount paths, enforce policy, run the inspecting proxy | Trusted for isolation. Gateway users choose host paths ([ADR-0025](adrs/adr0025-podman-bind-mount-admission.md)) |
 | Image (`sandboxes/`) | Pinned agents and tools, non-secret defaults | Built from this repo or a derived image of the user's choice |
 | `exoshell-agent` helper | Runs inside the image, initializes integrations, then replaces itself with the agent | Trusts only its environment and mounted snapshots |

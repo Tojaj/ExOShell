@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "exoshell"
+dynamic = ["version"]
+description = "Run coding agents in disposable NVIDIA OpenShell sandboxes."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = ["PyYAML>=6"]
+
+[project.urls]
+Homepage = "https://github.com/Tojaj/ExOShell"
+Source = "https://github.com/Tojaj/ExOShell"
+Security = "https://github.com/Tojaj/ExOShell/security/advisories"
+
+[project.scripts]
+exoshell = "exoshell.cli:main"
+
+[tool.hatch.version]
+path = "src/exoshell/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/exoshell"]
+
+# Data stays at the repository root; the wheel carries a copy below the package
+# where exoshell.paths finds it (ADR-0059, ADR-0060).
+[tool.hatch.build.targets.wheel.force-include]
+"policies" = "exoshell/data/policies"
+"provider-profiles" = "exoshell/data/provider-profiles"
+"policy-overlays" = "exoshell/data/policy-overlays"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/policies",
+  "/provider-profiles",
+  "/policy-overlays",
+  "/README.md",
+  "/LICENSE",
+  "/pyproject.toml",
+]

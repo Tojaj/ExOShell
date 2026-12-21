@@ -11,7 +11,7 @@ topics:
 ## Context
 
 CI had lint (ruff through pre-commit) and tests but no type checking. The
-non-test Python is already largely annotated (`scripts/exoshell_agent.py`
+non-test Python is already largely annotated (`src/exoshell/launcher.py`
 passes `mypy --strict`), and a first run found a handful of real defects, such
 as a variable redefined with a different type.
 

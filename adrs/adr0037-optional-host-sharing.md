@@ -58,7 +58,7 @@ later cleanup. Existing shared-project launches will retain their behavior.
 
 ## References
 
-- [Launcher](../scripts/exoshell_agent.py)
+- [Launcher](../src/exoshell/launcher.py)
 - [Base image](../sandboxes/exoshell-base/Dockerfile)
 - [ADR-0016](adr0016-multi-agent-launcher-and-ephemeral-state.md)
 - [ADR-0019](adr0019-sandbox-lifecycle-for-agent-state.md)

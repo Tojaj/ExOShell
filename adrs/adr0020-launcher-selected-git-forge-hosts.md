@@ -52,6 +52,6 @@ third supported forge demonstrates a shared, stable configuration contract.
 
 ## References
 
-- [Launcher implementation](../scripts/exoshell_agent.py)
+- [Launcher implementation](../src/exoshell/launcher.py)
 - [Customization guide](../docs/customize/index.md)
 - [ADR-0012](adr0012-bake-token-free-glab-host-config.md)
