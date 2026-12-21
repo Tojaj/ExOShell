@@ -112,6 +112,6 @@ rotation limits leaked-token utility, and 90-day inactivity expiry.
 - [`scripts/atlassian-mcp-oauth.sh`](../scripts/atlassian-mcp-oauth.sh) — host-side OAuth helper
 - [`provider-profiles/provider-atlassian-mcp.yaml`](../provider-profiles/provider-atlassian-mcp.yaml) — provider profile
 - [ADR 2](adr0002-gws-credentials-via-provider-body-rewrite.md) — gws body rewrite (not applicable here due to refresh token rotation)
-- [SPEC.md §1](../SPEC.md) — security goals
+- [ARCHITECTURE.md](../ARCHITECTURE.md) — invariants
 - [Atlassian MCP OAuth metadata](https://mcp.atlassian.com/.well-known/oauth-authorization-server) — discovery endpoint
 - [Atlassian OAuth 2.1 guide](https://developer.atlassian.com/cloud/rovo-mcp/guides/configuring-oauth-2-1/)

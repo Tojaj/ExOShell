@@ -29,7 +29,7 @@ Three approaches were considered:
 **Option A — bind mount (status quo).** Mount `~/.config/gws` read-only. The
 agent can read the decrypted credentials in memory once gws loads them. Simple
 and working, but violates the project's security goal of hiding secrets from
-the agent where feasible (SPEC.md §1, goal 2).
+the agent where feasible (ARCHITECTURE.md invariant 2, placeholders not secrets).
 
 **Option B — OpenShell Provider with `request_body_credential_rewrite`.** Create
 a provider profile that injects `client_id`, `client_secret`, and
@@ -75,7 +75,7 @@ file is written at sandbox startup.
   process. Only the short-lived access token (~1h) exists in process memory.
 - Token refresh works transparently — gws re-reads the placeholder
   credentials file and the proxy rewrites each token exchange request.
-- Aligns with SPEC.md goal 2: "API keys / tokens the agent uses are not
+- Aligns with the project goal: "API keys / tokens the agent uses are not
   readable by the agent where feasible."
 
 **Negative / constraints:**
@@ -105,6 +105,6 @@ file is written at sandbox startup.
 - [`provider-profiles/provider-gws-oauth.yaml`](../provider-profiles/provider-gws-oauth.yaml) — provider profile
 - [`run-exoshell-agent.sh`](../run-exoshell-agent.sh) — launcher script
 - [`policy.yaml`](../policies/policy.yaml) — portable sandbox policy
-- [SPEC.md §1](../SPEC.md) — security goals
+- [ARCHITECTURE.md](../ARCHITECTURE.md) — invariants; [THREAT_MODEL.md](../THREAT_MODEL.md)
 - googleworkspace/cli#857 — env-var precedence bug
 - [OpenShell policy-schema.mdx `request_body_credential_rewrite`](https://docs.openshell.nvidia.com/reference/policy-schema) — proxy body rewrite

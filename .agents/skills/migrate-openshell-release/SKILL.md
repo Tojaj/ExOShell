@@ -41,7 +41,7 @@ thoroughness over speed: exhaustive inventory, no sampling or truncation.
 
 ## 3. Context to preload first (read fully)
 
-`SPEC.md`, `ARCHITECTURE.md`, `adrs/AGENTS.md`, all `adrs/adr*.md`,
+`ARCHITECTURE.md`, `adrs/AGENTS.md`, all `adrs/adr*.md`,
 `provider-profiles/*.yaml`, `policies/policy.yaml`, `policy-overlays/*`,
 `sandboxes/`, `build.sh`, Dockerfiles, image helpers, launcher plus config
 discovery, `docs/reference/acceptance.md`, `docs/customize/index.md`,
@@ -64,7 +64,7 @@ overlays (`apply.py` composition, `--base-file`,
 `exoshell.policy-source-file`), gateway setup (`userns`, bind-mount admission,
 CA bundle), images/build, launcher (policy selection, providers,
 skills/instructions snapshots, model/effort, `--no-share`, `--keep`, Git
-identity, diagnostics), `SPEC.md`, docs, and tests. Cite affected
+identity, diagnostics), `ARCHITECTURE.md`, docs, and tests. Cite affected
 `file:line` for every claim.
 
 ## 6. Workaround hunt — keep / remove / simplify
@@ -102,8 +102,8 @@ references to touched ADRs, dates untouched. Follow `adrs/AGENTS.md`.
 ## 9. Ordered migration steps
 
 Order by dependency and risk: breaking schema/driver first, then
-providers/policies/overlays, then images/launcher, then SPEC/docs/ADRs. Per
-step: files to touch, ADR/SPEC proposal, effort (S/M/L), risk, rollback note.
+providers/policies/overlays, then images/launcher, then ARCHITECTURE/docs/ADRs. Per
+step: files to touch, ADR/docs proposal, effort (S/M/L), risk, rollback note.
 
 ## 10. Validation — do not forget
 

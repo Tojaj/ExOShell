@@ -53,7 +53,7 @@ exit. See [Daily use](docs/guide/run-an-agent.md) for options.
 - [Integrations](docs/integrations/index.md): inference, forges, packages, and MCP.
 - [Customize](docs/customize/index.md): images, policies, and private infrastructure.
 - [Troubleshooting](docs/reference/troubleshooting.md) and [upgrade guides](docs/reference/upgrade-openshell-0.1.12.md).
-- [Architecture](ARCHITECTURE.md), [specification](SPEC.md), and [ADRs](adrs/).
+- [Architecture](ARCHITECTURE.md), [threat model](THREAT_MODEL.md), and [ADRs](adrs/).
 - [Contributing and documentation preview](CONTRIBUTING.md).
 
 Licensed under [Apache-2.0](LICENSE).
