@@ -113,7 +113,7 @@ step: files to touch, ADR/docs proposal, effort (S/M/L), risk, rollback note.
 - `openshell policy lint` passes offline; `openshell provider profile lint
   -f` passes for unimported profiles and reports expected `already exists`
   for imported ones (tolerated by
-  `exoshell providers update`, which refreshes only
+  `exoshell providers sync`, which refreshes only
   `description`/`endpoints`/`binaries`; credential placement needs manual
   export/edit/update).
 - `policy get <sandbox> --full` shows one GraphQL per host; no

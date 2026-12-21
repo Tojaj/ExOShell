@@ -18,7 +18,7 @@ IMAGE_KEY = "image_version"
 PROFILES_KEY = "profiles_version"
 LABELS = {
     IMAGE_KEY: ("local image", "exoshell image build"),
-    PROFILES_KEY: ("provider profiles", "exoshell providers update"),
+    PROFILES_KEY: ("provider profiles", "exoshell providers sync"),
 }
 
 

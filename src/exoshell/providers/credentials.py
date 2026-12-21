@@ -38,6 +38,13 @@ class CredentialSource(Protocol):
         env: Mapping[str, str],
     ) -> Acquired: ...
 
+    def replacement(
+        self,
+        slots: list[definitions.Slot],
+        ui: Prompter,
+        env: Mapping[str, str],
+    ) -> dict[str, str]: ...
+
 
 class EnvOrPrompt:
     """Take a value from the environment when set, else ask for it (no echo)."""
@@ -69,6 +76,20 @@ class EnvOrPrompt:
             elif not from_existing and definitions.is_required(profile, description):
                 missing.append(" or ".join(aliases))
         return Acquired(values, missing, from_existing)
+
+    def replacement(
+        self,
+        slots: list[definitions.Slot],
+        ui: Prompter,
+        env: Mapping[str, str],
+    ) -> dict[str, str]:
+        """New values for the given stored slots; slots without one are left out."""
+        values: dict[str, str] = {}
+        for description, aliases in slots:
+            value = self._value(description, aliases, ui, env)
+            if value.strip():
+                values.update(dict.fromkeys(aliases, value))
+        return values
 
     @staticmethod
     def _value(

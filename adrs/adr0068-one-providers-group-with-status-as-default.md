@@ -44,8 +44,6 @@ We will provide one `exoshell providers` group:
 
 - One mental model: look at `exoshell providers`, run what it suggests.
 - `doctor` shows the same summary as a warning, not a failure.
-- Until the verbs land, the "next" commands name the existing `setup`, `rotate`
-  and `update`; they switch to the final names in the PRs that add them.
 - OpenShell's own CLI stays the way to do anything generic (raw listing,
   deleting profiles, expiry flags).
 - Credential expiry shown by OpenShell is not used yet: it is displayed only

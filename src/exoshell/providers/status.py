@@ -15,7 +15,7 @@ from exoshell.providers.gateway import Gateway, GatewayError, Instance
 # Commands named in "next" actions; kept in one place so renames are one edit.
 CMD_ADD = "exoshell providers add"
 CMD_ROTATE = "exoshell providers rotate"
-CMD_SYNC = "exoshell providers update"
+CMD_SYNC = "exoshell providers sync"
 
 # Profile states.
 NOT_IMPORTED = "not imported"

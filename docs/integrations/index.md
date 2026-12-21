@@ -33,8 +33,8 @@ exoshell-gws-cli    up to date  mail         missing GWS_REFRESH_TOKEN
 exoshell-github-cli stale       work-forge   ok
 
 Next:
-  exoshell providers update               # 1 stale profile
-  exoshell providers rotate mail          # missing GWS_REFRESH_TOKEN
+  exoshell providers sync                 # 1 stale profile
+  exoshell providers rotate mail        # missing GWS_REFRESH_TOKEN
 ```
 
 Use `--all` to include profiles that are only available locally and custom
@@ -82,7 +82,7 @@ profile that already has an instance is skipped. Pass `--name` to choose the
 instance name, or no ID to pick from a menu. The commands below are the manual
 equivalent.
 
-Use the [secret rotation helper](rotate-provider-secrets.md) to replace stored
+Use the [secret rotation helper](manage-providers.md#rotate-provider-secrets) to replace stored
 credentials on an existing provider instance.
 
 Lint a profile before its first import (on 0.1.12, also lint `policies/policy.yaml`
@@ -95,9 +95,9 @@ openshell provider profile import -f provider-profiles/provider-example.yaml
 ```
 
 Profile import is create-only. After updating ExOShell, run
-[`exoshell providers update`](update-provider-profiles.md) to refresh
+[`exoshell providers sync`](manage-providers.md#sync-provider-profiles) to refresh
 already-imported profiles from its definitions. It shows a diff of real changes
-and asks before applying each update; see [Update provider profiles](update-provider-profiles.md)
+and asks before applying each update; see [Manage providers](manage-providers.md#sync-provider-profiles)
 for profile selection and the fields it replaces.
 
 For manual changes to an imported profile, export its

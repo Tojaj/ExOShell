@@ -90,7 +90,7 @@ browser approval yourself. The command prints the token once and saves it
 nowhere, so copy it straight into the provider creation prompt. Keep it out of
 shell history, configuration files, and command-line literals, and treat it
 like an API key: rotate or revoke it with the
-[secret rotation helper](rotate-provider-secrets.md) if it may have leaked.
+[secret rotation helper](manage-providers.md#rotate-provider-secrets) if it may have leaked.
 
 Claude Code does not need to be installed on the gateway host. If it is not
 installed there, run `setup-token` ephemerally from the already-built ExOShell

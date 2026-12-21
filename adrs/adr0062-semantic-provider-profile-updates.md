@@ -45,4 +45,4 @@ unchanged.
 ## References
 
 - [Command](../src/exoshell/commands/providers_update.py)
-- [Update provider profiles](../docs/integrations/update-provider-profiles.md)
+- [Update provider profiles](../docs/integrations/manage-providers.md)

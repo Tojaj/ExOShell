@@ -160,7 +160,7 @@ openshell provider profile import \
 ```
 
 For profiles supplied by ExOShell, the
-[`exoshell providers update`](../integrations/update-provider-profiles.md) applies
+[`exoshell providers sync`](../integrations/manage-providers.md#sync-provider-profiles) applies
 the ExOShell definition's description, endpoints, and binaries while preserving other
 live fields. Use the manual workflow below for custom profiles or changes to
 other fields.

@@ -65,8 +65,8 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.providers_rotate",
     ),
     Command(
-        "providers update",
-        "refresh imported provider profiles from the definitions",
-        "exoshell.commands.providers_update",
+        "providers sync",
+        "bring imported provider profiles up to date",
+        "exoshell.commands.providers_sync",
     ),
 )

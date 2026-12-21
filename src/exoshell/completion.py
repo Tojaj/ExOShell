@@ -23,7 +23,7 @@ PROFILE_ID_COMMANDS = {
     "providers",
     "providers status",
     "providers add",
-    "providers update",
+    "providers sync",
 }
 
 
