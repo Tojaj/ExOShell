@@ -26,8 +26,8 @@ When these disagree with this file, fix the file that is wrong in the same PR.
  .exoshell.local.toml + CLI flags      │   exoshell-agent  (image helper)
           │                            │        │ init: git identity, skills,
           ▼                            │        │ instructions, provider setup
- run-exoshell-agent.sh                 │        ▼
-   src/exoshell/launcher.py           │   Codex / Claude Code / OpenCode
+  exoshell agent                       │        ▼
+   src/exoshell/launcher.py            │   Codex / Claude Code / OpenCode
           │ openshell sandbox create   │        │              │
           ▼                            │        ▼              ▼
  OpenShell gateway ── Podman ──────────┼─►  /workspace      outbound HTTPS

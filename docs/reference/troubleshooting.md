@@ -41,7 +41,7 @@ driver, so finish active sessions first.
 ### 3. Launcher selection correct?
 
 ```bash
-./run-exoshell-agent.sh --verbose /path/to/project
+exoshell agent --verbose /path/to/project
 ```
 
 The runner reports the absolute selected config path, or that built-in defaults

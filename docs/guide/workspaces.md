@@ -11,9 +11,9 @@ shell's current directory, and the current directory itself are accepted:
 
 ```bash
 # All three launch Claude in the current host directory.
-./run-exoshell-agent.sh --agent claude "$(pwd)"
-./run-exoshell-agent.sh --agent claude .
-./run-exoshell-agent.sh --agent claude
+exoshell agent --agent claude "$(pwd)"
+exoshell agent --agent claude .
+exoshell agent --agent claude
 ```
 
 When no project argument is provided, the launcher uses the host shell's
@@ -49,7 +49,7 @@ Agent starts in: /workspace/example
 The same can be selected for one invocation:
 
 ```bash
-./run-exoshell-agent.sh \
+exoshell agent \
   --agent claude \
   --host-share /home/me/src \
   /home/me/src/example
@@ -77,7 +77,7 @@ For a disposable workspace without host project or kubeconfig mounts, pass
 can clone a repository and work entirely inside the sandbox:
 
 ```bash
-./run-exoshell-agent.sh --no-share --policy policies/policy.yaml \
+exoshell agent --no-share --policy policies/policy.yaml \
   -- "Clone https://git.example.com/example/project.git into /workspace/project and inspect it"
 ```
 

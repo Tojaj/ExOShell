@@ -28,9 +28,14 @@ guide](reference/upgrade-openshell-0.1.5.md) remains for history only).
 ```bash
 git clone https://github.com/Tojaj/ExOShell.git
 cd ExOShell
+uv tool install .      # or: pipx install .
 openshell --version
 openshell status
 ```
+
+This installs the `exoshell` command. It is not on PyPI yet, so install from
+the checkout. To run from the checkout without installing (for development),
+use `./run-exoshell-agent.sh` wherever this guide says `exoshell agent`.
 
 ## 2. Configure the gateway
 
@@ -117,7 +122,7 @@ configuration files and command-line literals.
     ```
 
     ```bash
-    ./run-exoshell-agent.sh --agent codex \
+    exoshell agent --agent codex \
       --policy policies/policy.yaml --provider exoshell-codex /path/to/project
     ```
 
@@ -131,7 +136,7 @@ configuration files and command-line literals.
     ```
 
     ```bash
-    ./run-exoshell-agent.sh --agent claude \
+    exoshell agent --agent claude \
       --policy policies/policy.yaml --provider exoshell-claude-code /path/to/project
     ```
 
@@ -145,7 +150,7 @@ configuration files and command-line literals.
     ```
 
     ```bash
-    ./run-exoshell-agent.sh --agent opencode \
+    exoshell agent --agent opencode \
       --policy policies/policy.yaml --provider exoshell-opencode-openrouter /path/to/project
     ```
 
@@ -187,7 +192,7 @@ providers = ["exoshell-codex"]
 From that checkout, launch with:
 
 ```bash
-./run-exoshell-agent.sh /path/to/project
+exoshell agent /path/to/project
 ```
 
 Configuration discovery starts in the caller's current directory. To call the

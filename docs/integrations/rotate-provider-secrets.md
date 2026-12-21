@@ -6,7 +6,7 @@ host with Python 3.14 or newer, PyYAML, and the OpenShell CLI configured for the
 intended gateway and workspace.
 
 ```bash
-./scripts/rotate-provider-secrets.py
+exoshell providers rotate
 ```
 
 The menu shows instances whose profile IDs match definitions in the checkout.
@@ -18,7 +18,7 @@ the client ID and client secret and replace just the refresh token.
 To include every provider in the active workspace, run:
 
 ```bash
-./scripts/rotate-provider-secrets.py --all
+exoshell providers rotate --all
 ```
 
 For providers outside the bundled profiles, the helper uses the stored

@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "rotate-provider-secrets.py"
+SCRIPT = ROOT / "src/exoshell/commands/providers_rotate.py"
 
 FAKE_OPENSHELL = """#!/usr/bin/env python3
 import json
@@ -68,6 +68,7 @@ class RotationTests(unittest.TestCase):
         cli.chmod(0o755)
         env = dict(os.environ, PATH=f"{self.directory}:{os.environ['PATH']}")
         env["TEST_UPDATE_EXIT"] = str(update_exit)
+        env["PYTHONPATH"] = str(ROOT / "src")
         for key in (
             "GWS_CLIENT_ID",
             "GWS_CLIENT_SECRET",
@@ -272,6 +273,7 @@ class RotationTests(unittest.TestCase):
     def test_requires_an_interactive_terminal(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
+            env=dict(os.environ, PYTHONPATH=str(ROOT / "src")),
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,

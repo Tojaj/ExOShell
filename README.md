@@ -19,7 +19,7 @@ rootless Podman. One command, and the agent sees your project and nothing else.
 ![ExOShell launching an OpenCode session in a sandbox](docs/brand/assets/exoshell-demo.gif)
 
 ```bash
-./run-exoshell-agent.sh /path/to/project
+exoshell agent /path/to/project
 ```
 
 ## Why sandbox a coding agent?
@@ -105,20 +105,21 @@ no path it uses your current directory as the project:
 
 ```bash
 cd /path/to/project
-/path/to/ExOShell/run-exoshell-agent.sh
+exoshell agent
 ```
 
 Or pass the project explicitly, and pick an agent:
 
 ```bash
-./run-exoshell-agent.sh /path/to/project
-./run-exoshell-agent.sh --agent claude /path/to/project
-./run-exoshell-agent.sh --agent opencode /path/to/project
-./run-exoshell-agent.sh --help
+exoshell agent /path/to/project
+exoshell agent --agent claude /path/to/project
+exoshell agent --agent opencode /path/to/project
+exoshell agent --help
 ```
 
-The script can be called from anywhere by its full path, so a shell alias or a
-symlink on your `PATH` works well. Edits to the mounted project persist;
+Install the command from a checkout with `uv tool install .` or `pipx install .`
+(see [Get started](docs/get-started.md)); `./run-exoshell-agent.sh` runs the same
+launcher from a checkout without installing. Edits to the mounted project persist;
 sandbox and agent state are discarded on exit. See
 [Daily use](docs/guide/run-an-agent.md) for options.
 

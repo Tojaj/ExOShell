@@ -35,8 +35,8 @@ the agent's own image, project, or user configuration. Omitting a launcher
 option uses the configured value. For example:
 
 ```bash
-./run-exoshell-agent.sh --effort low /path/to/project
-./run-exoshell-agent.sh --no-model --no-effort /path/to/project
+exoshell agent --effort low /path/to/project
+exoshell agent --no-model --no-effort /path/to/project
 ```
 
 Explicit native options forwarded after `--` take precedence over ExOShell's

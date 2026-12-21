@@ -5,9 +5,9 @@ These examples assume a selected policy and the appropriate provider instances
 in your [configuration](configuration.md).
 
 ```bash
-./run-exoshell-agent.sh /path/to/project
-./run-exoshell-agent.sh --agent claude /path/to/project
-./run-exoshell-agent.sh --agent opencode /path/to/project
+exoshell agent /path/to/project
+exoshell agent --agent claude /path/to/project
+exoshell agent --agent opencode /path/to/project
 ```
 
 Codex is the default. The project defaults to the caller's current directory.
@@ -19,8 +19,8 @@ Options before `--` belong to ExOShell; everything after it goes unchanged to
 the selected agent:
 
 ```bash
-./run-exoshell-agent.sh --agent codex /path/to/project -- exec 'Explain this project'
-./run-exoshell-agent.sh --agent claude /path/to/project -- -p 'Explain this project'
+exoshell agent --agent codex /path/to/project -- exec 'Explain this project'
+exoshell agent --agent claude /path/to/project -- -p 'Explain this project'
 ```
 
 Use ExOShell's `--model` and `--effort` options for starting selections, including
@@ -41,7 +41,7 @@ Forge host selection and provider credentials are separate; see
 ## Diagnose a launch
 
 ```bash
-./run-exoshell-agent.sh --verbose /path/to/project
+exoshell agent --verbose /path/to/project
 ```
 
 Verbose output shows the selected config, effective settings, and resolved

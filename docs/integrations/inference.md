@@ -39,7 +39,7 @@ Smoke test by launching Codex with the provider and asking it to complete a
 small request:
 
 ```bash
-./run-exoshell-agent.sh --policy policies/policy.yaml --agent codex --provider exoshell-codex . -- exec 'reply with OK'
+exoshell agent --policy policies/policy.yaml --agent codex --provider exoshell-codex . -- exec 'reply with OK'
 ```
 
 ## Claude Code CLI
@@ -70,7 +70,7 @@ placing readable credentials in Claude Code state.
 Smoke test:
 
 ```bash
-./run-exoshell-agent.sh --policy policies/policy.yaml --agent claude --provider exoshell-claude-code . -- \
+exoshell agent --policy policies/policy.yaml --agent claude --provider exoshell-claude-code . -- \
   -p 'reply with OK'
 ```
 
@@ -140,7 +140,7 @@ sandbox.
 Smoke test:
 
 ```bash
-./run-exoshell-agent.sh --policy policies/policy.yaml --agent claude --provider exoshell-claude-code-subscription . -- \
+exoshell agent --policy policies/policy.yaml --agent claude --provider exoshell-claude-code-subscription . -- \
   -p 'reply with OK'
 ```
 
@@ -195,7 +195,7 @@ placeholders in inference request bodies.
 Smoke test by starting OpenCode with a known OpenRouter model:
 
 ```bash
-./run-exoshell-agent.sh --policy policies/policy.yaml --agent opencode --provider exoshell-opencode-openrouter . -- \
+exoshell agent --policy policies/policy.yaml --agent opencode --provider exoshell-opencode-openrouter . -- \
   run --model openrouter/example 'reply with OK'
 ```
 

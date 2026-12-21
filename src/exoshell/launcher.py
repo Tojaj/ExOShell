@@ -72,7 +72,7 @@ def _instruction_path(value: str) -> Path:
     return Path(value)
 
 
-def parser(*, prog: str = "exoshell") -> argparse.ArgumentParser:
+def parser(*, prog: str = "exoshell agent") -> argparse.ArgumentParser:
     """Build the launcher command-line parser."""
     result = argparse.ArgumentParser(
         prog=prog,
@@ -1151,9 +1151,9 @@ def _verbose_value(key: str, value: Any) -> None:
     print(f"exoshell: {key} = {json.dumps(value)}", file=sys.stderr, flush=True)
 
 
-def run(argv: Sequence[str], *, cwd: Path) -> int:
+def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
     launcher_args, agent_args = split_agent_args(argv)
-    args = parser().parse_args(launcher_args)
+    args = parser(prog=prog).parse_args(launcher_args)
     config_path = discover_config(args.config, cwd=cwd)
     if (
         args.config is None
@@ -1261,9 +1261,9 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
         raise LauncherError("openshell command was not found") from error
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     try:
-        return run(sys.argv[1:], cwd=Path.cwd())
+        return run(sys.argv[1:] if argv is None else argv, cwd=Path.cwd())
     except LauncherError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

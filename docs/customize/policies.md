@@ -131,7 +131,7 @@ required rules. Launch with `--keep` so the sandbox survives the agent exiting,
 because the default lifecycle deletes it along with its logs:
 
 ```bash
-./run-exoshell-agent.sh --keep --policy policies/policy-local.yaml .
+exoshell agent --keep --policy policies/policy-local.yaml .
 ```
 
 OpenShell assigns the sandbox name, so look it up after the launch and use it in

@@ -82,7 +82,7 @@ For one launch, supply a new selection in command-line order. Either input flag
 replaces both TOML settings. Use `--no-instructions` to skip both.
 
 ```bash
-./run-exoshell-agent.sh --instruction ./review.md \
+exoshell agent --instruction ./review.md \
   --instruction-text 'Summarize the test results.' /path/to/project
 ```
 
@@ -140,7 +140,7 @@ including the inference provider. `--no-providers` attaches none.
 Pass `-v` or `--verbose`:
 
 ```bash
-./run-exoshell-agent.sh --verbose /path/to/project
+exoshell agent --verbose /path/to/project
 ```
 
 The runner reports the absolute selected config path, or that built-in defaults

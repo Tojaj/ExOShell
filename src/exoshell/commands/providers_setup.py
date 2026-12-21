@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Interactively import provider profiles and create provider instances.
 
 Unified onboarding helper covering:
@@ -6,17 +5,17 @@ Unified onboarding helper covering:
   b) creating provider instances from already-imported profiles,
   a+b) both in one run (the default).
 
-Run on the gateway host, from the repository root (the `openshell` CLI and
-python3 with PyYAML are required — not inside the sandbox):
+Run on the gateway host (the `openshell` CLI is required, not inside the
+sandbox):
 
-  ./scripts/setup-providers.py
-  ./scripts/setup-providers.py --only-import
-  ./scripts/setup-providers.py --only-create
-  ./scripts/setup-providers.py --profile-dir path/to/profiles exoshell-codex-cli
-  ./scripts/setup-providers.py --yes   # non-interactive: import all missing,
-                                       # create default instances where absent
+  exoshell providers setup
+  exoshell providers setup --only-import
+  exoshell providers setup --only-create
+  exoshell providers setup --profile-dir path/to/profiles exoshell-codex-cli
+  exoshell providers setup --yes   # non-interactive: import all missing,
+                                   # create default instances where absent
 
-The interaction mirrors scripts/rotate-provider-secrets.py: numbered menus,
+The interaction mirrors `exoshell providers rotate`: numbered menus,
 Enter to finish, per-item [y/N] confirmation. Secrets are read with getpass
 and passed to `openshell` through the subprocess environment only.
 
@@ -30,8 +29,7 @@ Create-command selection per profile (agreed in design review):
 
 This module is structured with cmd_import()/cmd_create() subcommand-ready
 helpers so the future rotation/update-profile merge can move in without a
-rewrite; rotate-provider-secrets.py and update-provider-profiles.sh are
-left untouched for now.
+rewrite; update-provider-profiles.sh is left untouched for now.
 """
 
 from __future__ import annotations
@@ -46,9 +44,6 @@ import warnings
 from pathlib import Path
 from typing import NoReturn
 
-_SRC = Path(__file__).resolve().parents[1] / "src"
-if _SRC.is_dir():
-    sys.path.insert(0, str(_SRC))
 from exoshell import paths as exoshell_paths
 
 
@@ -656,7 +651,9 @@ def is_required(profile: dict, description: str) -> bool:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="exoshell providers setup", description=__doc__
+    )
     parser.add_argument(
         "--profile-dir",
         type=Path,
