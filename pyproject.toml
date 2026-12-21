@@ -9,6 +9,7 @@ description = "Run coding agents in disposable NVIDIA OpenShell sandboxes."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+authors = [{ name = "Tomas Mlcoch" }]
 requires-python = ">=3.14"
 dependencies = ["PyYAML>=6"]
 
