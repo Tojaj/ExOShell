@@ -7,7 +7,7 @@ topics:
   - packaging
 ---
 
-# 67. Map the host user onto a pinned `sandbox` UID at runtime
+# 70. Map the host user onto a pinned `sandbox` UID at runtime
 
 ## Context
 
@@ -95,6 +95,11 @@ The commands from [ADR-0064](adr0064-version-stamp-doctor-and-update.md) and
   cannot be read.
 - Version stamp: `image_version` will record the version whose image was
   pulled, and the launcher notice will say to pull rather than rebuild.
+- Release workflow ([ADR-0067](adr0067-release-workflow-and-versioning.md)):
+  its `image` job already publishes `X.Y.Z` and `latest`, so every release has
+  the image this decision makes the default. The job will also check that
+  `sandbox` has the pinned UID and GID and that the image carries the UID label
+  before it pushes.
 - `exoshell uninstall`: already removes ghcr base images; the
   `exoshell-local` and checkout image entries stay until the transition release
   ends, so old images can still be cleaned up.
