@@ -19,7 +19,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from exoshell import images, paths
+from exoshell import images, paths, state
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -83,7 +83,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.tag,
         str(Path(context)),
     ]
-    return podman(build)
+    status = podman(build)
+    if status == 0 and args.tag == images.LOCAL_IMAGE:
+        state.record(state.IMAGE_KEY)
+    return status
 
 
 if __name__ == "__main__":

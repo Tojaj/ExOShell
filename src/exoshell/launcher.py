@@ -19,6 +19,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from exoshell import state
+
 CONTAINER_WORKSPACE = "/workspace"
 CONTAINER_HOME = "/sandbox"
 # The launcher mounts both snapshots read-only at these paths inside the sandbox.
@@ -309,13 +311,7 @@ TRUST_SUMMARY_KEYS = (
 
 def trust_store_path() -> Path:
     """Locate the per-user list of trusted configurations, outside any project."""
-    state_home = os.environ.get("XDG_STATE_HOME", "")
-    base = (
-        Path(state_home)
-        if Path(state_home).is_absolute()
-        else Path.home() / ".local" / "state"
-    )
-    return base / "exoshell" / "trusted-configs.toml"
+    return state.state_dir() / "trusted-configs.toml"
 
 
 def _read_trusted(store: Path) -> dict[str, str]:
@@ -1262,6 +1258,9 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    hint = state.notice()
+    if hint:
+        print(f"exoshell: notice: {hint}", file=sys.stderr)
     try:
         return run(sys.argv[1:] if argv is None else argv, cwd=Path.cwd())
     except LauncherError as error:

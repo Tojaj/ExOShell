@@ -16,6 +16,7 @@ nav = [
     { "Starting model and effort" = "guide/models.md" },
     { "User skills" = "guide/skills.md" },
     { "Sessions and credentials" = "guide/sessions.md" },
+    { "Upgrade and check setup" = "guide/upgrade.md" },
   ] },
   { "Integrations" = [
     { "Overview" = "integrations/index.md" },
