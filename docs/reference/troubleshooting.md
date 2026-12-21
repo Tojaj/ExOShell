@@ -102,9 +102,9 @@ write means the gateway's `userns` does not map your user onto the image's
 `sandbox` account: set `userns = "keep-id:uid=1000,gid=1000"` under
 `[openshell.drivers.podman]` and restart the gateway. Inside the sandbox,
 `stat -c %u /workspace` should then print `1000`. Run `exoshell image pull` if
-the image is missing or predates the fixed UID. A legacy
-`localhost/exoshell-local:latest` image needs bare `keep-id` instead (see the
-[upgrade guide](../guide/upgrade.md#moving-off-the-local-image)).
+the image is missing or predates the fixed UID. If your configuration still
+selects `localhost/exoshell-local:latest`, see the
+[upgrade guide](../guide/upgrade.md#moving-off-the-local-image).
 
 Inside the sandbox, `id -un` should report `sandbox`, and the selected project
 should be below `/workspace`. See [image customization](../customize/images.md).

@@ -1264,7 +1264,7 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
             ) from error
         if image_result.returncode:
             raise LauncherError(
-                f"local image is missing: {settings['image']} (run `exoshell image build`, "
+                f"local image is missing: {settings['image']} (build or pull it with Podman, "
                 "or drop the image setting to use the published image)"
             )
     name, email = git_identity(settings["project"])

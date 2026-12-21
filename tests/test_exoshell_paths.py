@@ -103,10 +103,10 @@ class DataDirTests(unittest.TestCase):
         self.assertEqual(found, {})
 
     def test_find_dir_returns_highest_precedence_directory(self) -> None:
-        write(self.bundled, "sandboxes/local-user", "Dockerfile")
-        user_dir = write(self.user / "exoshell", "sandboxes/local-user", "Dockerfile")
+        write(self.bundled, "sandboxes/example", "Dockerfile")
+        user_dir = write(self.user / "exoshell", "sandboxes/example", "Dockerfile")
         found = paths.find_dir(
-            "sandboxes", "local-user", bundled=self.bundled, system_dirs=(self.system,)
+            "sandboxes", "example", bundled=self.bundled, system_dirs=(self.system,)
         )
         self.assertEqual(found, user_dir.parent)
         self.assertIsNone(

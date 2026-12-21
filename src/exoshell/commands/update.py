@@ -5,8 +5,7 @@ exoshell`). Then this command repeats the steps an upgrade can leave stale:
 pull the published sandbox image for this version, and refresh the imported
 provider profiles. It asks before each step; --yes skips the questions.
 It also warns when the local gateway configuration does not map your user onto
-the image's `sandbox` account. A legacy local image (`exoshell image build`) is
-not rebuilt here.
+the image's `sandbox` account.
 """
 
 from __future__ import annotations

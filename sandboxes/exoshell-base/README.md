@@ -81,8 +81,7 @@ The image creates `sandbox` with a fixed UID and GID, `1000:1000`, recorded in
 the `exoshell.sandbox-uid` and `exoshell.sandbox-gid` labels. A gateway with
 `userns = "keep-id:uid=1000,gid=1000"` maps the host user onto that account at
 runtime (ADR-0070); CI checks the IDs with `scripts/check-image-identity.py`.
-No local layer is needed for writable rootless-Podman bind mounts; the legacy
-`../local-user` layer remains for one release for gateways on bare `keep-id`.
+No local layer is needed for writable rootless-Podman bind mounts.
 
 The image includes these command-line tools:
 

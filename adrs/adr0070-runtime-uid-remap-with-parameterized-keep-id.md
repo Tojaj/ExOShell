@@ -78,16 +78,16 @@ acceptance check below on an OpenShell 0.1.12 gateway on Fedora:
 - The documented gateway setting will become
   `userns = "keep-id:uid=1000,gid=1000"`.
 - The launcher's default image will become the published base image, and
-  `exoshell image build` and `sandboxes/local-user` will be retired after one
-  release in which both setups work.
+  `exoshell image build` and `sandboxes/local-user` will be removed outright.
+  No release of ExOShell had shipped when this was decided, so there is no
+  installed base to keep a second setup for.
 
 The commands from [ADR-0064](adr0064-version-stamp-doctor-and-update.md) and
 [ADR-0065](adr0065-uninstall-and-shell-completion.md) change with it:
 
 - `exoshell update`: the image step will pull the published image for the
-  running version instead of rebuilding `exoshell-local`. During the transition
-  it will also tell users still on bare `keep-id` to change the gateway
-  `userns` setting.
+  running version instead of rebuilding `exoshell-local`, and tell users whose
+  gateway still has bare `keep-id` to change the `userns` setting.
 - `exoshell doctor`: the image check will look for the published image, not
   `localhost/exoshell-local:latest`. A new check will compare the gateway's
   `userns` with the image's UID label when the gateway configuration is
@@ -101,8 +101,8 @@ The commands from [ADR-0064](adr0064-version-stamp-doctor-and-update.md) and
   `sandbox` has the pinned UID and GID and that the image carries the UID label
   before it pushes.
 - `exoshell uninstall`: already removes ghcr base images; the
-  `exoshell-local` and checkout image entries stay until the transition release
-  ends, so old images can still be cleaned up.
+  `exoshell-local` and checkout image entries stay, so old images can still be
+  cleaned up.
 - Launcher: the default `image` setting and the missing-image message move to
   the published image; a `localhost/` image configured by the user keeps the
   existing `podman image exists` check.

@@ -45,11 +45,6 @@ COMMANDS: tuple[Command, ...] = (
         "exoshell.commands.image_pull",
     ),
     Command(
-        "image build",
-        "build the legacy local image for a bare keep-id gateway",
-        "exoshell.commands.image",
-    ),
-    Command(
         "providers",
         "show provider status and what to fix",
         "exoshell.commands.providers_status",

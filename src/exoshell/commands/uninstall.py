@@ -102,7 +102,7 @@ def find_images() -> list[str]:
     result = _run(["podman", "images", "--format", "{{.Repository}}:{{.Tag}}"])
     if result is None or result.returncode:
         return []
-    wanted = {images.LOCAL_IMAGE, images.CHECKOUT_BASE_IMAGE}
+    wanted = {images.LEGACY_LOCAL_IMAGE, images.CHECKOUT_BASE_IMAGE}
     return sorted(
         ref
         for ref in set(result.stdout.split())

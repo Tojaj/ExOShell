@@ -93,8 +93,7 @@ The image creates `sandbox` with a fixed UID/GID (1000:1000), and the gateway's
 rootless Podman can write bind-mounted files with the published image and no
 personal numeric identity is committed
 ([ADR-0070](adrs/adr0070-runtime-uid-remap-with-parameterized-keep-id.md)). The
-older machine-local layer (`sandboxes/local-user`, `exoshell image build`) is
-kept for one transition release for gateways on bare `keep-id`. Organizations derive further images for CA
+machine-local layer that earlier versions built (`exoshell-local`) is gone. Organizations derive further images for CA
 trust or extra tools; a launch hook lets them extend startup
 ([ADR-0049](adrs/adr0049-derived-image-agent-launch-hook.md)). Coupling to
 remember: tool install paths in the image must match what the policy and
@@ -171,7 +170,7 @@ organization-specific logic.
 | Path | Contents |
 | --- | --- |
 | `scripts/` | Launcher and sandbox helper scripts |
-| `sandboxes/` | Base image, legacy local-user layer, shared agent instructions |
+| `sandboxes/` | Base image, shared agent instructions |
 | `policies/`, `policy-overlays/` | Baseline policy and runtime overlays |
 | `provider-profiles/` | Credential bindings and endpoint rules |
 | `docs/` | User, integration, and customization guides |

@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from exoshell import images, launcher, paths, state
-from exoshell.commands import image, image_pull
+from exoshell import images, launcher, state
+from exoshell.commands import image_pull
 
 
 class ImageNameTests(unittest.TestCase):
@@ -60,57 +60,6 @@ class SandboxIdentityTests(unittest.TestCase):
         self.assertIn(f'{images.UID_LABEL}="${{SANDBOX_UID}}"', dockerfile)
         self.assertIn(f'{images.GID_LABEL}="${{SANDBOX_GID}}"', dockerfile)
         self.assertNotIn("useradd -r", dockerfile)
-
-
-class BuildTests(unittest.TestCase):
-    def run_main(self, *arguments: str) -> list[list[str]]:
-        calls: list[list[str]] = []
-        with (
-            mock.patch.object(
-                image, "podman", side_effect=lambda a: calls.append(a) or 0
-            ),
-            mock.patch("os.getuid", return_value=1234),
-            mock.patch("os.getgid", return_value=5678),
-        ):
-            self.assertEqual(image.main(list(arguments)), 0)
-        return calls
-
-    def test_default_layers_over_the_published_base_with_host_ids(self) -> None:
-        (call,) = self.run_main()
-        self.assertIn("--pull=newer", call)
-        self.assertIn(f"BASE_IMAGE={images.base_image()}", call)
-        self.assertIn("USER_UID=1234", call)
-        self.assertIn("USER_GID=5678", call)
-        self.assertEqual(call[call.index("--tag") + 1], images.LOCAL_IMAGE)
-        context = Path(call[-1])
-        self.assertTrue((context / "Dockerfile").is_file())
-
-    def test_legacy_build_does_not_record_the_image_stamp(self) -> None:
-        self.run_main()
-        self.assertNotIn(state.IMAGE_KEY, state.read())
-
-    def test_local_base_is_not_pulled_and_tag_is_configurable(self) -> None:
-        (call,) = self.run_main(
-            "--base-image", "localhost/example:latest", "--tag", "example-local"
-        )
-        self.assertNotIn("--pull=newer", call)
-        self.assertIn("BASE_IMAGE=localhost/example:latest", call)
-        self.assertEqual(call[call.index("--tag") + 1], "example-local")
-
-    def test_from_checkout_builds_the_base_first(self) -> None:
-        base_call, layer_call = self.run_main("--from-checkout")
-        self.assertEqual(base_call[:3], ["build", "--tag", images.CHECKOUT_BASE_IMAGE])
-        self.assertTrue(base_call[-1].endswith("sandboxes/exoshell-base"))
-        self.assertIn(f"BASE_IMAGE={images.CHECKOUT_BASE_IMAGE}", layer_call)
-        self.assertNotIn("--pull=newer", layer_call)
-
-    def test_from_checkout_requires_a_checkout(self) -> None:
-        with mock.patch.object(paths, "is_source_checkout", return_value=False):
-            self.assertEqual(image.main(["--from-checkout"]), 1)
-
-    def test_missing_podman_is_reported(self) -> None:
-        with mock.patch("subprocess.run", side_effect=FileNotFoundError):
-            self.assertEqual(image.podman(["build"]), 127)
 
 
 if __name__ == "__main__":

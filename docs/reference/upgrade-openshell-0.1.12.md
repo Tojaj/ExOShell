@@ -112,7 +112,7 @@ Verified absent in the ExOShell baseline — no action unless customizing:
   none/multiple); use `unmapped.matched_policies` plus
   `firewall_rule.version`/`active_generation` for correlation.
 
-Build the workload and local-identity layers with `./build.sh` (community
+Build the workload image with `./build.sh` (community
 `base` `ghcr.io/nvidia/openshell-community/sandboxes/base:latest` is frozen by
 community retirement; see ADR-0050 base investigation: probe
 `quay.io/ai-openshell` successor → digest-pin current base → worst case own
