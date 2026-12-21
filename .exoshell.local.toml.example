@@ -14,7 +14,7 @@
 # interactive prompt), and the launcher refuses one that Git tracks.
 # Adjust paths for this machine, especially if moving this file.
 # Overlay users must supply --base-file explicitly; discovery does not set it.
-image = "localhost/exoshell-local:latest"
+# image = "localhost/exoshell-base:latest"   # default: the published image
 host_share = "/home/you/src"
 agent = "codex"
 

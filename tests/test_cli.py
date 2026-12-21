@@ -38,7 +38,7 @@ class CliTests(unittest.TestCase):
     def test_group_without_subcommand_lists_the_group(self) -> None:
         status, out, _ = run("image")
         self.assertEqual(status, 2)
-        self.assertIn("image build", out)
+        self.assertIn("image pull", out)
         self.assertNotIn("agent", out)
         self.assertEqual(run("image", "--help")[0], 0)
 

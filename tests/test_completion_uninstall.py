@@ -139,7 +139,7 @@ class UninstallTests(unittest.TestCase):
                     ],
                     "profiles": ["exoshell-github-cli", "custom-profile"],
                     "images": [
-                        images.LOCAL_IMAGE,
+                        images.LEGACY_LOCAL_IMAGE,
                         f"{images.REGISTRY_IMAGE}:main",
                         "docker.io/library/alpine:latest",
                     ],

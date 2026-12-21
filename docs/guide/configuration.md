@@ -15,7 +15,7 @@ The launcher loads exactly one configuration file, in this priority order:
    `~/.config/exoshell/exoshell.local.toml` when `XDG_CONFIG_HOME` is unset,
    empty, or relative.
 4. `/etc/exoshell/exoshell.local.toml`.
-5. Built-in defaults: the local image, Codex, provider `exoshell-codex`, and
+5. Built-in defaults: the published image, Codex, provider `exoshell-codex`, and
    no optional integrations.
 
 Two rules account for most surprises:

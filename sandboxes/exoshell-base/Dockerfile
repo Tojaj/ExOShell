@@ -320,8 +320,7 @@ RUN chmod 0600 /etc/glab-cli/config.yml
 # Several layers above create home subdirectories as root: `install -d`
 # intermediates, the build-time glab install under ~/.config, and COPY
 # parents. Own the whole trees so the sandbox user can create new XDG
-# directories (e.g. ~/.local/state, ~/.config/gh) in this image itself;
-# the local-user derivative's recursive chown previously masked this.
+# directories (e.g. ~/.local/state, ~/.config/gh) in this image itself.
 RUN chown -R sandbox:sandbox /sandbox/.config /sandbox/.local /sandbox/.cache \
     && chown -h sandbox:sandbox /sandbox/.claude/skills
 

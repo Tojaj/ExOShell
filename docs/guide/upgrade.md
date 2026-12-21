@@ -53,11 +53,10 @@ userns = "keep-id:uid=1000,gid=1000"
 ```
 
 Restart the gateway, run `exoshell update`, and check with `exoshell doctor`.
-Without this change the sandbox cannot write your project files. To stay on the
-old setup for now, keep bare `keep-id`, run `exoshell image build`, and set
-`image = "localhost/exoshell-local:latest"` in your configuration. That command
-is kept for one transition release. Afterwards `exoshell uninstall` (or
-`podman rmi localhost/exoshell-local:latest`) removes the old image.
+Without this change the sandbox cannot write your project files. `exoshell
+image build` and the local layer are gone; remove the old image with
+`exoshell uninstall` or `podman rmi localhost/exoshell-local:latest`, and drop any
+`image = "localhost/exoshell-local:latest"` line from your configuration.
 
 ## What is recorded
 

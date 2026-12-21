@@ -1,12 +1,13 @@
-"""Names of the published base image, the legacy local image, and the sandbox IDs."""
+"""Names of the published base image and the fixed sandbox IDs."""
 
 from __future__ import annotations
 
 from exoshell import __version__
 
 REGISTRY_IMAGE = "ghcr.io/tojaj/exoshell-base"
-# Legacy per-machine ownership layer (ADR-0063), kept for gateways on bare keep-id.
-LOCAL_IMAGE = "localhost/exoshell-local:latest"
+# Per-machine ownership layer that earlier versions built (ADR-0063, superseded by
+# ADR-0070). Nothing builds it now; `exoshell uninstall` still removes it.
+LEGACY_LOCAL_IMAGE = "localhost/exoshell-local:latest"
 CHECKOUT_BASE_IMAGE = "localhost/exoshell-base:latest"
 
 # Fixed `sandbox` identity in the base image (ADR-0070). The gateway maps the

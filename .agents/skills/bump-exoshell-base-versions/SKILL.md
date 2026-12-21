@@ -64,11 +64,8 @@ changed CLI:
 podman run --rm --entrypoint /bin/bash exoshell-base -c 'set -e; uv --version; gh --version; node --version'
 ```
 
-Also rebuild the derivative with `./build.sh` and smoke
-`localhost/exoshell-local` the same way: the launcher silently
-reuses a stale local image, and its `chown -R` can mask
-base-image bugs, so the base must pass on its own. `--user root`
-or `HOME=/tmp` runs only isolate a failure; they are not passes.
+`--user root` or `HOME=/tmp` runs only isolate a failure; they
+are not passes.
 On failure, inspect ownership with
 `find /sandbox -maxdepth 3 ! -user sandbox` (as root), then fix
 in a separate commit or branch, or document explicit acceptance

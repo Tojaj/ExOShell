@@ -64,5 +64,4 @@ openshell provider profile lint -f provider-profiles/provider-codex-cli.yaml
   images](https://docs.nvidia.com/openshell/v0.1.12/how-it-works/sandboxes/runtimes.md)
 - [OpenShell gateway configuration](https://docs.nvidia.com/openshell/v0.1.12/how-it-works/gateways/configuration.md)
 - [`sandboxes/exoshell-base/README.md`](https://github.com/Tojaj/ExOShell/blob/main/sandboxes/exoshell-base/README.md)
-- [`sandboxes/local-user/README.md`](https://github.com/Tojaj/ExOShell/blob/main/sandboxes/local-user/README.md)
 - [`ARCHITECTURE.md`](https://github.com/Tojaj/ExOShell/blob/main/ARCHITECTURE.md)

@@ -129,7 +129,7 @@ step: files to touch, ADR/docs proposal, effort (S/M/L), risk, rollback note.
   `--no-policy` delegates explicitly.
 - Identity (`sandbox`, `/sandbox`, `/workspace`), skills/instructions imports
   plus markers, `--no-share`, `--keep` vs default cleanup, recreate removes
-  history. `./build.sh` succeeds.
+  history. `./build.sh` succeeds and `scripts/check-image-identity.py` passes.
 - Update `TARGET_OPENSHELL` in `src/exoshell/compat.py`, which `exoshell doctor`
   compares against.
 

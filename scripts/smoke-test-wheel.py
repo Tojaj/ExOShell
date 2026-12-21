@@ -21,7 +21,6 @@ assert not paths.is_source_checkout(), paths.BUNDLED_ROOT
 assert paths.find_resource("policies", "policy.yaml")
 assert paths.find_resource("policy-overlays", "github-push.yaml")
 assert len(paths.list_resources("provider-profiles")) > 10
-assert (paths.find_dir("sandboxes", "local-user") / "Dockerfile").is_file()
 """
 
 

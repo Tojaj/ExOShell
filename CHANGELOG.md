@@ -6,6 +6,14 @@ All notable changes are recorded here. The project follows
 
 ## [Unreleased]
 
+### Removed
+
+- `exoshell image build` and the `sandboxes/local-user` layer. The published image
+  is the default and the gateway's `userns = "keep-id:uid=1000,gid=1000"` maps
+  your host user onto its `sandbox` account (ADR-0070). `./build.sh` now only
+  builds the base image from a checkout. See the upgrade guide to move off the
+  old `exoshell-local` image.
+
 ### Changed
 
 - Integration guides lead with `exoshell providers add <id>` and keep the raw
