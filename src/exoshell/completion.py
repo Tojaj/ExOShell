@@ -19,7 +19,12 @@ from exoshell import paths
 from exoshell.commands import COMMANDS, Command
 
 # Commands whose positional arguments are provider profile IDs.
-PROFILE_ID_COMMANDS = {"providers setup", "providers update"}
+PROFILE_ID_COMMANDS = {
+    "providers",
+    "providers status",
+    "providers setup",
+    "providers update",
+}
 
 
 def profile_ids() -> list[str]:
@@ -84,9 +89,13 @@ def candidates(words: Sequence[str]) -> list[str]:
     if current.startswith("-"):
         options = sorted({o for a in actions for o in a.option_strings})
         return [o for o in options if o.startswith(current)]
+    found_values: list[str] = []
+    if not rest:
+        # A command that is also a group offers its subcommands first.
+        found_values += _names(done)
     if command.name in PROFILE_ID_COMMANDS:
-        return [i for i in profile_ids() if i.startswith(current)]
-    return []
+        found_values += profile_ids()
+    return [v for v in found_values if v.startswith(current)]
 
 
 BASH = """\

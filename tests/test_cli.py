@@ -36,11 +36,20 @@ class CliTests(unittest.TestCase):
         self.assertIn("unknown command 'nope'", err)
 
     def test_group_without_subcommand_lists_the_group(self) -> None:
-        status, out, _ = run("providers")
+        status, out, _ = run("image")
         self.assertEqual(status, 2)
-        self.assertIn("providers setup", out)
+        self.assertIn("image build", out)
         self.assertNotIn("agent", out)
-        self.assertEqual(run("providers", "--help")[0], 0)
+        self.assertEqual(run("image", "--help")[0], 0)
+
+    def test_providers_is_a_command_and_a_group(self) -> None:
+        names = [command.name for command in COMMANDS]
+        self.assertIn("providers", names)
+        self.assertIn("providers status", names)
+        self.assertEqual(cli.find_command(["providers"])[0].name, "providers")
+        self.assertEqual(
+            cli.find_command(["providers", "setup", "-y"])[0].name, "providers setup"
+        )
 
     def test_dispatch_passes_remaining_arguments_and_status(self) -> None:
         seen: list[list[str]] = []
