@@ -30,10 +30,6 @@ def load_launcher() -> ModuleType:
     return load_module("exoshell_agent", ROOT / "src/exoshell/launcher.py")
 
 
-def load_policy_overlay_apply() -> ModuleType:
-    return load_module("policy_overlay_apply", ROOT / "policy-overlays/apply.py")
-
-
 def load_image_helper() -> dict[str, Any]:
     """Return a fresh namespace of the extensionless image startup helper."""
     return runpy.run_path(str(IMAGE_HELPER))

@@ -1,6 +1,6 @@
 # Overlay: GitHub issue and pull-request authorship for `gh` and `gh api`.
 #
-# What this enables (after `apply.py --sandbox <sandbox-name> github-issues-prs.yaml`):
+# What this enables (after `exoshell policy apply --sandbox <sandbox-name> github-issues-prs`):
 #   gh issue create / comment / edit / close / reopen
 #   gh pr create / comment / review / close / reopen / ready / convert-to-draft
 #   gh api -X POST /repos/{owner}/{repo}/issues   (and the other REST paths below)
@@ -18,11 +18,11 @@
 # separately with `gh api`.
 #
 # Apply:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml
+#   exoshell policy apply --sandbox <sandbox-name> github-issues-prs
 # Combine with push:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml github-push.yaml
+#   exoshell policy apply --sandbox <sandbox-name> github-issues-prs github-push
 # Revoke (back to read-only baseline):
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+#   exoshell policy apply --sandbox <sandbox-name> --revert
 #
 # Debugging: if a `gh` command fails with "GraphQL operation blocked by endpoint
 # policy", apply github-graphql-audit.yaml first, re-run the command, and read
@@ -35,7 +35,7 @@
 
 network_policies:
   # Replaces the base github_graphql entry (access: read-only → explicit rules
-  # that include mutations). apply.py replaces the whole key wholesale — the
+  # that include mutations). `exoshell policy apply` replaces the whole key — the
   # endpoints list below supersedes the one in policy.yaml.
   #
   # access and rules are mutually exclusive per endpoint (OpenShell rejects

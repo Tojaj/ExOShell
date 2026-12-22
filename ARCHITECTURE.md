@@ -127,9 +127,9 @@ provider profiles allow.
   Attach only what a session needs.
 - **Overlays** (`policy-overlays/`) change network rules on a running
   sandbox, for example to allow pushes, and can be reverted to the policy
-  recorded in the sandbox's labels
+  it was created with
   ([ADR-0006](adrs/adr0006-policy-overlays-for-external-write-access.md),
-  [ADR-0044](adrs/adr0044-sandbox-policy-source-annotations.md)).
+  [ADR-0078](adrs/adr0078-policy-apply-command-and-revision-revert.md)).
 - **Inference traffic** uses OpenShell's native body classification; body
   rewriting stays off except where documented
   ([ADR-0042](adrs/adr0042-native-inference-body-classification.md)).

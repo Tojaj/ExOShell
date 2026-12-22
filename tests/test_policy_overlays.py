@@ -11,9 +11,10 @@ from pathlib import Path
 from unittest import mock
 
 import yaml
-from support import POLICY_FILE, ROOT, load_policy_overlay_apply
+from support import POLICY_FILE, ROOT
 
-policy_apply = load_policy_overlay_apply()
+from exoshell import completion
+from exoshell.commands import policy_apply
 
 
 def endpoint(host: str, path: str, **extra: object) -> dict[str, object]:
@@ -38,14 +39,26 @@ class ShippedOverlayTests(unittest.TestCase):
 
 
 class CommandLineTests(unittest.TestCase):
-    def test_sandbox_name_is_required(self) -> None:
+    def test_sandbox_and_something_to_do_are_required(self) -> None:
+        for arguments in ([], ["-s", "x"], ["-s", "x", "-b", "f", "github-push"]):
+            with (
+                self.subTest(arguments=arguments),
+                mock.patch.object(sys, "stderr", new_callable=io.StringIO),
+                self.assertRaises(SystemExit) as error,
+            ):
+                policy_apply.main(arguments)
+            self.assertEqual(error.exception.code, 2)
+
+    def test_missing_openshell_is_reported(self) -> None:
         with (
-            mock.patch.object(sys, "argv", ["apply.py"]),
-            mock.patch.object(sys, "stderr", new_callable=io.StringIO),
+            mock.patch.object(subprocess, "run", side_effect=FileNotFoundError),
+            mock.patch.object(sys, "stderr", new_callable=io.StringIO) as stderr,
         ):
-            with self.assertRaises(SystemExit) as error:
-                policy_apply.main()
-        self.assertEqual(error.exception.code, 2)
+            self.assertEqual(policy_apply.main(["-s", "x", "--revert"]), 1)
+        self.assertIn("CLI not found", stderr.getvalue())
+
+    def test_overlay_names_complete(self) -> None:
+        self.assertIn("github-push", completion.candidates(["policy", "apply", "git"]))
 
 
 class OverlayResolutionTests(unittest.TestCase):
@@ -60,268 +73,19 @@ class OverlayResolutionTests(unittest.TestCase):
             self.assertEqual(policy_apply.resolve_overlay(str(path)), path)
 
 
-class RevertBaselineTests(unittest.TestCase):
-    def test_explicit_baseline_bypasses_metadata(self) -> None:
-        with mock.patch.object(policy_apply.subprocess, "run") as execute:
-            self.assertEqual(
-                policy_apply.revert_base_file("test", "policy.yaml"),
-                Path("policy.yaml"),
-            )
-            execute.assert_not_called()
-
-    def test_annotation_records_a_source_not_a_snapshot(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "baseline with spaces=one.yaml"
-            path.write_text("network_policies: {first: {}}\n")
-            response = mock.Mock(
-                returncode=0,
-                stdout=json.dumps(
-                    {
-                        "annotations": {
-                            policy_apply.POLICY_SOURCE_ANNOTATION: str(path)
-                        },
-                    }
-                ),
-            )
-            with mock.patch.object(
-                policy_apply.subprocess, "run", return_value=response
-            ) as execute:
-                baseline = policy_apply.revert_base_file("test", None)
-            self.assertEqual(baseline, path)
-            self.assertEqual(
-                execute.call_args.args[0],
-                ["openshell", "sandbox", "get", "test", "-o", "json"],
-            )
-            path.write_text("network_policies: {updated: {}}\n")
-            self.assertEqual(
-                policy_apply.load_base_network_policies(baseline), {"updated": {}}
-            )
-
-    def test_unreadable_source_requires_override_before_policy_set(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "unreadable.yaml"
-            path.write_text("network_policies: {}\n")
-            response = mock.Mock(
-                returncode=0,
-                stdout=json.dumps(
-                    {
-                        "annotations": {
-                            policy_apply.POLICY_SOURCE_ANNOTATION: str(path)
-                        },
-                    }
-                ),
-            )
-            live = {"network_policies": {"existing": {}}}
-            with (
-                mock.patch.object(sys, "argv", ["apply.py", "-s", "test", "--revert"]),
-                mock.patch.object(policy_apply, "get_live_policy", return_value=live),
-                mock.patch.object(
-                    policy_apply.subprocess, "run", return_value=response
-                ),
-                mock.patch.object(
-                    Path, "open", side_effect=PermissionError("permission denied")
-                ),
-                mock.patch.object(policy_apply, "apply_policy") as apply,
-            ):
-                with self.assertRaisesRegex(
-                    SystemExit, "cannot read.*--base-file PATH"
-                ):
-                    policy_apply.main()
-                apply.assert_not_called()
-
-    def test_missing_invalid_or_unavailable_metadata_requires_override(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            link = root / "moved.yaml"
-            link.symlink_to(root / "missing.yaml")
-            documents = [
-                None,
-                [],
-                {},
-                {"annotations": []},
-                {"annotations": {}},
-                *(
-                    {"annotations": {policy_apply.POLICY_SOURCE_ANNOTATION: value}}
-                    for value in (
-                        None,
-                        [],
-                        1,
-                        "",
-                        "relative.yaml",
-                        "bad\0path",
-                        str(root),
-                        str(root / "missing.yaml"),
-                        str(link),
-                    )
-                ),
-            ]
-            for document in documents:
-                with self.subTest(document=document):
-                    result = mock.Mock(returncode=0, stdout=json.dumps(document))
-                    with mock.patch.object(
-                        policy_apply.subprocess, "run", return_value=result
-                    ):
-                        with self.assertRaisesRegex(
-                            policy_apply.PolicyError, "--base-file PATH"
-                        ):
-                            policy_apply.revert_base_file("test", None)
-        for result in (
-            mock.Mock(returncode=1, stderr="not found"),
-            mock.Mock(returncode=0, stdout="invalid json"),
-        ):
-            with mock.patch.object(policy_apply.subprocess, "run", return_value=result):
-                with self.assertRaisesRegex(
-                    policy_apply.PolicyError, "--base-file PATH"
-                ):
-                    policy_apply.revert_base_file("test", None)
-
-
-class ExternalPolicyIntegrationTests(unittest.TestCase):
-    def test_annotated_revert_from_another_directory_and_normal_apply_skip_lookup(
-        self,
-    ) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            baseline = directory / "baseline with spaces=one.yaml"
-            baseline.write_text("network_policies: {baseline: {}}\n")
-            other = directory / "unrelated"
-            other.mkdir()
-            (other / ".exoshell.local.toml").write_text("invalid toml [")
-            live = {
-                "filesystem_policy": {"read_write": ["/live-only"]},
-                "landlock": {"compatibility": "best_effort"},
-                "process": {"run_as_user": "sandbox"},
-                "network_policies": {"temporary_grant": {}},
-            }
-            binary = directory / "openshell"
-            binary.write_text(
-                "#!/usr/bin/env python3\nimport json, os, sys\n"
-                "if sys.argv[1:] == ['policy', 'get', 'test', '--base', '-o', 'json']:\n"
-                "    print(os.environ['LIVE_POLICY'])\n"
-                "elif sys.argv[1:] == ['sandbox', 'get', 'test', '-o', 'json']:\n"
-                "    with open(os.environ['METADATA_CALL'], 'w') as stream: stream.write('called')\n"
-                "    print(os.environ['SANDBOX_METADATA'])\n"
-                "else: sys.exit(1)\n"
-            )
-            binary.chmod(0o755)
-            called = directory / "metadata-called"
-            environment = {
-                **os.environ,
-                "PATH": f"{directory}:{os.environ['PATH']}",
-                "LIVE_POLICY": json.dumps({"policy": live}),
-                "METADATA_CALL": str(called),
-                "SANDBOX_METADATA": json.dumps(
-                    {
-                        "annotations": {
-                            policy_apply.POLICY_SOURCE_ANNOTATION: str(baseline)
-                        }
-                    }
-                ),
-            }
-            command = [
-                sys.executable,
-                str(ROOT / "policy-overlays/apply.py"),
-                "--sandbox",
-                "test",
-                "--dry-run",
-            ]
-            result = subprocess.run(
-                command,
-                check=False,
-                cwd=other,
-                env=environment,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(yaml.safe_load(result.stdout), live)
-            self.assertFalse(called.exists())
-            result = subprocess.run(
-                [*command, "--revert"],
-                check=False,
-                cwd=other,
-                env=environment,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue(called.exists())
-            final = yaml.safe_load(result.stdout)
-            self.assertEqual(final.pop("network_policies"), {"baseline": {}})
-            self.assertEqual(
-                final,
-                {
-                    key: value
-                    for key, value in live.items()
-                    if key != "network_policies"
-                },
-            )
-
-    def test_explicit_baseline_and_overlay_preserve_live_static_sections(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            live = {
-                "filesystem_policy": {"read_write": ["/workspace", "/live-only"]},
-                "landlock": {"compatibility": "best_effort"},
-                "process": {"run_as_user": "sandbox"},
-                "network_policies": {"old_session_grant": {"endpoints": []}},
-            }
-            live_file = directory / "live.json"
-            live_file.write_text(json.dumps({"policy": live}))
-            baseline_file = directory / "baseline.yaml"
-            baseline_file.write_text(
-                yaml.safe_dump(
-                    {
-                        "filesystem_policy": {"read_write": ["/different"]},
-                        "network_policies": {"base": {"endpoints": []}},
-                    }
-                )
-            )
-            overlay_file = directory / "external-overlay.yaml"
-            overlay_file.write_text("network_policies:\n  extra: {endpoints: []}\n")
-            binary = directory / "openshell"
-            binary.write_text(
-                "#!/usr/bin/env bash\nset -euo pipefail\n"
-                '[[ "$*" == "policy get test --base -o json" ]]\n'
-                'cat "$LIVE_POLICY"\n'
-            )
-            binary.chmod(0o755)
-            environment = {
-                **os.environ,
-                "PATH": f"{directory}:{os.environ['PATH']}",
-                "LIVE_POLICY": str(live_file),
-            }
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    str(ROOT / "policy-overlays/apply.py"),
-                    "--sandbox",
-                    "test",
-                    "--base-file",
-                    str(baseline_file),
-                    "--revert",
-                    "--dry-run",
-                    str(overlay_file),
-                ],
-                check=False,
-                cwd=directory,
-                env=environment,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            final = yaml.safe_load(result.stdout)
-            self.assertEqual(set(final["network_policies"]), {"base", "extra"})
-            for key in ("filesystem_policy", "landlock", "process"):
-                self.assertEqual(final[key], live[key])
-
-
 FAKE_OPENSHELL = """#!/usr/bin/env python3
 import json, os, shutil, sys
 arguments = sys.argv[1:]
 if arguments[:2] == ["policy", "get"]:
-    sys.stdout.write(os.environ["LIVE_RESPONSE"])
+    assert arguments[3:] in (
+        ["--base", "-o", "json"], ["--rev", "1", "--base", "-o", "json"]
+    ), arguments
+    first = "--rev" in arguments
+    sys.stdout.write(os.environ["FIRST_RESPONSE" if first else "LIVE_RESPONSE"])
     sys.exit(int(os.environ.get("GET_EXIT", "0")))
+if arguments[:2] == ["policy", "lint"]:
+    print("lint detail", file=sys.stderr)
+    sys.exit(int(os.environ.get("LINT_EXIT", "0")))
 if arguments[:2] == ["policy", "set"]:
     path = arguments[arguments.index("--policy") + 1]
     shutil.copy(path, os.environ["SET_COPY"])
@@ -336,6 +100,12 @@ LIVE_POLICY = {
     "filesystem_policy": {"read_write": ["/live-only"]},
     "process": {"run_as_user": "sandbox"},
     "network_policies": {"existing": {"endpoints": []}},
+}
+
+
+FIRST_POLICY = {
+    "filesystem_policy": {"read_write": ["/first-only"]},
+    "network_policies": {"original": {"endpoints": []}},
 }
 
 
@@ -355,6 +125,8 @@ class PolicySetTests(unittest.TestCase):
             **os.environ,
             "PATH": f"{self.directory}:{os.environ['PATH']}",
             "LIVE_RESPONSE": json.dumps({"policy": LIVE_POLICY}),
+            "FIRST_RESPONSE": json.dumps({"policy": FIRST_POLICY}),
+            "PYTHONPATH": str(ROOT / "src"),
             "SET_COPY": str(self.copy),
             "SET_LOG": str(self.log),
         }
@@ -363,7 +135,10 @@ class PolicySetTests(unittest.TestCase):
         return subprocess.run(
             [
                 sys.executable,
-                str(ROOT / "policy-overlays/apply.py"),
+                "-m",
+                "exoshell",
+                "policy",
+                "apply",
                 "--sandbox",
                 "test sandbox",
                 *arguments,
@@ -426,6 +201,48 @@ class PolicySetTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 result = self.apply(*arguments)
                 self.assertEqual(result.returncode == 0, "--dry-run" in arguments)
+                self.assertFalse(self.log.exists())
+
+    def test_revert_restores_the_first_revision_and_keeps_live_static_sections(
+        self,
+    ) -> None:
+        for arguments, expected in (
+            ([], {"original"}),
+            ([str(self.overlay)], {"original", "extra"}),
+        ):
+            with self.subTest(arguments=arguments):
+                result = self.apply("--revert", *arguments)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                applied = yaml.safe_load(self.copy.read_text())
+                self.assertEqual(set(applied["network_policies"]), expected)
+                for key in ("filesystem_policy", "process"):
+                    self.assertEqual(applied[key], LIVE_POLICY[key])
+                self.assertIn("- existing", result.stderr)
+
+    def test_revert_to_a_file_does_not_read_the_first_revision(self) -> None:
+        baseline = self.directory / "baseline.yaml"
+        baseline.write_text("network_policies: {from_file: {}}\n")
+        result = self.apply(
+            "--revert", "--base-file", str(baseline), FIRST_RESPONSE="not json"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        applied = yaml.safe_load(self.copy.read_text())
+        self.assertEqual(set(applied["network_policies"]), {"from_file"})
+
+    def test_unavailable_first_revision_asks_for_a_file(self) -> None:
+        # OpenShell prints nothing and exits 0 when a revision does not exist.
+        result = self.apply("--revert", FIRST_RESPONSE="")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("--base-file PATH", result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_rejected_lint_stops_before_set_and_dry_run_output(self) -> None:
+        for option in ("--no-wait", "--dry-run"):
+            with self.subTest(option=option):
+                result = self.apply(option, str(self.overlay), LINT_EXIT="1")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("lint detail", result.stderr)
+                self.assertEqual(result.stdout, "")
                 self.assertFalse(self.log.exists())
 
     def test_live_policy_errors_stop_before_set(self) -> None:
@@ -559,17 +376,6 @@ class OverlayValidationTests(unittest.TestCase):
         path = self.write_overlay("network_policies:\n  7: {}\n")
         with self.assertRaisesRegex(policy_apply.PolicyError, "keys must be strings"):
             policy_apply.load_overlay(path)
-
-    def test_access_and_rules_are_mutually_exclusive(self) -> None:
-        policies = {
-            "service": {
-                "endpoints": [
-                    {"host": "example.com", "access": "read-only", "rules": []}
-                ]
-            }
-        }
-        with self.assertRaisesRegex(policy_apply.PolicyError, "mutually exclusive"):
-            policy_apply.validate_invariants(policies)
 
     def test_duplicate_graphql_selectors_are_rejected(self) -> None:
         github_ports = {

@@ -74,4 +74,9 @@ COMMANDS: tuple[Command, ...] = (
         "bring imported provider profiles up to date",
         "exoshell.commands.providers_sync",
     ),
+    Command(
+        "policy apply",
+        "apply policy overlays to a running sandbox, or revert them",
+        "exoshell.commands.policy_apply",
+    ),
 )

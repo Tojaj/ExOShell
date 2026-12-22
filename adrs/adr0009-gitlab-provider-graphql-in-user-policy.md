@@ -147,7 +147,7 @@ the audit/enforce overlap that `ambiguity.rs` rejects.
 - [`provider-profiles/provider-gitlab-cli.yaml`](../provider-profiles/provider-gitlab-cli.yaml) — the custom profile (gitlab.com)
 - [Provider documentation](../docs/integrations/index.md) — provider setup and multi-instance guide
 - [`policy.yaml`](../policies/policy.yaml) — portable baseline policy with `gitlab_com_graphql` entry
-- [`policy-overlays/apply.py`](../policy-overlays/apply.py) — overlay script with per-host GraphQL invariant
+- [`exoshell policy apply`](../src/exoshell/commands/policy_apply.py) — overlay script with per-host GraphQL invariant
 - [ADR 1](adr0001-graphql-endpoint-declared-once-in-user-policy.md) — the GitHub GraphQL-in-user-policy decision this extends
 - [ADR 6](adr0006-policy-overlays-for-external-write-access.md) — the overlay model for external write access
 - `glab` source: `internal/glinstance/host.go:109-121` — GraphQL endpoint is `/api/graphql/`

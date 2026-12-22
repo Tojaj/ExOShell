@@ -64,8 +64,7 @@ openshell logs <sandbox-name> --tail --source sandbox
 openshell policy get <sandbox-name> --full
 ```
 
-`list` finds the sandbox, `get` shows its recorded metadata (including
-`exoshell.policy-source-file`), `logs` shows firewall and credential decisions
+`list` finds the sandbox, `get` shows its recorded metadata, `logs` shows firewall and credential decisions
 such as `credential_endpoint_mismatch`, and `policy get --full` shows the
 effective policy.
 

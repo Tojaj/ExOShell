@@ -185,18 +185,10 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertEqual(
                     command[command.index("--policy") + 1], str(cli_policy)
                 )
-                self.assertEqual(
-                    command[command.index("--annotation") + 1],
-                    f"exoshell.policy-source-file={cli_policy}",
-                )
                 self.user.write_text(f'policy = "{relative}"\n')
                 command = self.command("--config", str(self.user))
                 self.assertEqual(
                     command[command.index("--policy") + 1], str(configured_policy)
-                )
-                self.assertEqual(
-                    command[command.index("--annotation") + 1],
-                    f"exoshell.policy-source-file={configured_policy}",
                 )
 
     def test_cli_policy_override_and_opt_out_ignore_invalid_configured_path(
@@ -207,12 +199,7 @@ class DiscoveryTests(unittest.TestCase):
         replacement.write_text("network_policies: {}\n")
         command = self.command("--policy", replacement.name)
         self.assertEqual(command[command.index("--policy") + 1], str(replacement))
-        self.assertEqual(
-            command[command.index("--annotation") + 1],
-            f"exoshell.policy-source-file={replacement}",
-        )
         self.assertNotIn("--policy", self.command("--no-policy"))
-        self.assertNotIn("--annotation", self.command("--no-policy"))
         self.local.unlink()
         self.assertNotIn("--policy", self.command("--no-policy"))
 

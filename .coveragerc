@@ -3,7 +3,6 @@
 source =
     src
     scripts
-    policy-overlays
     sandboxes/exoshell-base
     .agents/skills/bump-exoshell-base-versions/scripts
 # Also measure the scripts that tests start as subprocesses.
