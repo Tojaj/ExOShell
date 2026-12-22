@@ -30,6 +30,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-image", action="store_true", help="skip the image pull")
     parser.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="do not check who built the pulled image",
+    )
+    parser.add_argument(
         "--no-providers", action="store_true", help="skip the provider profile update"
     )
     return parser
@@ -47,7 +52,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"warning: {hint}")
     if not args.no_image:
         if prompter_for(args.yes).confirm("pull the sandbox image"):
-            result = image_pull.main([])
+            result = image_pull.main(["--no-verify"] if args.no_verify else [])
             print("image: done" if result == 0 else f"image: failed (exit {result})")
             status = status or result
         else:

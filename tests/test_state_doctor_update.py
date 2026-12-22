@@ -260,6 +260,10 @@ class UpdateTests(unittest.TestCase):
         build.assert_not_called()
         profiles.assert_called_once()
 
+    def test_no_verify_is_passed_to_the_image_pull(self) -> None:
+        _, build, _ = self.run_update("--yes", "--no-verify")
+        build.assert_called_once_with(["--no-verify"])
+
     def test_first_failure_sets_status_but_later_steps_still_run(self) -> None:
         with (
             mock.patch.object(update.image_pull, "main", return_value=3),

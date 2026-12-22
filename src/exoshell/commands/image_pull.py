@@ -7,24 +7,33 @@ upgrading ExOShell, or on development versions to follow the `main` tag.
 
 After pulling the default image, `gh attestation verify` checks that this project's
 publishing workflow built it from `main` or from the release tag (ADR-0082). The check
-is skipped with a warning when the GitHub CLI is missing or not signed in.
+needs the GitHub CLI but no login. Without `gh` it is skipped with a warning; skip it
+on purpose with --no-verify.
 
   exoshell image pull                 # the default image for this version
+  exoshell image pull --no-verify
   exoshell image pull --image IMAGE
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.error
+import urllib.request
 from collections.abc import Sequence
+from typing import Any
 
 from exoshell import images, state
 
-# The exit code of gh when a command needs a login.
-GH_NOT_SIGNED_IN = 4
+
+class VerificationError(Exception):
+    """Why the provenance of an image could not be confirmed."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--image",
         help=f"image to pull (default: {images.default_image()})",
+    )
+    parser.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="do not check who built the default image",
     )
     return parser
 
@@ -46,52 +60,103 @@ def podman(arguments: list[str]) -> int:
         return 127
 
 
-def verify_default_image() -> bool:
-    """Check the provenance of the pulled default image; False means do not use it."""
-    image = images.default_image()
+def fetch_attestations(digest: str) -> list[Any]:
+    """Get the signed bundles for an image from GitHub's public API, without a login.
+
+    The answer needs no trust: gh checks the signatures. An empty list means that
+    GitHub has none for this image.
+    """
+    url = (
+        f"https://api.github.com/repos/{images.SOURCE_REPOSITORY}/attestations/{digest}"
+    )
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/vnd.github+json", "User-Agent": "exoshell"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310
+            data = json.load(reply)
+        return [item["bundle"] for item in data["attestations"]]
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return []
+        raise VerificationError(f"GitHub answered {error}") from error
+    except OSError as error:
+        raise VerificationError(f"cannot reach GitHub: {error}") from error
+    except (KeyError, TypeError, ValueError) as error:
+        raise VerificationError("GitHub's answer has an unknown format") from error
+
+
+def verify_default_image() -> str:
+    """Check who built the pulled default image and return a description of it."""
     # Both commands get fixed arguments and the digest Podman reports.
     inspected = subprocess.run(  # noqa: S603
-        ["podman", "image", "inspect", "--format", "{{.Digest}}", image],  # noqa: S607
+        [  # noqa: S607
+            "podman",
+            "image",
+            "inspect",
+            "--format",
+            "{{.Digest}}",
+            images.default_image(),
+        ],
         check=False,
         capture_output=True,
         text=True,
     )
     digest = inspected.stdout.strip()
     if inspected.returncode or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-        print(f"error: cannot read the digest of {image}", file=sys.stderr)
-        return False
+        raise VerificationError("Podman did not report the digest of the image")
+    bundles = fetch_attestations(digest)
+    if not bundles:
+        raise VerificationError(f"GitHub has no build record for {digest}")
     workflow, ref = images.signer()
     repository = images.SOURCE_REPOSITORY
-    command = [
-        "gh",
-        "attestation",
-        "verify",
-        f"oci://{images.REGISTRY_IMAGE}@{digest}",
-        f"--repo={repository}",
-        f"--signer-workflow={repository}/.github/workflows/{workflow}",
-        f"--source-ref={ref}",
-        "--deny-self-hosted-runners",
-    ]
-    try:
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", encoding="utf-8") as file:
+        file.writelines(json.dumps(bundle) + "\n" for bundle in bundles)
+        file.flush()
+        # With --bundle, gh needs no login and ignores an expired one.
         result = subprocess.run(  # noqa: S603
-            command, check=False, capture_output=True, text=True
+            [  # noqa: S607
+                "gh",
+                "attestation",
+                "verify",
+                f"oci://{images.REGISTRY_IMAGE}@{digest}",
+                f"--bundle={file.name}",
+                f"--repo={repository}",
+                f"--signer-workflow={repository}/.github/workflows/{workflow}",
+                f"--source-ref={ref}",
+                "--deny-self-hosted-runners",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
         )
-    except FileNotFoundError:
-        reason = "the GitHub CLI (gh) is not installed"
-    else:
-        if result.returncode == 0:
-            print(f"Verified: {workflow} built {digest} from {ref}")
-            return True
-        if result.returncode != GH_NOT_SIGNED_IN:
-            print(result.stderr.strip(), file=sys.stderr)
-            print(
-                f"error: could not verify who built {image} ({digest}). Do not use it "
-                "unless the message above explains why, such as a network problem",
-                file=sys.stderr,
-            )
-            return False
-        reason = "the GitHub CLI is not signed in; run `gh auth login`"
-    print(f"warning: the image's provenance was not checked: {reason}", file=sys.stderr)
+    if result.returncode:
+        raise VerificationError(f"gh reported: {result.stderr.strip()}")
+    return f"{workflow} built {digest} from {ref}"
+
+
+def check_default_image() -> bool:
+    """Report the result of the provenance check; False means do not use the image."""
+    if shutil.which("gh") is None:
+        print(
+            "warning: did not check who built the image, because the GitHub CLI (gh) "
+            "is not installed. Install it (no login needed), or pass --no-verify to "
+            "skip the check",
+            file=sys.stderr,
+        )
+        return True
+    try:
+        print(f"Verified: {verify_default_image()}")
+    except VerificationError as error:
+        print(
+            f"error: the image was pulled, but the check of who built it failed.\n"
+            f"  {error}\n"
+            "If this is a network or gh problem, try again, or pass --no-verify to "
+            "accept the image unchecked. Otherwise do not use the image; see "
+            "docs/reference/troubleshooting.md",
+            file=sys.stderr,
+        )
+        return False
     return True
 
 
@@ -100,7 +165,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     image = args.image or images.default_image()
     status = podman(["pull", image])
     if status == 0 and image == images.default_image():
-        if not verify_default_image():
+        if not args.no_verify and not check_default_image():
             return 1
         state.record(state.IMAGE_KEY)
     return status

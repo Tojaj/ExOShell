@@ -83,19 +83,21 @@ file; for an already-imported profile, an `already exists` report from
 [custom policies](../customize/policies.md) and
 [provider lifecycle](../integrations/index.md#provider-lifecycle).
 
-## The image's provenance could not be verified
+## The check of who built the image failed
 
-`exoshell image pull` checks the pulled image with `gh attestation verify`. Read the
-`gh` message above the error:
+`exoshell image pull` downloads the image's build record from GitHub and checks it with
+`gh attestation verify`. No GitHub login is needed. The second line of the error names
+the cause:
 
-- A network, proxy or rate limit problem: run the command again later.
+- `cannot reach GitHub`, or HTTP error 403 or 429 (rate limit): run the command again
+  later.
 - `unknown flag`: update the GitHub CLI.
-- No attestation found, or a different workflow or branch: do not use the image.
-  Pull again, and if it still fails, report it through the
+- No build record, or `gh` expected a different workflow or branch: do not use the
+  image. Pull again, and if it still fails, report it through the
   [security policy](https://github.com/Tojaj/ExOShell/blob/main/SECURITY.md).
 
-A warning that the provenance was not checked means `gh` is missing or signed out; run
-`gh auth login`. See
+To use the image without the check, pass `--no-verify` to `exoshell image pull` or
+`exoshell update`. See
 [ADR-0082](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0082-verifiable-base-image.md).
 
 ## No policy selected or configuration not found

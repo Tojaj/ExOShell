@@ -20,8 +20,8 @@ All notable changes are recorded here. The project follows
 
 - `--policy builtin:NAME` selects a shipped policy and never one from the project
   (ADR-0080).
-- `exoshell image pull` verifies with `gh` that this project's workflow built the image
-  (ADR-0082). Published images and release files get build provenance.
+- `exoshell image pull` verifies with `gh`, without a GitHub login, that this project's
+  workflow built the image. `--no-verify` skips the check (ADR-0082). Published images and release files get build provenance.
 - Every base image build is scanned for known vulnerabilities.
 
 ### Security

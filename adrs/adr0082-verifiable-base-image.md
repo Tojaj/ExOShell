@@ -36,8 +36,9 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
 - `exoshell image pull` will run `gh attestation verify` on the digest it pulled. It
   requires the workflow that publishes this version (`image.yaml` on `main`, or
   `release.yaml` on the version's tag) and a GitHub-hosted runner. A failed check is an
-  error. A missing or signed-out `gh` is a warning, because ExOShell does not need `gh`
-  otherwise.
+  error, and `--no-verify` skips it. A missing `gh` is a warning, because ExOShell does
+  not need `gh` otherwise. The command fetches the signed attestation from GitHub's
+  public API itself and passes it to `gh`, which then needs no login.
 - The Dockerfile will download the Claude Code binary directly and check a pinned
   SHA-256, like the other tools. `check_versions.py --set` reads it from Anthropic's
   release manifest.
@@ -49,7 +50,10 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
 ## Consequences
 
 - Moving the tag, or pushing from another branch or workflow, no longer goes unnoticed by
-  users who run `exoshell image pull` with a signed-in `gh`.
+  users who run `exoshell image pull` with `gh` installed.
+- The API allows 60 requests an hour per address without a login. It returns the
+  attestation inline, which GitHub's documentation does not show. If that changes, the
+  check fails with "unknown format" and needs an update.
 - The check does not cover an image that the gateway pulls by itself on first launch, or
   one selected with `--image`.
 - The check runs after the pull, so a rejected image stays in local storage.

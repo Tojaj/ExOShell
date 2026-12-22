@@ -27,7 +27,8 @@ exoshell update
 ```
 
 It asks before each step; `--yes` skips the questions (provider diffs are still
-printed), and `--no-image` or `--no-providers` skips a step. The steps are the
+printed), and `--no-image` or `--no-providers` skips a step. `--no-verify` pulls
+the image without checking who built it. The steps are the
 same as running `exoshell image pull` and `exoshell providers sync` yourself.
 `update` pulls only the default image; a customized image is yours to rebuild.
 It also warns when the local gateway configuration does not have the `userns`
