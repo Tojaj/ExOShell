@@ -8,6 +8,8 @@ All notable changes are recorded here. The project follows
 
 ### Added
 
+- `exoshell doctor` checks that the Podman API socket the gateway uses accepts
+  connections.
 - `exoshell policy apply` adds policy overlays to a running sandbox and reverts them.
   It replaces `policy-overlays/apply.py` and has the same options. `--revert` now
   restores the policy the sandbox was created with (ADR-0078).

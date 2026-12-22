@@ -1,7 +1,7 @@
 """Check that the host is ready to run ExOShell.
 
-Reports Python, Podman, OpenShell (version and gateway), the sandbox image and
-the gateway's user-namespace mapping, provider status, and
+Reports Python, Podman and its API socket, OpenShell (version and gateway), the
+sandbox image, the gateway's user-namespace mapping, provider status, and
 whether an upgrade left the image or provider profiles out of date. Exits 1 if
 any check fails; warnings do not change the status.
 """
@@ -9,11 +9,14 @@ any check fails; warnings do not change the status.
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import socket
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from exoshell import __version__, compat, gateway_config, images, paths, state
 
@@ -50,6 +53,51 @@ def check_podman() -> Check:
     if result is None or result.returncode:
         return Check(FAIL, "podman", "not found", "install rootless Podman")
     return Check(OK, "podman", result.stdout.strip())
+
+
+def _default_sockets() -> list[Path]:
+    """Where the gateway looks when no socket is configured."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    found = [Path(runtime) / "podman/podman.sock"] if runtime else []
+    found.append(Path(f"/run/user/{os.getuid()}/podman/podman.sock"))
+    found.append(Path.home() / ".local/share/containers/podman/machine/podman.sock")
+    return list(dict.fromkeys(found))
+
+
+def _connect_error(path: Path) -> str | None:
+    with socket.socket(socket.AF_UNIX) as client:
+        client.settimeout(5)
+        try:
+            client.connect(str(path))
+        except OSError as error:
+            return error.strerror or str(error)
+    return None
+
+
+def check_podman_socket() -> Check:
+    """Connect to the API socket the gateway uses; the Podman CLI needs none."""
+    try:
+        setting = gateway_config.read_setting("socket_path")
+    except (OSError, ValueError):
+        setting = gateway_config.PodmanSetting(None, ())
+    explicit = os.environ.get("OPENSHELL_PODMAN_SOCKET") or setting.value
+    candidates = [Path(explicit)] if explicit else _default_sockets()
+    failures = []
+    for path in candidates:
+        error = _connect_error(path)
+        if error is None:
+            return Check(OK, "podman socket", str(path))
+        failures.append(f"{path}: {error}")
+    if explicit:
+        hint = "start the service behind that socket, or fix the configured path"
+    else:
+        hint = (
+            "run `systemctl --user enable --now podman.socket` and "
+            "`systemctl --user restart podman.socket`"
+        )
+    # Without a local gateway config, the gateway may run on another host.
+    status = FAIL if explicit or setting.sources else WARN
+    return Check(status, "podman socket", failures[0], hint)
 
 
 def check_openshell() -> Check:
@@ -191,6 +239,7 @@ def run_checks() -> list[Check]:
     steps: list[Callable[[], Check | list[Check]]] = [
         check_python,
         check_podman,
+        check_podman_socket,
         check_openshell,
         check_gateway,
         check_image,
