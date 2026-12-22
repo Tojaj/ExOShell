@@ -1,7 +1,9 @@
 # Generic OpenShell sandbox image
 
-This image extends the OpenShell community base with the command-line tools and
-non-secret agent defaults used by this repository. It reuses the community
+This image extends the stock minimal Ubuntu image that OpenShell uses by default
+(`nvcr.io/nvidia/base/ubuntu`, pinned by digest; see
+[ADR-0051](../../adrs/adr0051-nvcr-minimal-base-image.md)) with the command-line
+tools and non-secret agent defaults used by this repository. It sets up this
 container identity:
 
 | Setting | Value |
@@ -181,9 +183,8 @@ existing writable policy. See [Atlassian setup and smoke checks](../../docs/inte
 
 ## Agent skills
 
-The inherited `github` skill remains available. This image adds the official
-version-matched `glab` skill and ExOShell companions for GitLab and GitHub.
-The companions explain host selection, provider-backed credentials, and policy
+This image ships the official version-matched `glab` skill and ExOShell skills for
+GitLab and GitHub. The ExOShell skills explain host selection, provider-backed credentials, and policy
 behavior; they do not contain credentials or host-specific configuration.
 Skills are available through `/sandbox/.agents/skills` and symlinked into
 `/sandbox/.claude/skills` for Claude Code discovery.
