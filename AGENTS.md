@@ -33,6 +33,10 @@ Load `./AGENTS.local.md` if available for local specific guidance.
 - Record major design decisions in brief ADRs. Read adrs/AGENTS.md and reference
   upstream documentation or source so decisions can be revisited as it evolves.
 - Preserve license and copyright attribution.
+- When fixing a failure caused by the user's host setup or state, check whether
+  `exoshell doctor` could have caught it before launch. If it could, and the
+  failure can recur on another machine, add a quick, read-only check that names
+  the fix, plus a Troubleshooting entry. Otherwise, say why in the PR.
 
 ## Checks and tests
 
