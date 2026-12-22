@@ -77,6 +77,11 @@ The `main` tag follows the `main` branch. Each published image is also tagged `s
 the test suite inside the image, including the installed-client tests, before it
 pushes. Images are `linux/amd64` only.
 
+CI builds with `scripts/build-base-image.sh`, which makes layers reproducible, so
+a pull downloads only the layers that changed (ADR-0072). When you add a build
+step, keep logs, caches and timestamps out of its layer as the `Dockerfile` header
+describes. The workflow summary lists the layers that differ from the `main` image.
+
 The image creates `sandbox` with a fixed UID and GID, `1000:1000`, recorded in
 the `exoshell.sandbox-uid` and `exoshell.sandbox-gid` labels. A gateway with
 `userns = "keep-id:uid=1000,gid=1000"` maps the host user onto that account at

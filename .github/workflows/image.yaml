@@ -6,6 +6,9 @@ on:
     paths:
       - 'sandboxes/exoshell-base/**'
       - 'tests/**'
+      - 'scripts/build-base-image.sh'
+      - 'scripts/check-image-identity.py'
+      - 'scripts/compare-image-layers.sh'
       - 'scripts/run-unit-tests.py'
       - .github/workflows/image.yaml
   push:
@@ -36,8 +39,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Build base image
-        run: docker build --tag exoshell-base:ci sandboxes/exoshell-base
-      - name: Check the pinned sandbox identity
+        run: |
+          scripts/build-base-image.sh "$RUNNER_TEMP/image.tar" exoshell-base:ci
+          docker load --input "$RUNNER_TEMP/image.tar"
+      - name: Report layers that differ from the published image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          scripts/compare-image-layers.sh "$RUNNER_TEMP/image.tar" \
+            "ghcr.io/${OWNER,,}/exoshell-base:main" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check the sandbox identity and configuration access
         # The gateway's keep-id mapping targets these IDs (ADR-0070).
         run: python3 scripts/check-image-identity.py exoshell-base:ci
       - name: Run tests inside the image
@@ -70,8 +81,9 @@ jobs:
         run: |
           # Registry references must be lowercase; the owner login is not.
           image="ghcr.io/${OWNER,,}/exoshell-base"
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
+          # Copy the tested archive as it is: recompressing would change digests.
           for tag in main "sha-${SHA::12}"; do
-            docker tag exoshell-base:ci "$image:$tag"
-            docker push "$image:$tag"
+            skopeo copy --preserve-digests \
+              "oci-archive:$RUNNER_TEMP/image.tar" "docker://$image:$tag"
           done

@@ -16,6 +16,9 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- Published base images have reproducible layers, so `exoshell image pull` downloads
+  only the tools and packages that changed (ADR-0072). The image's creation date is
+  now a fixed value; the `org.opencontainers.image.revision` label names the commit.
 - The base image no longer includes Node's C headers (`/usr/include/node`). A derived
   image that compiles native modules lets node-gyp download them or adds them itself.
 - The base image stores OpenCode, Claude Code and `oc`/`kubectl` once each

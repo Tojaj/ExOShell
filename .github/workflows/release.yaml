@@ -65,8 +65,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Build base image
-        run: docker build --tag exoshell-base:release sandboxes/exoshell-base
-      - name: Check the pinned sandbox identity
+        run: |
+          scripts/build-base-image.sh "$RUNNER_TEMP/image.tar" exoshell-base:release
+          docker load --input "$RUNNER_TEMP/image.tar"
+      - name: Check the sandbox identity and configuration access
         # The gateway's keep-id mapping targets these IDs (ADR-0070).
         run: python3 scripts/check-image-identity.py exoshell-base:release
       - name: Run tests inside the image
@@ -86,10 +88,10 @@ jobs:
         run: |
           # Registry references must be lowercase; the owner login is not.
           image="ghcr.io/${OWNER,,}/exoshell-base"
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
           for tag in "${TAG#v}" latest; do
-            docker tag exoshell-base:release "$image:$tag"
-            docker push "$image:$tag"
+            skopeo copy --preserve-digests \
+              "oci-archive:$RUNNER_TEMP/image.tar" "docker://$image:$tag"
           done
 
   pypi:
