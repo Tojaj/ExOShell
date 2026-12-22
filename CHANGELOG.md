@@ -18,6 +18,22 @@ All notable changes are recorded here. The project follows
   It replaces `policy-overlays/apply.py` and has the same options. `--revert` now
   restores the policy the sandbox was created with (ADR-0078).
 
+- `--policy builtin:NAME` selects a shipped policy and never one from the project
+  (ADR-0080).
+- `exoshell image pull` verifies with `gh` that this project's workflow built the image
+  (ADR-0082). Published images and release files get build provenance.
+- Every base image build is scanned for known vulnerabilities.
+
+### Security
+
+- The trust prompt shows every setting of a configuration and escapes control
+  characters, and the launcher hashes the same bytes it parses.
+- Skills and instructions are refused when a link in the shared directory leads outside
+  it (ADR-0081).
+- The launcher warns when the policy is inside the shared directory (ADR-0080).
+- Claude Code is downloaded with a pinned checksum instead of by an install script.
+- The image and releases are published by jobs that run no project code (ADR-0083).
+
 ### Removed
 
 - Compatibility with versions from before the first release: images without the

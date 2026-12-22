@@ -8,6 +8,15 @@ are relative to it. Blocks marked as sandbox commands run inside a sandbox.*
 and refresh token; OpenShell substitutes the secret values only in OAuth token
 request bodies.
 
+!!! warning "The access token is readable in the sandbox"
+    `gws` exchanges the refresh token inside the sandbox, so Google's access token
+    arrives there. It is valid for about an hour, for every scope you granted, and
+    also works outside the sandbox. The policy limits what `gws` can do with it, not
+    what someone else could do with a leaked copy. Authorize the host `gws` with only
+    the scopes you need, read-only ones where possible.
+    [Issue 95](https://github.com/Tojaj/ExOShell/issues/95) proposes keeping the token
+    in the gateway.
+
 ## Set up the provider
 
 !!! tip "Quick setup"
