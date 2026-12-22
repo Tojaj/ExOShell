@@ -25,6 +25,8 @@ CI_WORKFLOW = ROOT / ".github/workflows/ci.yaml"
 IMAGE_WORKFLOW = ROOT / ".github/workflows/image.yaml"
 PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
 BASE_PIN = "BASE_IMAGE"
+# The uv release pinned in the Dockerfile installs Python, from the builds it lists here.
+UV_PYTHON_BUILDS = "https://raw.githubusercontent.com/astral-sh/uv/{uv}/crates/uv-python-managed/download-metadata.json"
 NODE_DIST_INDEX = "https://nodejs.org/dist/index.json"
 CLAUDE_BASE = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases"
 NPM = {
@@ -33,6 +35,7 @@ NPM = {
     "OPENCODE_VERSION": "@opencode/cli",
     "OPENCODE_DOUBLE_CTRL_C_VERSION": "opencode-v2-double-ctrl-c",
     "AST_GREP_VERSION": "@ast-grep/cli",
+    "NPM_VERSION": "npm",
 }
 GITHUB = {
     "UV_VERSION": (
@@ -89,6 +92,8 @@ PINS = tuple(
             "AST_GREP_VERSION",
             "GH_VERSION",
             "NODE_VERSION",
+            "NPM_VERSION",
+            "PYTHON_VERSION",
         )
     )
 )
@@ -264,7 +269,10 @@ def validate_assets(
         raise AssetError(str(exc), candidate, date, source) from exc
 
 
-def npm_release(pin: str, lag: int, get: Getter = fetch) -> Release:
+def npm_release(
+    pin: str, lag: int, get: Getter = fetch, major: str | None = None
+) -> Release:
+    """Check an npm package, optionally only one major line of it."""
     package = NPM[pin]
     url = "https://registry.npmjs.org/" + urllib.parse.quote(package, safe="")
     data = get(url)
@@ -280,6 +288,7 @@ def npm_release(pin: str, lag: int, get: Getter = fetch) -> Release:
             if (key := version_key(v)) is not None
             and key <= latest_key
             and not versions[v].get("deprecated")
+            and major in (None, v.split(".")[0])
         ),
         lag,
     )
@@ -460,9 +469,9 @@ def oc_release(
     channels = get(listing_url)
     streams = sorted(
         {
-            int(m.group(1))
+            (int(m.group(1)), int(m.group(2)))
             for item in channels
-            if (m := re.fullmatch(r"stable-4\.(\d+)\.yaml", item.get("name", "")))
+            if (m := re.fullmatch(r"stable-(\d+)\.(\d+)\.yaml", item.get("name", "")))
         },
         reverse=True,
     )
@@ -485,9 +494,9 @@ def oc_release(
             f"OpenShift client mirror validation failed: {exc}", candidate, None, url
         ) from exc
     newer = [
-        f"4.{minor}"
-        for minor in streams
-        if (4, minor) > tuple(map(int, stream.split(".")))
+        f"{major}.{minor}"
+        for major, minor in streams
+        if (major, minor) > tuple(map(int, stream.split(".")))
     ]
     return candidate, None, url, newer
 
@@ -534,6 +543,30 @@ def node_release(
     )
     newer = [major for major in majors if int(major) > int(pinned_major)]
     return candidate, date, source, newer
+
+
+def python_release(
+    pinned: str, uv: str, lag: int, get: Getter = fetch
+) -> tuple[str, str | None, str, list[str]]:
+    """Check the pinned Python minor line against the builds the pinned uv can install."""
+    source = UV_PYTHON_BUILDS.format(uv=uv)
+    arches: dict[str, set[str]] = {}
+    for item in get(source).values():
+        if (
+            (item["name"], item["os"], item["libc"]) == ("cpython", "linux", "gnu")
+            and not item["prerelease"]
+            and not item["variant"]
+            and not item["arch"]["variant"]
+        ):
+            version = f"{item['major']}.{item['minor']}.{item['patch']}"
+            arches.setdefault(version, set()).add(item["arch"]["family"])
+    stream = pinned.rsplit(".", 1)[0]
+    candidate = selected((v for v in arches if v.startswith(stream + ".")), lag)
+    validate_assets(arches[candidate], ("x86_64", "aarch64"), candidate, None, source)
+    minors = {version_key(v)[:2] for v in arches}  # type: ignore[index]
+    pinned_minor = tuple(map(int, stream.split(".")))
+    newer = [".".join(map(str, m)) for m in sorted(minors) if m > pinned_minor]
+    return candidate, None, source, newer
 
 
 def http_roundtrip(
@@ -725,6 +758,7 @@ def check(
             "OC_VERSION": "https://api.github.com/repos/openshift/cincinnati-graph-data/contents/channels",
             **{pin: f"https://pypi.org/pypi/{name}/json" for pin, name in PYPI.items()},
             "NODE_VERSION": NODE_DIST_INDEX,
+            "PYTHON_VERSION": "https://github.com/astral-sh/uv",
         }[pin]
     row = {
         "pin": pin,
@@ -736,7 +770,13 @@ def check(
         "note": None,
     }
     try:
-        if pin in NPM:
+        if pin == "NPM_VERSION":
+            major = pinned.split(".")[0]
+            candidate, date, source = npm_release(pin, lag, get, major)
+            latest = get(source)["dist-tags"]["latest"]
+            if latest.split(".")[0] != major:
+                row["note"] = f"newer major line: {latest}"
+        elif pin in NPM:
             candidate, date, source = npm_release(pin, lag, get)
         elif pin in GITHUB:
             candidate, date, source = github_release(pin, lag, get)
@@ -754,6 +794,11 @@ def check(
             candidate, date, source, newer = node_release(pinned, lag, get)
             if newer:
                 row["note"] = "newer major lines: " + ", ".join(newer)
+        elif pin == "PYTHON_VERSION":
+            uv = parse_pins()["UV_VERSION"]
+            candidate, date, source, newer = python_release(pinned, uv, lag, get)
+            if newer:
+                row["note"] = "newer minor lines: " + ", ".join(newer)
         row.update(candidate=candidate, date=date, source=source)
         pinned_key = version_key(pinned)
         candidate_key = version_key(candidate)

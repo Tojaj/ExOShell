@@ -161,18 +161,18 @@ separately configured sandbox policy when installation inside a sandbox is neede
 ## Container registries
 
 The GHCR, Docker Hub, Quay, and NVCR profiles allow public image metadata, manifests,
-and layer downloads through `skopeo`, `oras`, `curl`, Python tools, and agents.
+and layer downloads through `oras`, `curl`, Python tools, and agents.
 They require no login and do not configure private-image authentication.
 These grants apply to requests inside the sandbox; host and gateway image pulls
 use their own network access. Docker Hub's anonymous pull limits still apply.
 
-With the Docker Hub instance attached, use Skopeo to inspect a public image or
+With the Docker Hub instance attached, use ORAS to inspect a public image or
 copy its layers to a writable local OCI layout:
 
 ```bash
 # inside the sandbox
-skopeo inspect docker://docker.io/library/alpine:latest
-skopeo copy docker://docker.io/library/alpine:latest oci:/tmp/alpine-smoke:latest
+oras manifest fetch docker.io/library/alpine:latest
+oras copy docker.io/library/alpine:latest --to-oci-layout /tmp/alpine-smoke:latest
 ```
 
 ## Private mirrors and enterprise registries

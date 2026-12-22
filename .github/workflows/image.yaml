@@ -124,7 +124,8 @@ jobs:
         # Reports only: a finding must not hold back a rebuild that fixes others (ADR-0082).
         run: |
           cd "$RUNNER_TEMP"
-          ./grype "oci-archive:image.tar" --quiet --only-fixed \
+          # kubectl is a hard link to oc, so scanning it would list every finding twice.
+          ./grype "oci-archive:image.tar" --quiet --only-fixed --exclude /usr/bin/kubectl \
             --output sarif=grype.sarif --output json=grype.json
           jq --raw-output '
             [.matches[] | {s: .vulnerability.severity, id: .vulnerability.id, p: .artifact.name,
@@ -135,12 +136,23 @@ jobs:
               ([$all | unique[] | select(.s == "Critical" or .s == "High")] | .[:300][]
                 | "| \(.s) | \(.id) | \(.p) | \(.v) | \(.f) |")
           ' grype.json >> "$GITHUB_STEP_SUMMARY"
+          # Code scanning gets only High and Critical, by the score GitHub labels them with.
+          jq '.runs[] |= (
+            ((.tool.driver.rules // []) | map({key: .id, value: (.properties["security-severity"] | tonumber)})
+              | from_entries) as $score
+            | .results |= map(select($score[.ruleId] >= 7))
+            | ([.results[].ruleId] | unique) as $used
+            | .tool.driver.rules |= ((. // []) | map(select(.id | IN($used[]))))
+            | .results |= map(del(.ruleIndex))
+          )' grype.sarif > code-scanning.sarif
+          jq --raw-output '"\nSent to code scanning: \([.runs[].results[]] | length) High or Critical"' \
+            code-scanning.sarif >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the findings to code scanning
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gzip --stdout "$RUNNER_TEMP/grype.sarif" | base64 --wrap=0 > "$RUNNER_TEMP/sarif.b64"
+          gzip --stdout "$RUNNER_TEMP/code-scanning.sarif" | base64 --wrap=0 > "$RUNNER_TEMP/sarif.b64"
           jq --null-input --rawfile sarif "$RUNNER_TEMP/sarif.b64" \
             '{commit_sha: env.GITHUB_SHA, ref: env.GITHUB_REF, sarif: $sarif, tool_name: "Grype"}' |
             gh api --method POST "repos/$GITHUB_REPOSITORY/code-scanning/sarifs" --input -

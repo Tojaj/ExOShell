@@ -42,6 +42,9 @@ ARG NODE_VERSION=22.24.0
 ARG NODE_SHA256_AMD64=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
 ARG NODE_SHA256_ARM64=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85
 
+ARG NPM_VERSION=11.21.3
+# Installed by uv, so the pinned uv must know this version.
+ARG PYTHON_VERSION=3.14.11
 ARG GWS_VERSION=0.22.5
 ARG CODEX_VERSION=0.179.0
 ARG CLAUDE_VERSION=2.1.352
@@ -52,9 +55,9 @@ ARG OPENCODE_DOUBLE_CTRL_C_VERSION=0.3.2
 ARG GLAB_VERSION=1.140.0
 ARG GLAB_SHA256_AMD64=122d79b077a23cebe169e9fc529b2fb94dcb7591babf9dfd6ece0ef32ef12b3c
 ARG GLAB_SHA256_ARM64=1ba946e3599f9a32ffde4726c11aa9a24e7640ae80c6933a03e754e5600767b5
-ARG OC_VERSION=4.15.59
-ARG OC_SHA256_AMD64=05063b1753dd4537370fec27724a413cfac56dce96da08ef8e88e2f58294bb21
-ARG OC_SHA256_ARM64=baa3652d07c00e17565a41ca6223494941b0ec13a24cd2fc4c7542ab304b33d0
+ARG OC_VERSION=4.22.26
+ARG OC_SHA256_AMD64=17f68cfa20abf80773f1a911afef24436bb994c51fb9dbc6c71fb13a1a5d58f3
+ARG OC_SHA256_ARM64=47b82575d652d880bdb9c19fa8d2d5d577a21af63aa2f5f13e95583d63ea5fe8
 ARG ORAS_VERSION=1.5.0
 ARG ORAS_SHA256_AMD64=a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
 ARG ORAS_SHA256_ARM64=26a0cc897d9237b828c997b767d096798cdb46184183e20765d623edaf3eba95
@@ -78,9 +81,10 @@ ENV DEBIAN_FRONTEND=noninteractive
 # direct downloads). xz-utils deliberately dropped (retired base had it, new flow
 # uses .tar.gz only). Deliberately WITHOUT iproute2/iptables/nftables/net-tools —
 # obsolete per v0.1.6 #3967. dnsutils/traceroute only if wanted; default: omit.
-# Search, JSON and registry tools (fd, jq, rg, skopeo) share this layer because
+# Search and JSON tools (fd, jq, rg) share this layer because
 # every apt step rewrites the dpkg status file. Debian names the fd binary fdfind,
-# so add the customary fd command.
+# so add the customary fd command. No skopeo: Ubuntu rarely rebuilds it with a
+# fixed Go, and oras covers registry reads (ADR-0082).
 # Build toolchain (build-essential/gcc/make), nano/vim-tiny, tzdata deliberately
 # dropped (retired base had them, final image installs prebuilt bins only).
 RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldconfig \
@@ -94,7 +98,6 @@ RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldco
         openssh-client \
         openssh-sftp-server \
         ripgrep \
-        skopeo \
     && ln -sfn /usr/bin/fdfind /usr/local/bin/fd
 
 # 2. Users: sandbox ONLY (no supervisor user — supervisor runs outside the
@@ -134,7 +137,8 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
         --exclude="$root/include" --exclude="$root/CHANGELOG.md" --exclude="$root/README.md"; \
     rm -rf "$tmp"; \
     node --version | grep -F "${NODE_VERSION}"; \
-    npm install -g "npm@11.11.0"
+    npm install -g "npm@${NPM_VERSION}"; \
+    npm --version | grep -Fx "${NPM_VERSION}"
 
 # 4. gh via immutable .deb from cli/cli releases — NEW PIN (retired = 2.93.0).
 # Apt repo rejected: it tracks latest only, "gh=2.93.0*" 404s after next release.
@@ -152,7 +156,7 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     apt-get update && apt-get install -y --no-install-recommends "$tmp/gh.deb"; \
     gh --version | grep -F "${GH_VERSION}"
 
-# 5. uv + Python 3.14.3 + seeded venv + shell init + skills skeleton
+# 5. uv + Python + seeded venv + shell init + skills skeleton
 # (replaces what community base provided: /sandbox/.venv, .bashrc/.profile,
 # UV_PYTHON_INSTALL_DIR, /sandbox/.agents/skills, /sandbox/.claude/skills).
 # --system skips the venv, so the python links keep working if a user deletes it.
@@ -163,9 +167,9 @@ ENV UV_PYTHON_INSTALL_DIR=/sandbox/.uv/python \
     PATH="/sandbox/.venv/bin:/usr/local/bin:/usr/bin:/bin"
 RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     set -eux; \
-    uv python install 3.14.3; \
+    uv python install "${PYTHON_VERSION}"; \
     uv venv --seed /sandbox/.venv; \
-    UV_PYTHON="$(uv python find --system --managed-python 3.14.3)"; \
+    UV_PYTHON="$(uv python find --system --managed-python "${PYTHON_VERSION}")"; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python3; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python; \
     chown -R sandbox:sandbox /sandbox/.venv /sandbox/.uv; \

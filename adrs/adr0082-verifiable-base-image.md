@@ -43,9 +43,11 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
   SHA-256, like the other tools. `check_versions.py --set` reads it from Anthropic's
   release manifest.
 - The image workflow will scan each build with Grype, installed from a release archive
-  with a pinned checksum. It lists vulnerabilities that have a fix in the run summary and,
-  for `main`, under code scanning. It does not block publishing: a finding must not hold
-  back a rebuild that fixes other packages.
+  with a pinned checksum. The run summary counts all vulnerabilities that have a fix. For
+  `main`, those rated High or Critical also go to code scanning; the first scan listed 563
+  alerts there, too many to act on. `kubectl` is skipped because it is a hard link to
+  `oc`. The scan does not block publishing: a finding must not hold back a rebuild that
+  fixes other packages.
 
 ## Consequences
 
@@ -61,6 +63,12 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
 - Someone who can change `main` can still publish an attested image. Attestation proves
   where an image was built, not that its content is good.
 - Indirect npm and Python dependencies in the image are still resolved at build time.
+- The image no longer includes `skopeo`. Ubuntu packages it in `universe`, last rebuilt it
+  in July 2025, and it brought in unused container network plugins. Together they caused
+  many of the alerts. `oras` covers registry reads, but not other image formats. The
+  registry providers still allow `skopeo`, for users who add it to a derived image.
+- Some findings stay until upstream acts. For example, npm must update the packages it
+  bundles.
 - Nothing updates the Grype pin on its own. The `bump-exoshell-base-versions` skill
   reports new releases and updates the version and checksum together.
 
