@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import os
+import socket
 import stat
 import tempfile
 import textwrap
@@ -116,9 +117,24 @@ class DoctorTests(unittest.TestCase):
         floor = mock.patch.object(compat, "MIN_PYTHON", (3, 0))
         floor.start()
         self.addCleanup(floor.stop)
+        # Never probe the sockets or gateway config of the host running tests.
+        server = socket.socket(socket.AF_UNIX)
+        self.addCleanup(server.close)
+        server.bind(str(self.root / "podman.sock"))
+        server.listen(8)
+        isolated = mock.patch.dict(
+            os.environ,
+            {
+                "OPENSHELL_PODMAN_SOCKET": str(self.root / "podman.sock"),
+                "XDG_CONFIG_HOME": str(self.root / "config"),
+            },
+        )
+        isolated.start()
+        self.addCleanup(isolated.stop)
+        os.environ.pop("OPENSHELL_GATEWAY_CONFIG", None)
+        os.environ.pop("OPENSHELL_GATEWAY_CONFIG_DIR", None)
         # Do not read the configuration of whoever runs the tests.
         for patch in (
-            mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.root / "xdg")}),
             mock.patch.object(Path, "cwd", return_value=self.root),
             mock.patch.object(launcher, "SYSTEM_CONFIG_FILE", self.root / "none"),
         ):
@@ -192,6 +208,32 @@ class DoctorTests(unittest.TestCase):
         status, out = self.run_doctor()
         self.assertEqual(status, 0)
         self.assertIn("[warn] configured image", out)
+
+    def test_configured_socket_that_is_missing_fails(self) -> None:
+        config = self.root / "gateway.toml"
+        missing = self.root / "gone.sock"
+        config.write_text(f'[openshell.drivers.podman]\nsocket_path = "{missing}"\n')
+        with mock.patch.dict(os.environ, {"OPENSHELL_GATEWAY_CONFIG": str(config)}):
+            os.environ.pop("OPENSHELL_PODMAN_SOCKET")
+            status, out = self.run_doctor()
+        self.assertEqual(status, 1)
+        self.assertIn("[FAIL] podman socket", out)
+        self.assertIn(str(missing), out)
+
+    def test_missing_default_socket_names_the_systemd_unit(self) -> None:
+        missing = self.root / "gone.sock"
+        config = self.root / "gateway.toml"
+        config.write_text("[openshell]\nversion = 2\n")
+        with mock.patch.object(doctor, "_default_sockets", return_value=[missing]):
+            os.environ.pop("OPENSHELL_PODMAN_SOCKET")
+            status, out = self.run_doctor()
+            self.assertEqual(status, 0)
+            self.assertIn("[warn] podman socket", out)
+            with mock.patch.dict(os.environ, {"OPENSHELL_GATEWAY_CONFIG": str(config)}):
+                status, out = self.run_doctor()
+        self.assertEqual(status, 1)
+        self.assertIn("[FAIL] podman socket", out)
+        self.assertIn("systemctl --user enable --now podman.socket", out)
 
     def test_other_openshell_version_warns(self) -> None:
         status, out = self.run_doctor(openshell="0.1.5")
