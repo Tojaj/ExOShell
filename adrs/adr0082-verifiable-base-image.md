@@ -48,6 +48,8 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
   alerts there, too many to act on. `kubectl` is skipped because it is a hard link to
   `oc`. The scan does not block publishing: a finding must not hold back a rebuild that
   fixes other packages.
+- Each image build will upgrade the packages of the Ubuntu base image, so that security
+  fixes arrive with the daily build instead of the next `BASE_IMAGE` bump.
 
 ## Consequences
 
@@ -67,6 +69,9 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
   in July 2025, and it brought in unused container network plugins. Together they caused
   many of the alerts. `oras` covers registry reads, but not other image formats. The
   registry providers still allow `skopeo`, for users who add it to a derived image.
+- An Ubuntu fix changes the apt and `gh` layers, about 40 MB of the 675 MB image, for
+  users who then pull it. Upgraded files are stored in addition to those of the base, so
+  bumping `BASE_IMAGE` now and then still keeps the image small.
 - Some findings stay until upstream acts. For example, npm must update the packages it
   bundles.
 - Nothing updates the Grype pin on its own. The `bump-exoshell-base-versions` skill

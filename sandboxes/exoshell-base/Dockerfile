@@ -84,11 +84,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 # every apt step rewrites the dpkg status file. Debian names the fd binary fdfind,
 # so add the customary fd command. No skopeo: Ubuntu rarely rebuilds it with a
 # fixed Go, and oras covers registry reads (ADR-0082). Node 26 needs libatomic1.
+# The upgrade brings Ubuntu's fixes for packages of the base image, which otherwise
+# wait for a new base (ADR-0082). Phased updates reach only a random part of the
+# machines at first, so skip them; security updates are never phased.
 # Build toolchain (build-essential/gcc/make), nano/vim-tiny, tzdata deliberately
 # dropped (retired base had them, final image installs prebuilt bins only).
 RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldconfig \
     --mount=type=tmpfs,target=/var/lib/apt/lists \
-    apt-get update && apt-get install -y --no-install-recommends \
+    apt-get update \
+    && apt-get upgrade -y -o APT::Get::Never-Include-Phased-Updates=true \
+    && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
         fd-find \
