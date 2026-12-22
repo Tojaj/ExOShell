@@ -113,7 +113,8 @@ RUN set -eux; \
 # 5. uv + Python 3.14.3 + seeded venv + shell init + skills skeleton
 # (replaces what community base provided: /sandbox/.venv, .bashrc/.profile,
 # UV_PYTHON_INSTALL_DIR, /sandbox/.agents/skills, /sandbox/.claude/skills).
-COPY --from=uv-source /uv /uvx /usr/local/bin/
+# Set the mode here: a later chmod can store a second copy of uv in its layer.
+COPY --chmod=0755 --from=uv-source /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_INSTALL_DIR=/sandbox/.uv/python \
     VIRTUAL_ENV=/sandbox/.venv \
     PATH="/sandbox/.venv/bin:/usr/local/bin:/usr/bin:/bin"
@@ -254,8 +255,7 @@ RUN HOME=/sandbox /usr/bin/glab skills install glab --global \
     && chown -R sandbox:sandbox /sandbox/.agents /sandbox/.claude
 
 # Policy-path aliases: Landlock matches these exact paths, not $PATH lookups.
-RUN chmod 0755 /usr/local/bin/uv /usr/local/bin/uvx \
-    && ln -sfn /usr/local/bin/uv /usr/bin/uv \
+RUN ln -sfn /usr/local/bin/uv /usr/bin/uv \
     && ln -sfn /usr/local/bin/uvx /usr/bin/uvx \
     && ln -sfn /usr/local/bin/python3 /usr/bin/python3
 
