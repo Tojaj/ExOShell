@@ -35,6 +35,7 @@ MISSING_CLIENT_SKIPS = {
     "test_installed_claude_discovers_skill_through_directory_symlink": {
         "Claude Code is not installed"
     },
+    "test_skopeo.test_skopeo_copies_and_inspects_an_image": {"Not in the base image"},
 }
 
 
@@ -104,7 +105,7 @@ def main() -> int:
     parser.add_argument(
         "--allow-missing-clients",
         action="store_true",
-        help="allow only the five installed-agent tests to skip for missing clients",
+        help="allow only the tests that need the base image or its agent clients to skip",
     )
     parser.epilog = "Extra pytest arguments follow --, for example: -- -k policy -x"
     # Split at the first -- ourselves: argparse handling of -- after positional

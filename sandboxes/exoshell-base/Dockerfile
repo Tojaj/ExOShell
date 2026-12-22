@@ -80,7 +80,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 # obsolete per v0.1.6 #3967. dnsutils/traceroute only if wanted; default: omit.
 # Search, JSON and registry tools (fd, jq, rg, skopeo) share this layer because
 # every apt step rewrites the dpkg status file. Debian names the fd binary fdfind,
-# so add the customary fd command.
+# so add the customary fd command. skopeo pulls in the CNI plugins, which only
+# container engines use; delete them here so they never reach a layer.
 # Build toolchain (build-essential/gcc/make), nano/vim-tiny, tzdata deliberately
 # dropped (retired base had them, final image installs prebuilt bins only).
 RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldconfig \
@@ -95,6 +96,7 @@ RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldco
         openssh-sftp-server \
         ripgrep \
         skopeo \
+    && rm -r /usr/lib/cni \
     && ln -sfn /usr/bin/fdfind /usr/local/bin/fd
 
 # 2. Users: sandbox ONLY (no supervisor user — supervisor runs outside the
@@ -134,7 +136,7 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
         --exclude="$root/include" --exclude="$root/CHANGELOG.md" --exclude="$root/README.md"; \
     rm -rf "$tmp"; \
     node --version | grep -F "${NODE_VERSION}"; \
-    npm install -g "npm@11.11.0"
+    npm install -g "npm@11.21.3"
 
 # 4. gh via immutable .deb from cli/cli releases — NEW PIN (retired = 2.93.0).
 # Apt repo rejected: it tracks latest only, "gh=2.93.0*" 404s after next release.
@@ -152,7 +154,7 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     apt-get update && apt-get install -y --no-install-recommends "$tmp/gh.deb"; \
     gh --version | grep -F "${GH_VERSION}"
 
-# 5. uv + Python 3.14.3 + seeded venv + shell init + skills skeleton
+# 5. uv + Python 3.14.11 + seeded venv + shell init + skills skeleton
 # (replaces what community base provided: /sandbox/.venv, .bashrc/.profile,
 # UV_PYTHON_INSTALL_DIR, /sandbox/.agents/skills, /sandbox/.claude/skills).
 # --system skips the venv, so the python links keep working if a user deletes it.
@@ -163,9 +165,9 @@ ENV UV_PYTHON_INSTALL_DIR=/sandbox/.uv/python \
     PATH="/sandbox/.venv/bin:/usr/local/bin:/usr/bin:/bin"
 RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     set -eux; \
-    uv python install 3.14.3; \
+    uv python install 3.14.11; \
     uv venv --seed /sandbox/.venv; \
-    UV_PYTHON="$(uv python find --system --managed-python 3.14.3)"; \
+    UV_PYTHON="$(uv python find --system --managed-python 3.14.11)"; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python3; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python; \
     chown -R sandbox:sandbox /sandbox/.venv /sandbox/.uv; \
