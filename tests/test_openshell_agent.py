@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -411,20 +412,20 @@ class DiscoveryTests(unittest.TestCase):
         expected = {
             "config": "built-in defaults",
             "agent": "codex",
-            "model": None,
-            "effort": None,
             "image": launcher.DEFAULTS["image"],
-            "providers": ["exoshell-codex"],
+            "host_share": str(self.cwd),
             "policy": None,
+            "providers": ["exoshell-codex"],
             "kubeconfig": None,
+            "skills": [],
             "github_host": None,
             "gitlab_host": None,
             "keep": False,
+            "model": None,
+            "effort": None,
             "no_share": False,
-            "host_share": str(self.cwd),
             "project": str(self.cwd),
             "container_project": "/workspace",
-            "skills": [],
             "instruction_inputs": [],
         }
         for arguments in (("-v",), ("--verbose",), ("-v", "--verbose")):
@@ -432,6 +433,15 @@ class DiscoveryTests(unittest.TestCase):
                 values = self.verbose_values("--no-policy", *arguments)
                 self.assertEqual(values, expected)
                 self.assertEqual(list(values), list(expected))
+
+    def test_example_configuration_shows_every_key(self) -> None:
+        example = (ROOT / ".exoshell.local.toml.example").read_text()
+        shown = set(re.findall(r"^(?:# )?(\w+) = ", example, re.MULTILINE))
+        self.assertEqual(
+            shown, (launcher.CONFIG.keys() - {"agents"}) | launcher.AGENT_CONFIG.keys()
+        )
+        for agent in launcher.AGENTS:
+            self.assertIn(f"[agents.{agent}]", example)
 
     def test_verbose_selected_discovered_and_explicit_config_paths(self) -> None:
         for path in (self.local, self.user, self.system):
