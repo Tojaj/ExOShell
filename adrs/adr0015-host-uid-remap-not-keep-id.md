@@ -56,6 +56,6 @@ Podman versions.
 
 ## References
 
-- [Local identity layer](../sandboxes/local-user/Dockerfile)
+- Local identity layer: `sandboxes/local-user/Dockerfile` (removed)
 - [ADR-0014](adr0014-portable-launcher-and-image-identity.md)
 - [OpenShell Podman driver `userns`](https://docs.nvidia.com/openshell/reference/gateway-config)

@@ -8,6 +8,9 @@ topics:
 
 # 57. Type-check the Python code with mypy
 
+> Amended by [ADR-0075](adr0075-faster-ci-without-caches.md): mypy runs in the
+> `checks` job instead of a separate `type-check` job.
+
 ## Context
 
 CI had lint (ruff through pre-commit) and tests but no type checking. The

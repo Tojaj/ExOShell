@@ -10,6 +10,11 @@ topics:
 
 # 2. Hide gws OAuth credentials using a provider with request body rewrite
 
+> Amended by [ADR-0031](adr0031-namespaced-provider-identities.md), which renames the
+> `gws-oauth` profile to `exoshell-gws-cli`, and
+> [ADR-0030](adr0030-provider-controlled-agent-integrations.md), which starts GWS
+> setup from the provider credentials.
+
 ## Context
 
 The gws CLI (Google Workspace) requires three secrets for its OAuth2 flow:
@@ -102,7 +107,7 @@ file is written at sandbox startup.
 
 ## References
 
-- [`provider-profiles/provider-gws-oauth.yaml`](../provider-profiles/provider-gws-oauth.yaml) — provider profile
+- [`provider-profiles/provider-gws-cli.yaml`](../provider-profiles/provider-gws-cli.yaml) — provider profile
 - [`bin/exoshell`](../bin/exoshell) — launcher script
 - [`policy.yaml`](../policies/policy.yaml) — portable sandbox policy
 - [ARCHITECTURE.md](../ARCHITECTURE.md) — invariants; [THREAT_MODEL.md](../THREAT_MODEL.md)

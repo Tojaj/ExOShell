@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - launcher
@@ -7,6 +7,10 @@ topics:
 ---
 
 # 61. Provide one `exoshell` command with lazily loaded subcommands
+
+> Amended by [ADR-0068](adr0068-one-providers-group-with-status-as-default.md), which
+> replaces `providers setup`. `bin/exoshell` replaces `run-exoshell-agent.sh` in a
+> checkout.
 
 ## Context
 

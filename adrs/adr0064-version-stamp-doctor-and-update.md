@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - packaging
@@ -7,6 +7,9 @@ topics:
 ---
 
 # 64. Record setup versions and provide `exoshell doctor` and `exoshell update`
+
+> Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md): the
+> image step pulls the published image instead of rebuilding a local one.
 
 ## Context
 

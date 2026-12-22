@@ -9,6 +9,9 @@ topics:
 
 # 38. Import user skills through disposable snapshots
 
+> Amended by [ADR-0076](adr0076-drop-pre-release-compatibility.md): the image
+> capability marker is removed.
+
 ## Context
 
 Users maintain skills in home directories, other collections, and symlinked

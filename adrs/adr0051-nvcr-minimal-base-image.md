@@ -7,6 +7,13 @@ topics:
 
 # 51. Base exoshell-base on stock nvcr minimal image
 
+> Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md)
+> (fixed `sandbox` UID, no local image layer),
+> [ADR-0071](adr0071-opencode-platform-package.md) (OpenCode package),
+> [ADR-0074](adr0074-pin-download-checksums.md) (pinned checksums) and
+> [ADR-0076](adr0076-drop-pre-release-compatibility.md) (no image markers). The base
+> image is now pinned by digest.
+
 ## Context
 
 The primary driver is upstream retirement. `NVIDIA/OpenShell-Community`

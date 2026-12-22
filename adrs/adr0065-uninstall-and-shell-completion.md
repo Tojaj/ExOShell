@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - packaging
@@ -7,6 +7,9 @@ topics:
 ---
 
 # 65. Provide `exoshell uninstall` and built-in shell completion
+
+> Amended by [ADR-0076](adr0076-drop-pre-release-compatibility.md): uninstall no
+> longer removes `exoshell-local` images.
 
 ## Context
 

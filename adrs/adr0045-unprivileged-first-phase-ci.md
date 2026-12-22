@@ -8,6 +8,10 @@ topics:
 
 # 45. Start CI with unprivileged file checks and unit tests
 
+> Amended by [ADR-0055](adr0055-pytest-runner-in-base-image.md) (pytest),
+> [ADR-0056](adr0056-python-3-14-minimum.md) (Python 3.14) and
+> [ADR-0075](adr0075-faster-ci-without-caches.md) (one `checks` job, parallel tests).
+
 ## Context
 
 The project has unit tests and configuration files but no shared local checks

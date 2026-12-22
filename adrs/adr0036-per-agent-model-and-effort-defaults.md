@@ -8,6 +8,9 @@ topics:
 
 # 36. Per-agent Model and Effort Defaults
 
+> Amended by [ADR-0040](adr0040-opencode-v2-migration.md): `opencode run` takes effort
+> as `--model provider/model#variant`, not as a separate option.
+
 ## Context
 
 Disposable sandboxes discard user-level model selections. Selecting a starting

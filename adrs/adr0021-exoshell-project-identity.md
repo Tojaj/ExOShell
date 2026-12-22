@@ -8,6 +8,11 @@ topics:
 
 # 21. Adopt the ExOShell project identity
 
+> Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md),
+> which removes the `exoshell-local` image, and
+> [ADR-0061](adr0061-lazy-modular-command-tree.md): `exoshell agent` replaces
+> `run-exoshell-agent.sh`.
+
 ## Context
 
 The project began as a personal OpenShell configuration and used personal

@@ -11,6 +11,10 @@ topics:
 
 # 9. Declare GitLab /api/graphql in user policy, same pattern as GitHub
 
+> Amended by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md):
+> `exoshell policy apply` replaces `policy-overlays/apply.py` and keeps the GraphQL
+> check per host.
+
 ## Context
 
 We are adding GitLab provider support to the sandbox, following the overlay

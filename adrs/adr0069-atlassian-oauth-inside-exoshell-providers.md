@@ -10,6 +10,9 @@ topics:
 
 # 69. Run the Atlassian OAuth helper inside `exoshell providers`
 
+> Amended by [ADR-0076](adr0076-drop-pre-release-compatibility.md): the old state file
+> is no longer migrated.
+
 ## Context
 
 [ADR-0017](adr0017-atlassian-mcp-oauth-bearer.md) chose a short-lived OAuth 2.1

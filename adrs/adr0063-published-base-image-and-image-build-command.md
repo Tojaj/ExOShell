@@ -51,7 +51,7 @@ the wheel; the base image build context does not.
 
 ## References
 
-- [Command](../src/exoshell/commands/image.py)
+- Command: `src/exoshell/commands/image.py` (removed)
 - [Image names](../src/exoshell/images.py)
-- [Local user image](../sandboxes/local-user/README.md)
+- Local user image: `sandboxes/local-user` (removed)
 - [ADR-0015: host UID remap](adr0015-host-uid-remap-not-keep-id.md)

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - packaging
@@ -8,6 +8,9 @@ topics:
 ---
 
 # 59. Look up data files in layered user, system, and bundled directories
+
+> Amended by [ADR-0066](adr0066-policy-lookup-through-data-directories.md): relative
+> policy paths are now looked up in the data directories too.
 
 ## Context
 

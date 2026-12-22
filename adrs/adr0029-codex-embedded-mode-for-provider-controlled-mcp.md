@@ -9,6 +9,9 @@ topics:
 
 # 29. Accept Codex embedded mode for provider-controlled MCP startup
 
+> [ADR-0030](adr0030-provider-controlled-agent-integrations.md) supersedes ADR-0028
+> and keeps the behavior this decision relies on.
+
 ## Context
 
 Commit `8baf7f4430e8b45b5e0256580da12d1da97ece13` implements ADR-0028 by

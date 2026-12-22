@@ -9,6 +9,12 @@ topics:
 
 # 6. Grant external write access via policy overlays, not baseline policy
 
+> Amended by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md):
+> `exoshell policy apply` replaces `policy-overlays/apply.py`, and `--revert` restores
+> the first policy revision instead of a recorded source file. Known gap: the baseline
+> policy gives Google API hosts full access in audit mode, which logs writes but does
+> not block them.
+
 ## Context
 
 An AI agent running inside an OpenShell sandbox interacts with external services

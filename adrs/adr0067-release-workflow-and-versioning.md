@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - packaging
@@ -9,10 +9,14 @@ topics:
 
 # 67. Tag-driven release workflow and versioning
 
+> Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md): the
+> published image is the default without a local layer, and the `image` job checks its
+> UID and GID.
+
 ## Context
 
 ExOShell is installable as a wheel ([ADR-0060](adr0060-python-package-and-entry-point.md))
-and defaults to the ghcr base image ([ADR-0063](adr0063-image-build-command.md)),
+and defaults to the ghcr base image ([ADR-0063](adr0063-published-base-image-and-image-build-command.md)),
 whose tag is `main` for development versions and `X.Y.Z` for releases. Nothing
 yet publishes a release: no PyPI upload, no `X.Y.Z` or `latest` image tags, no
 GitHub release.

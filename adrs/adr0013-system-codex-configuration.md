@@ -9,6 +9,10 @@ topics:
 
 # 13. Install non-secret Codex defaults as system configuration
 
+> Amended by [ADR-0019](adr0019-sandbox-lifecycle-for-agent-state.md): `CODEX_HOME` is
+> in the container layer, not on tmpfs. The system configuration no longer sets a
+> model.
+
 ## Context
 
 The launcher previously discovered an optional host `config.toml`, mounted it

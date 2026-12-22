@@ -10,6 +10,11 @@ topics:
 
 # 50. Target OpenShell 0.1.12 exclusively
 
+> Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md),
+> which replaces the host-UID image layer, and
+> [ADR-0076](adr0076-drop-pre-release-compatibility.md), which removes the image
+> markers. The OpenShell 0.1.5 guide is also gone.
+
 ## Context
 
 OpenShell moved `NVIDIA/OpenShell` → `ai-openshell/openshell` with install

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - launcher
@@ -8,6 +8,9 @@ topics:
 ---
 
 # 66. Look up a missing relative policy path in the data directories
+
+> Amended by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md): the
+> resolved path is no longer recorded on the sandbox.
 
 ## Context
 

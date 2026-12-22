@@ -9,6 +9,9 @@ topics:
 
 # 3. Enumerate googleapis.com subdomains in audit policy
 
+> Amended by [ADR-0031](adr0031-namespaced-provider-identities.md): the `gws-oauth`
+> profile is now `exoshell-gws-cli`.
+
 ## Context
 
 After deploying the `gws-oauth` provider ([ADR 2](adr0002-gws-credentials-via-provider-body-rewrite.md)),
@@ -100,7 +103,7 @@ this ADR.
 ## References
 
 - [`policy.yaml`](../policies/policy.yaml) — portable sandbox policy (the fix)
-- [`provider-profiles/provider-gws-oauth.yaml`](../provider-profiles/provider-gws-oauth.yaml) — the provider that owns `oauth2.googleapis.com`
+- [`provider-profiles/provider-gws-cli.yaml`](../provider-profiles/provider-gws-cli.yaml) — the provider that owns `oauth2.googleapis.com`
 - [ADR 1](adr0001-graphql-endpoint-declared-once-in-user-policy.md) — path specificity (works for `/graphql`; does not apply to host matching)
 - [ADR 2](adr0002-gws-credentials-via-provider-body-rewrite.md) — gws-oauth provider (corrected re: host specificity)
 - OpenShell source: `crates/openshell-policy/src/ambiguity.rs:88-97` — host overlap detection
