@@ -12,6 +12,9 @@ topics:
 > Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md): the
 > published image is the default without a local layer, and the `image` job checks its
 > UID and GID.
+>
+> Amended by [ADR-0083](adr0083-separate-publishing-jobs.md): building and publishing
+> the image are separate jobs, and the distributions get provenance.
 
 ## Context
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from exoshell import __version__
 
 REGISTRY_IMAGE = "ghcr.io/tojaj/exoshell-base"
+SOURCE_REPOSITORY = "Tojaj/ExOShell"
 CHECKOUT_BASE_IMAGE = "localhost/exoshell-base:latest"
 
 # Fixed `sandbox` identity in the base image (ADR-0070). The gateway maps the
@@ -26,6 +27,14 @@ def base_image_tag(version: str = __version__) -> str:
 
 def base_image(version: str = __version__) -> str:
     return f"{REGISTRY_IMAGE}:{base_image_tag(version)}"
+
+
+def signer(version: str = __version__) -> tuple[str, str]:
+    """The workflow file and Git ref that publish the image of this version."""
+    tag = base_image_tag(version)
+    if tag == "main":
+        return "image.yaml", "refs/heads/main"
+    return "release.yaml", f"refs/tags/v{tag}"
 
 
 def default_image(version: str = __version__) -> str:

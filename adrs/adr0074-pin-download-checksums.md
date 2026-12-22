@@ -8,6 +8,9 @@ topics:
 
 # 74. Pin the checksums of downloaded tools
 
+> Amended by [ADR-0082](adr0082-verifiable-base-image.md): the Claude Code binary is
+> downloaded directly and its checksum is pinned too.
+
 ## Context
 
 The base image downloads seven tools directly from their release pages: Node, `gh`,

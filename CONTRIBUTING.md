@@ -155,7 +155,12 @@ For each release:
 3. Watch the `release` workflow. It checks the tag against the version
    (`scripts/check-release-version.py`), builds and smoke-tests the wheel,
    pushes the `X.Y.Z` and `latest` images, publishes to PyPI, and creates the
-   GitHub release. See [ADR-0067](adrs/adr0067-release-workflow-and-versioning.md).
+   GitHub release. The image and the distributions get build provenance. See
+   [ADR-0067](adrs/adr0067-release-workflow-and-versioning.md) and
+   [ADR-0083](adrs/adr0083-separate-publishing-jobs.md).
+
+The release build uses only tools locked in `requirements-release.txt`. To update one,
+edit `requirements-release.in` and run the command at its top.
 
 A published PyPI version cannot be replaced; fix forward with a new patch
 version.

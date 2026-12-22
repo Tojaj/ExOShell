@@ -804,6 +804,15 @@ def published_checksums(
                 registry, repo, version, token, roundtrip
             )
         }
+    if pin == "CLAUDE_VERSION":
+        platforms = get(f"{CLAUDE_BASE}/{version}/manifest.json")["platforms"]
+        result = {
+            f"{tool}_SHA256_{suffix}": platforms[platform]["checksum"]
+            for suffix, platform in (("AMD64", "linux-x64"), ("ARM64", "linux-arm64"))
+        }
+        if not all(re.fullmatch(r"[0-9a-f]{64}", value) for value in result.values()):
+            raise LookupError(f"no published SHA-256 for Claude Code {version}")
+        return result
     if pin not in CHECKSUMS:
         return {}
     url, *names = CHECKSUMS[pin]
@@ -930,7 +939,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if lint:
                 CI_WORKFLOW.write_text(workflow)
                 PRE_COMMIT_CONFIG.write_text(hooks)
-        except (OSError, LookupError, ValueError) as exc:
+        except (OSError, LookupError, TypeError, ValueError) as exc:
             parser.exit(1, f"nothing changed: {exc}\n")
         print("Updated " + ", ".join(changes) + "; review with git diff")
         return 0
