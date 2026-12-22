@@ -159,29 +159,29 @@ RUN npm install -g --prefix /usr/local "@googleworkspace/cli@${GWS_VERSION}" \
 RUN npm install -g "@openai/codex@${CODEX_VERSION}" \
     && npm cache clean --force
 
-# Overlay OpenCode v2 on the retired community-`base` npm layout (/usr/bin + /usr/lib).
-# Policy matches PATH shims and the npm tree (native ELF is
-# @opencode/cli/bin/opencode.exe, hardlinked from the platform
-# @opencode/cli-linux-<arch> package by the postinstall script; npm also
-# creates an opencode2 shim for the same executable).
-# The v1 package must be removed first: both packages provide an `opencode`
-# bin and npm refuses to overwrite another package's file (EEXIST).
-RUN if npm ls -g --depth=0 opencode-ai >/dev/null 2>&1; then npm rm -g opencode-ai; fi \
-    && npm install -g "@opencode/cli@${OPENCODE_VERSION}" \
-    && npm cache clean --force \
-    && oc_bin="$(command -v opencode)" \
-    && [ -n "$oc_bin" ] \
-    && if [ "$oc_bin" != /usr/local/bin/opencode ]; then ln -sfn "$oc_bin" /usr/local/bin/opencode; fi \
-    && if [ "$oc_bin" != /usr/bin/opencode ]; then ln -sfn "$oc_bin" /usr/bin/opencode; fi \
-    && opencode --version | grep -F "${OPENCODE_VERSION}"
+# OpenCode v2: install only the platform package, not the @opencode/cli wrapper.
+# The wrapper's optional dependencies make npm download four ~270 MB builds
+# (glibc, musl and two baseline variants) and run one of them (ADR-0071). This
+# is the glibc build, which needs AVX2 on x64. Policy matches the resolved ELF
+# through /usr/lib/node_modules/@opencode/**; the links are the PATH shims.
+RUN set -eux; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    case "$arch" in amd64) npm_arch=x64 ;; arm64) npm_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
+    npm install -g "@opencode/cli-linux-${npm_arch}@${OPENCODE_VERSION}"; \
+    npm cache clean --force; \
+    ln -sfn "/usr/lib/node_modules/@opencode/cli-linux-${npm_arch}/bin/opencode" /usr/bin/opencode; \
+    ln -sfn /usr/bin/opencode /usr/local/bin/opencode; \
+    opencode --version | grep -F "${OPENCODE_VERSION}"
 
 # Overlay pinned Claude Code via the native installer (npm is deprecated and
 # would land under /usr/lib/node_modules/@anthropic-ai/**, which profiles omit).
-# Like the retired community `base`, copy the binary to /usr/local/bin/claude.
+# Like the retired community `base`, copy the binary to /usr/local/bin/claude,
+# then drop the installer's own ~320 MB copy, which `sandbox` cannot read.
 # Do not set DISABLE_* until after this RUN — the installer honors them and
 # would keep a stale binary.
 RUN curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_VERSION}" \
     && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
+    && rm -rf /root/.local/bin/claude /root/.local/share/claude \
     && ln -sfn /usr/local/bin/claude /usr/bin/claude \
     && /usr/local/bin/claude --version | grep -F "${CLAUDE_VERSION}"
 
@@ -191,6 +191,8 @@ ENV DISABLE_AUTOUPDATER=1 \
 
 # glab, oc+kubectl, oras, yq, tkn (+ kubectl-tkn plugin). Plain Podman builds
 # do not inject TARGETARCH, so use the native Debian architecture in that case.
+# oc and kubectl are one multi-call binary; a hard link stores it once and keeps
+# /usr/bin/kubectl a real path for policy matching. cmp fails if they diverge.
 RUN set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in \
@@ -206,8 +208,9 @@ RUN set -eux; \
     curl -fsSL "https://mirror.openshift.com/pub/openshift-v4/${oc_dir}/clients/ocp/${OC_VERSION}/openshift-client-linux.tar.gz" \
       -o "$tmp/oc.tar.gz"; \
     tar -xzf "$tmp/oc.tar.gz" -C "$tmp" oc kubectl; \
+    cmp "$tmp/oc" "$tmp/kubectl"; \
     install -m 0755 "$tmp/oc" /usr/bin/oc; \
-    install -m 0755 "$tmp/kubectl" /usr/bin/kubectl; \
+    ln -f /usr/bin/oc /usr/bin/kubectl; \
     ln -sfn /usr/bin/kubectl /usr/local/bin/kubectl; \
     curl -fsSL "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_${goarch}.tar.gz" \
       -o "$tmp/oras.tar.gz"; \

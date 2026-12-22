@@ -16,6 +16,9 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- The base image stores OpenCode, Claude Code and `oc`/`kubectl` once each
+  instead of keeping unused copies, for a much smaller download. OpenCode comes
+  from its npm platform package, so the `opencode2` alias is gone (ADR-0071).
 - Integration guides lead with `exoshell providers add <id>` and keep the raw
   `openshell provider` commands as the manual equivalent.
 - Provider commands share one core in `exoshell.providers` (OpenShell gateway,
