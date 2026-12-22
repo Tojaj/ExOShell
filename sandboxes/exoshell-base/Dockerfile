@@ -11,6 +11,13 @@
 # OpenShell 0.1.0 `--from` accepts a built image reference, not a build directory.
 #
 # Pin ARG versions (agent CLIs and extra tools). Bump and rebuild to upgrade.
+#
+# Layers are reproducible (ADR-0072): scripts/build-base-image.sh fixes file
+# timestamps, so a step that produces the same files yields the same layer and
+# users download only layers that changed. Every step that runs a package manager
+# or a CLI therefore mounts tmpfs over the paths that collect logs and caches
+# (/root, /tmp, and for apt /var/log, the ldconfig cache and the package lists).
+# Never write a timestamp, random ID or cache into any other path.
 
 ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:noble-20261120.1@sha256:83f1b064a50512287718d82b40a56aa22f8bf79d3031aa966cc82ae863bfa01d
 ARG UV_VERSION=0.14.0
@@ -51,15 +58,24 @@ ENV DEBIAN_FRONTEND=noninteractive
 # direct downloads). xz-utils deliberately dropped (retired base had it, new flow
 # uses .tar.gz only). Deliberately WITHOUT iproute2/iptables/nftables/net-tools —
 # obsolete per v0.1.6 #3967. dnsutils/traceroute only if wanted; default: omit.
+# Search, JSON and registry tools (fd, jq, rg, skopeo) share this layer because
+# every apt step rewrites the dpkg status file. Debian names the fd binary fdfind,
+# so add the customary fd command.
 # Build toolchain (build-essential/gcc/make), nano/vim-tiny, tzdata deliberately
 # dropped (retired base had them, final image installs prebuilt bins only).
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldconfig \
+    --mount=type=tmpfs,target=/var/lib/apt/lists \
+    apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
+        fd-find \
         git \
+        jq \
         openssh-client \
         openssh-sftp-server \
-    && rm -rf /var/lib/apt/lists/*
+        ripgrep \
+        skopeo \
+    && ln -sfn /usr/bin/fdfind /usr/local/bin/fd
 
 # 2. Users: sandbox ONLY (no supervisor user — supervisor runs outside the
 # workload since v0.1.11 driver split). The UID/GID are fixed so a gateway
@@ -86,7 +102,8 @@ LABEL exoshell.sandbox-uid="${SANDBOX_UID}" \
 # provider-npm-registry.yaml:28-32). /usr/local would break enforcement and move
 # global installs to /usr/local/lib. .tar.gz avoids xz (absent in nvcr).
 # C headers are skipped (the image has no compiler), as are the top-level docs.
-RUN set -eux; \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
     tmp=$(mktemp -d); \
@@ -96,18 +113,21 @@ RUN set -eux; \
         --exclude="$root/include" --exclude="$root/CHANGELOG.md" --exclude="$root/README.md"; \
     rm -rf "$tmp"; \
     node --version | grep -F "${NODE_VERSION}"; \
-    npm install -g "npm@11.11.0" && npm cache clean --force
+    npm install -g "npm@11.11.0"
 
 # 4. gh via immutable .deb from cli/cli releases — NEW PIN (retired = 2.93.0).
 # Apt repo rejected: it tracks latest only, "gh=2.93.0*" 404s after next release.
 # .deb installs to /usr/bin/gh, matching retired (/usr/bin/gh only, no
 # /usr/local/bin/gh) and policy/provider (/usr/bin/gh). No new symlink.
-RUN set -eux; \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldconfig \
+    --mount=type=tmpfs,target=/var/lib/apt/lists \
+    set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in amd64) deb_arch=amd64 ;; arm64) deb_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
     tmp=$(mktemp -d); \
     curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${deb_arch}.deb" -o "$tmp/gh.deb"; \
-    apt-get update && apt-get install -y --no-install-recommends "$tmp/gh.deb" && rm -rf /var/lib/apt/lists/* "$tmp"; \
+    apt-get update && apt-get install -y --no-install-recommends "$tmp/gh.deb"; \
     gh --version | grep -F "${GH_VERSION}"
 
 # 5. uv + Python 3.14.3 + seeded venv + shell init + skills skeleton
@@ -118,10 +138,10 @@ COPY --chmod=0755 --from=uv-source /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_INSTALL_DIR=/sandbox/.uv/python \
     VIRTUAL_ENV=/sandbox/.venv \
     PATH="/sandbox/.venv/bin:/usr/local/bin:/usr/bin:/bin"
-RUN set -eux; \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    set -eux; \
     uv python install 3.14.3; \
     uv venv --seed /sandbox/.venv; \
-    uv cache clean; \
     UV_PYTHON="$(uv python find 3.14.3)"; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python3; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python; \
@@ -131,22 +151,12 @@ RUN set -eux; \
     chown sandbox:sandbox /sandbox/.bashrc /sandbox/.profile; \
     install -d -o sandbox -g sandbox /sandbox/.agents/skills /sandbox/.claude/skills
 
-# Search, JSON, and registry tools via apt. Debian names the fd binary fdfind,
-# so add the customary fd command.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        fd-find \
-        jq \
-        ripgrep \
-        skopeo \
-    && rm -rf /var/lib/apt/lists/* \
-    && ln -sfn /usr/bin/fdfind /usr/local/bin/fd
-
 # ast-grep provides structural code search and rewriting. Its `sg` alias
 # conflicts with the system's /usr/bin/sg, so install under a separate prefix
 # and expose only the unambiguous command on PATH.
-RUN npm install -g --prefix /opt/ast-grep "@ast-grep/cli@${AST_GREP_VERSION}" \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    npm install -g --prefix /opt/ast-grep "@ast-grep/cli@${AST_GREP_VERSION}" \
     && ln -s /opt/ast-grep/bin/ast-grep /usr/local/bin/ast-grep \
-    && npm cache clean --force \
     && ast-grep --version | grep -F "${AST_GREP_VERSION}"
 
 # gws must stay at the policy path /usr/local/bin/gws +
@@ -154,25 +164,25 @@ RUN npm install -g --prefix /opt/ast-grep "@ast-grep/cli@${AST_GREP_VERSION}" \
 # provider-gws-cli.yaml:58-60): install with an explicit /usr/local prefix even
 # though node/npm themselves live in /usr (prefix /usr would land gws in
 # /usr/bin + /usr/lib, which policy does not allow).
-RUN npm install -g --prefix /usr/local "@googleworkspace/cli@${GWS_VERSION}" \
-    && npm cache clean --force
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    npm install -g --prefix /usr/local "@googleworkspace/cli@${GWS_VERSION}"
 
 # Overlay newer Codex on the retired community-`base` npm layout (/usr/bin + /usr/lib).
 # The `exoshell-codex-cli` profile allows /usr/bin/codex, /usr/local/bin/codex, and
 # /usr/lib/node_modules/@openai/** (resolved exe path, not the PATH shim).
-RUN npm install -g "@openai/codex@${CODEX_VERSION}" \
-    && npm cache clean --force
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    npm install -g "@openai/codex@${CODEX_VERSION}"
 
 # OpenCode v2: install only the platform package, not the @opencode/cli wrapper.
 # The wrapper's optional dependencies make npm download four ~270 MB builds
 # (glibc, musl and two baseline variants) and run one of them (ADR-0071). This
 # is the glibc build, which needs AVX2 on x64. Policy matches the resolved ELF
 # through /usr/lib/node_modules/@opencode/**; the links are the PATH shims.
-RUN set -eux; \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in amd64) npm_arch=x64 ;; arm64) npm_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
     npm install -g "@opencode/cli-linux-${npm_arch}@${OPENCODE_VERSION}"; \
-    npm cache clean --force; \
     ln -sfn "/usr/lib/node_modules/@opencode/cli-linux-${npm_arch}/bin/opencode" /usr/bin/opencode; \
     ln -sfn /usr/bin/opencode /usr/local/bin/opencode; \
     opencode --version | grep -F "${OPENCODE_VERSION}"
@@ -180,12 +190,12 @@ RUN set -eux; \
 # Overlay pinned Claude Code via the native installer (npm is deprecated and
 # would land under /usr/lib/node_modules/@anthropic-ai/**, which profiles omit).
 # Like the retired community `base`, copy the binary to /usr/local/bin/claude,
-# then drop the installer's own ~320 MB copy, which `sandbox` cannot read.
+# the installer's own ~320 MB copy stays in the /root tmpfs and out of the layer.
 # Do not set DISABLE_* until after this RUN — the installer honors them and
 # would keep a stale binary.
-RUN curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_VERSION}" \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_VERSION}" \
     && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
-    && rm -rf /root/.local/bin/claude /root/.local/share/claude \
     && ln -sfn /usr/local/bin/claude /usr/bin/claude \
     && /usr/local/bin/claude --version | grep -F "${CLAUDE_VERSION}"
 
@@ -197,7 +207,8 @@ ENV DISABLE_AUTOUPDATER=1 \
 # do not inject TARGETARCH, so use the native Debian architecture in that case.
 # oc and kubectl are one multi-call binary; a hard link stores it once and keeps
 # /usr/bin/kubectl a real path for policy matching. cmp fails if they diverge.
-RUN set -eux; \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in \
       amd64) goarch=amd64; xarch=x86_64; oc_dir=x86_64 ;; \
@@ -235,8 +246,10 @@ RUN set -eux; \
 
 # pre-commit, pytest and mypy into the image-wide venv (on PATH as /sandbox/.venv/bin)
 # so agents can run repository hooks, tests and type checks without PyPI access.
-# RUN as root, so restore sandbox ownership afterwards.
-RUN uv pip install --python /sandbox/.venv/bin/python \
+# RUN as root, so restore sandbox ownership afterwards, touching only new files:
+# a blanket chown can copy unchanged files into this layer.
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    uv pip install --python /sandbox/.venv/bin/python \
         "pre-commit==${PRE_COMMIT_VERSION}" "pytest==${PYTEST_VERSION}" \
         "mypy==${MYPY_VERSION}" "types-PyYAML==${TYPES_PYYAML_VERSION}" \
     && ln -sfn /sandbox/.venv/bin/pre-commit /usr/local/bin/pre-commit \
@@ -245,13 +258,14 @@ RUN uv pip install --python /sandbox/.venv/bin/python \
     && ln -sfn /sandbox/.venv/bin/pytest /usr/bin/pytest \
     && ln -sfn /sandbox/.venv/bin/mypy /usr/local/bin/mypy \
     && ln -sfn /sandbox/.venv/bin/mypy /usr/bin/mypy \
-    && uv cache clean \
-    && chown -R sandbox:sandbox /sandbox/.venv
+    && find /sandbox/.venv ! -user sandbox -exec chown -h sandbox:sandbox {} +
 
 # Install the upstream skill from this exact pinned glab binary. The companion
 # skills document ExOShell's provider and policy behavior without forking it.
-# RUN as root, so restore sandbox ownership afterwards.
-RUN HOME=/sandbox /usr/bin/glab skills install glab --global \
+# RUN as root, so restore sandbox ownership afterwards. glab also writes a config
+# file with the current time, which goes to the discarded /tmp.
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    HOME=/sandbox GLAB_CONFIG_DIR=/tmp/glab /usr/bin/glab skills install glab --global \
     && chown -R sandbox:sandbox /sandbox/.agents /sandbox/.claude
 
 # Policy-path aliases: Landlock matches these exact paths, not $PATH lookups.
@@ -290,7 +304,8 @@ RUN install -d -m 0755 /etc/codex /etc/exoshell /etc/exoshell/instructions /usr/
 COPY --chmod=0644 codex.config.toml /etc/codex/config.toml
 COPY --chmod=0644 agent-instructions/ /etc/exoshell/instructions/
 COPY --chmod=0644 render-agent-instructions.py /usr/local/lib/exoshell/render-agent-instructions.py
-RUN python3 /usr/local/lib/exoshell/render-agent-instructions.py
+# -B: bytecode files embed timestamps.
+RUN python3 -B /usr/local/lib/exoshell/render-agent-instructions.py
 COPY --chmod=0755 exoshell-agent /usr/local/bin/exoshell-agent
 RUN touch /etc/exoshell/skills-import-v1 /etc/exoshell/instructions-import-v1
 # Global defaults keep the image-pinned OpenCode version from updating while
@@ -303,14 +318,14 @@ COPY --chown=sandbox:sandbox --chmod=0644 cli.json /sandbox/.config/opencode/cli
 # "plugins" npm spec in cli.json re-resolves hundreds of registry packages
 # and stalls on "Loading plugins…". Upstream defaults apply (no config entry
 # needed; ~/.config/opencode/plugins/ is auto-discovered).
-RUN set -eux; \
+RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
+    set -eux; \
     tmp=$(mktemp -d); \
     npm pack "opencode-v2-double-ctrl-c@${OPENCODE_DOUBLE_CTRL_C_VERSION}" --pack-destination "$tmp" >/dev/null; \
     rm -rf /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c; \
     mkdir -p /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c; \
     tar -xzf "$tmp"/opencode-v2-double-ctrl-c-*.tgz -C /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c --strip-components=1; \
     rm -rf "$tmp"; \
-    npm cache clean --force; \
     chown -R sandbox:sandbox /sandbox/.config/opencode/plugins; \
     test -f /sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c/package.json; \
     node -p "require('/sandbox/.config/opencode/plugins/opencode-v2-double-ctrl-c/package.json').version" | grep -F "${OPENCODE_DOUBLE_CTRL_C_VERSION}"
