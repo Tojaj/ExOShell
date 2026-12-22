@@ -16,6 +16,8 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- Published base images use zstd-compressed layers, which are about 15% smaller and
+  unpack faster (ADR-0073). Pulling them with Docker needs version 23.0 or newer.
 - Published base images have reproducible layers, so `exoshell image pull` downloads
   only the tools and packages that changed (ADR-0072). The image's creation date is
   now a fixed value; the `org.opencontainers.image.revision` label names the commit.
