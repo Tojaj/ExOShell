@@ -111,9 +111,9 @@ host user onto the image's `sandbox` account, so files you and the sandbox
 create in the project belong to you. The gateway also pulls the image on first
 launch if you skip this.
 
-With the [GitHub CLI](https://cli.github.com/) installed and signed in, the command also
-checks that this project's workflow built the image. Without it you get a warning and
-the image is not checked. If the registry package is not public, run
+With the [GitHub CLI](https://cli.github.com/) installed, the command also checks that
+this project's workflow built the image. This needs no GitHub login. Without `gh` you
+get a warning, and `--no-verify` skips the check. If the registry package is not public, run
 `podman login ghcr.io` first. `exoshell doctor` checks the image and, when the
 gateway configuration is on this host, its `userns` setting.
 

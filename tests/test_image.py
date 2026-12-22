@@ -3,7 +3,10 @@ from __future__ import annotations
 import io
 import subprocess
 import unittest
+import urllib.error
+from email.message import Message
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from exoshell import images, launcher, state
@@ -38,7 +41,7 @@ class PullTests(unittest.TestCase):
             mock.patch.object(
                 image_pull, "podman", side_effect=lambda a: calls.append(a) or status
             ),
-            mock.patch.object(image_pull, "verify_default_image", return_value=True),
+            mock.patch.object(image_pull, "check_default_image", return_value=True),
         ):
             self.assertEqual(image_pull.main(list(arguments)), status)
         return calls
@@ -56,67 +59,101 @@ class PullTests(unittest.TestCase):
 class ProvenanceTests(unittest.TestCase):
     DIGEST = "sha256:" + "a" * 64
 
-    def verify(
-        self, gh: int | Exception, digest: str = DIGEST
-    ) -> tuple[bool, list[list[str]], str]:
-        calls: list[list[str]] = []
+    def check(
+        self,
+        *arguments: str,
+        gh: int = 0,
+        digest: str = DIGEST,
+        reply: bytes | Exception = b'{"attestations": [{"bundle": {"n": 1}}]}',
+        installed: bool = True,
+    ) -> tuple[int, str]:
+        """Run the command with fake tools; return its status and stderr."""
+        self.gh_command: list[str] = []
+        self.bundles = ""
 
         def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(command)
             if command[0] == "podman":
                 return subprocess.CompletedProcess(command, 0, digest + "\n", "")
-            if isinstance(gh, Exception):
-                raise gh
+            self.gh_command = command
+            option = next(item for item in command if item.startswith("--bundle="))
+            self.bundles = Path(option.removeprefix("--bundle=")).read_text()
             return subprocess.CompletedProcess(command, gh, "", "gh message")
 
+        answer = reply if isinstance(reply, Exception) else [io.BytesIO(reply)]
         with (
+            mock.patch.object(image_pull, "podman", return_value=0),
             mock.patch.object(image_pull.subprocess, "run", side_effect=run),
+            mock.patch.object(
+                image_pull.shutil, "which", return_value="gh" if installed else None
+            ),
+            mock.patch.object(
+                image_pull.urllib.request, "urlopen", side_effect=answer
+            ) as self.urlopen,
+            mock.patch.object(state, "record") as record,
             mock.patch("sys.stdout", new=io.StringIO()),
             mock.patch("sys.stderr", new=io.StringIO()) as stderr,
         ):
-            return image_pull.verify_default_image(), calls, stderr.getvalue()
+            status = image_pull.main(list(arguments))
+        self.assertEqual(record.called, status == 0)
+        return status, stderr.getvalue()
 
     def test_checks_the_pulled_digest_against_workflow_and_ref(self) -> None:
         for version, workflow, ref in (
             ("0.0.0.dev0", "image.yaml", "refs/heads/main"),
             ("1.2.3", "release.yaml", "refs/tags/v1.2.3"),
         ):
+            signer = images.signer(version)
             with (
                 self.subTest(version=version),
-                mock.patch.object(
-                    images, "signer", return_value=images.signer(version)
-                ),
+                mock.patch.object(images, "signer", return_value=signer),
             ):
-                passed, calls, _ = self.verify(0)
-                self.assertTrue(passed)
-                self.assertIn(f"oci://{images.REGISTRY_IMAGE}@{self.DIGEST}", calls[1])
-                self.assertIn(f"--source-ref={ref}", calls[1])
+                self.assertEqual(self.check(), (0, ""))
+                self.assertIn(
+                    f"oci://{images.REGISTRY_IMAGE}@{self.DIGEST}", self.gh_command
+                )
+                self.assertIn(f"--source-ref={ref}", self.gh_command)
                 self.assertIn(
                     f"--signer-workflow=Tojaj/ExOShell/.github/workflows/{workflow}",
-                    calls[1],
+                    self.gh_command,
                 )
+                self.assertEqual(self.bundles, '{"n": 1}\n')
 
-    def test_a_failed_check_is_an_error(self) -> None:
-        passed, _, stderr = self.verify(1)
-        self.assertFalse(passed)
-        self.assertIn("gh message", stderr)
-        self.assertFalse(self.verify(0, digest="")[0])
+    def test_the_bundles_are_requested_without_a_login(self) -> None:
+        self.check()
+        request = self.urlopen.call_args.args[0]
+        self.assertTrue(request.full_url.endswith(f"/attestations/{self.DIGEST}"))
+        self.assertFalse(request.has_header("Authorization"))
 
-    def test_missing_or_signed_out_gh_only_warns(self) -> None:
-        for gh in (FileNotFoundError(), image_pull.GH_NOT_SIGNED_IN):
-            with self.subTest(gh=gh):
-                passed, _, stderr = self.verify(gh)
-                self.assertTrue(passed)
-                self.assertIn("warning", stderr)
+    def test_failures_name_the_cause_and_the_way_out(self) -> None:
+        def http(code: int) -> Exception:
+            return urllib.error.HTTPError("u", code, "reason", Message(), None)
 
-    def test_an_unverified_image_fails_the_pull(self) -> None:
-        with (
-            mock.patch.object(image_pull, "podman", return_value=0),
-            mock.patch.object(image_pull, "verify_default_image", return_value=False),
-            mock.patch.object(state, "record") as record,
-        ):
-            self.assertEqual(image_pull.main([]), 1)
-        record.assert_not_called()
+        cases: tuple[tuple[dict[str, Any], str], ...] = (
+            ({"gh": 1}, "gh reported: gh message"),
+            ({"digest": ""}, "Podman did not report"),
+            ({"reply": b'{"attestations": []}'}, "no build record"),
+            ({"reply": http(404)}, "no build record"),
+            ({"reply": http(403)}, "GitHub answered HTTP Error 403"),
+            ({"reply": urllib.error.URLError("offline")}, "cannot reach GitHub"),
+            ({"reply": b'{"attestations": [{}]}'}, "unknown format"),
+            ({"reply": b"<html>"}, "unknown format"),
+        )
+        for options, cause in cases:
+            with self.subTest(cause=cause):
+                status, stderr = self.check(**options)
+                self.assertEqual(status, 1)
+                self.assertIn(cause, stderr)
+                self.assertIn("--no-verify", stderr)
+
+    def test_missing_gh_only_warns(self) -> None:
+        status, stderr = self.check(installed=False)
+        self.assertEqual(status, 0)
+        self.assertIn("gh) is not installed", stderr)
+        self.urlopen.assert_not_called()
+
+    def test_no_verify_skips_the_check_silently(self) -> None:
+        self.assertEqual(self.check("--no-verify", gh=1), (0, ""))
+        self.urlopen.assert_not_called()
 
     def test_the_named_workflows_attest_the_image(self) -> None:
         for version in ("0.0.0.dev0", "1.2.3"):

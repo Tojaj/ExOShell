@@ -52,7 +52,7 @@ malicious images or policies the user chose to use.
 | Sandbox to host process | Rootless Podman; a bind-mount admission opt-out is documented and requires trusting gateway users (ADR-0025). |
 | Session to session | Agent state is discarded on exit by default (`--no-keep`). |
 | Config to launcher | See "Untrusted launcher configuration". |
-| Publisher to user | Published images and release files have build provenance; `exoshell image pull` checks it when `gh` is signed in (ADR-0082). Tools in the image are pinned by version, and direct downloads by checksum (ADR-0074). |
+| Publisher to user | Published images and release files have build provenance; `exoshell image pull` checks it when `gh` is installed (ADR-0082). Tools in the image are pinned by version, and direct downloads by checksum (ADR-0074). |
 
 ## Untrusted launcher configuration
 
@@ -93,7 +93,7 @@ between the check and the copy.
 | Agent modifies project files to attack the host later | Not prevented. Git hooks, CI files, build scripts, `.envrc`, and editor tasks run on the host when you use them. Review diffs before running them. |
 | Hostile config selects a broad share, weak policy, or host-file import | Mitigated by the trust step; see above. |
 | Agent plants a link to pull a host file into the next sandbox | Mitigated for skills and instructions in the current share (ADR-0081). |
-| Someone replaces the published image | Detected by `exoshell image pull` when `gh` is signed in. Not detected when the gateway pulls the image itself. |
+| Someone replaces the published image | Detected by `exoshell image pull` when `gh` is installed. Not detected when the gateway pulls the image itself. |
 | Known vulnerabilities in the image | Partly mitigated: the image is rebuilt daily for Ubuntu updates and scanned; findings do not block publishing. |
 | A compromised upstream release or indirect dependency enters the image | Not prevented. Checksums only show that a pinned file did not change later. |
 | Container escape | Relies on rootless Podman and the kernel; not addressed here. |
