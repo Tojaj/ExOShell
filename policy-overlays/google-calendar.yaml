@@ -1,0 +1,46 @@
+# Overlay: create, edit, move and delete Google Calendar events with `gws`.
+#
+# An event with guests can send them an invitation, so this can reach people
+# outside your organization.
+#
+# Does not grant calendar sharing (ACLs), or creating, clearing or deleting whole
+# calendars.
+#
+# Requires the exoshell-gws-cli provider, which grants the reads.
+#
+# Apply:
+#   exoshell policy apply --sandbox <sandbox-name> google-calendar
+# Revoke:
+#   exoshell policy apply --sandbox <sandbox-name> --revert
+network_policies:
+  google_calendar:
+    name: google-calendar
+    endpoints:
+      - host: www.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events" }
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events/quickAdd" }
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events/import" }
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events/*/move" }
+          - allow: { method: PUT, path: "/calendar/v3/calendars/*/events/*" }
+          - allow: { method: PATCH, path: "/calendar/v3/calendars/*/events/*" }
+          - allow: { method: DELETE, path: "/calendar/v3/calendars/*/events/*" }
+      - host: calendar-json.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events" }
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events/quickAdd" }
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events/import" }
+          - allow: { method: POST, path: "/calendar/v3/calendars/*/events/*/move" }
+          - allow: { method: PUT, path: "/calendar/v3/calendars/*/events/*" }
+          - allow: { method: PATCH, path: "/calendar/v3/calendars/*/events/*" }
+          - allow: { method: DELETE, path: "/calendar/v3/calendars/*/events/*" }
+    binaries:
+      - { path: /usr/local/bin/gws }
+      - { path: /usr/lib/node_modules/@googleworkspace/** }
+      - { path: /usr/local/lib/node_modules/@googleworkspace/** }

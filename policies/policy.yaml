@@ -165,41 +165,20 @@ network_policies:
       # OpenShift client and release downloads.
       - { host: mirror.openshift.com, port: 443, protocol: rest, enforcement: audit, access: full }
 
-      # Google Workspace CLI (gws): discovery + per-service APIs + OAuth.
-      # **.googleapis.com overlaps oauth2.googleapis.com, which the exoshell-gws-cli
-      # provider enforces with request_body_credential_rewrite. Enumerate
-      # per-service subdomains instead (the provider owns oauth2).
-      # The exoshell-gws-cli provider also owns accounts.google.com/o/oauth2/token;
-      # its exact path takes precedence over the google.com audit wildcard.
-      - { host: google.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: "**.google.com", port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: www.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: admin.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: alertcenter.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: calendar-json.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: chat.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: classroom.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: cloudidentity.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: docs.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: drive.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: forms.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: gmail.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: groupssettings.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: keep.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: licensing.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: meet.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: people.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: pubsub.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: reseller.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: script.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: sheets.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: slides.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: storage.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: tasks.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: vault.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: workspaceevents.googleapis.com, port: 443, protocol: rest, enforcement: audit, access: full }
-      - { host: "**.rep.googleapis.com", port: 443, protocol: rest, enforcement: audit, access: full }
+      # Google sites, read-only. The Google APIs that `gws` uses are not here: the
+      # exoshell-gws-cli provider grants them read-only, and overlays or
+      # permissive.yaml add writes (ADR-0079). Do not add an `audit` row for a
+      # *.googleapis.com host, because it would conflict with that provider.
+      - { host: google.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+      - { host: "**.google.com", port: 443, protocol: rest, enforcement: enforce, access: read-only }
+
+      # Claude Code releases, read by the version-bump skill.
+      - host: storage.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/claude-code-dist-*/**" }
 
     binaries:
       - { path: /usr/local/bin/opencode }

@@ -1,0 +1,30 @@
+# Overlay: send mail from Gmail with `gws`.
+#
+# Sending cannot be undone, and an agent misled by content it reads could send
+# data anywhere. Prefer google-gmail-drafts and send the draft yourself.
+#
+# Does not grant creating drafts, or changing messages, labels and settings.
+#
+# Requires the exoshell-gws-cli provider, which grants the reads.
+#
+# Apply:
+#   exoshell policy apply --sandbox <sandbox-name> google-gmail-send
+# Revoke:
+#   exoshell policy apply --sandbox <sandbox-name> --revert
+network_policies:
+  google_gmail_send:
+    name: google-gmail-send
+    endpoints:
+      - host: gmail.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/gmail/v1/users/*/messages/send" }
+          - allow: { method: POST, path: "/gmail/v1/users/*/drafts/send" }
+          - allow: { method: POST, path: "/upload/gmail/v1/users/*/messages/send" }
+          - allow: { method: POST, path: "/upload/gmail/v1/users/*/drafts/send" }
+    binaries:
+      - { path: /usr/local/bin/gws }
+      - { path: /usr/lib/node_modules/@googleworkspace/** }
+      - { path: /usr/local/lib/node_modules/@googleworkspace/** }

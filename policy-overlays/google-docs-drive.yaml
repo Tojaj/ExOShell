@@ -1,0 +1,79 @@
+# Overlay: create and edit Google Docs, Sheets, Slides and Drive files with `gws`.
+#
+# Grants file creation, upload, copy, edits, moving to trash, and comments.
+#
+# Does not grant sharing (permissions), permanent deletion, emptying the trash,
+# or changes to shared drives. A file created in or moved to a shared folder is
+# still visible to everyone who can open that folder.
+#
+# Requires the exoshell-gws-cli provider, which grants the reads.
+#
+# Apply:
+#   exoshell policy apply --sandbox <sandbox-name> google-docs-drive
+# Revoke:
+#   exoshell policy apply --sandbox <sandbox-name> --revert
+network_policies:
+  google_docs_drive:
+    name: google-docs-drive
+    endpoints:
+      - host: docs.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/v1/documents" }
+          - allow: { method: POST, path: "/v1/documents/*:batchUpdate" }
+      - host: sheets.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/v4/spreadsheets" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*:batchUpdate" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/sheets/*:copyTo" }
+          - allow: { method: PUT, path: "/v4/spreadsheets/*/values/*" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/values/*:append" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/values/*:clear" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/values:batchUpdate" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/values:batchUpdateByDataFilter" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/values:batchClear" }
+          - allow: { method: POST, path: "/v4/spreadsheets/*/values:batchClearByDataFilter" }
+      - host: slides.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/v1/presentations" }
+          - allow: { method: POST, path: "/v1/presentations/*:batchUpdate" }
+      - host: www.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/drive/v3/files" }
+          - allow: { method: PATCH, path: "/drive/v3/files/*" }
+          - allow: { method: POST, path: "/drive/v3/files/*/copy" }
+          - allow: { method: POST, path: "/upload/drive/v3/files" }
+          - allow: { method: PATCH, path: "/upload/drive/v3/files/*" }
+          - allow: { method: POST, path: "/drive/v3/files/*/comments" }
+          - allow: { method: PATCH, path: "/drive/v3/files/*/comments/*" }
+          - allow: { method: POST, path: "/drive/v3/files/*/comments/*/replies" }
+          - allow: { method: PATCH, path: "/drive/v3/files/*/comments/*/replies/*" }
+      - host: drive.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: POST, path: "/drive/v3/files" }
+          - allow: { method: PATCH, path: "/drive/v3/files/*" }
+          - allow: { method: POST, path: "/drive/v3/files/*/copy" }
+          - allow: { method: POST, path: "/upload/drive/v3/files" }
+          - allow: { method: PATCH, path: "/upload/drive/v3/files/*" }
+          - allow: { method: POST, path: "/drive/v3/files/*/comments" }
+          - allow: { method: PATCH, path: "/drive/v3/files/*/comments/*" }
+          - allow: { method: POST, path: "/drive/v3/files/*/comments/*/replies" }
+          - allow: { method: PATCH, path: "/drive/v3/files/*/comments/*/replies/*" }
+    binaries:
+      - { path: /usr/local/bin/gws }
+      - { path: /usr/lib/node_modules/@googleworkspace/** }
+      - { path: /usr/local/lib/node_modules/@googleworkspace/** }

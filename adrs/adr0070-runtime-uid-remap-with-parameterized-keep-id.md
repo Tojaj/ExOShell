@@ -10,8 +10,8 @@ topics:
 # 70. Map the host user onto a pinned `sandbox` UID at runtime
 
 > Amended by [ADR-0076](adr0076-drop-pre-release-compatibility.md): uninstall no
-> longer removes `exoshell-local` images. The mapping has shipped, but no result of
-> the Fedora acceptance check below is recorded.
+> longer removes `exoshell-local` images. The acceptance check below passed; the
+> maintainer confirmed it on 2026-12-22.
 
 ## Context
 
@@ -139,7 +139,7 @@ the existing workspace and git identity flows pass.
   `sandbox`, so share files would be created as root; rootful gateways are
   not supported for writable shares, as today.
 - SELinux is unaffected: bind mounts keep the `z` label, which is independent
-  of UID mapping. This is still to be confirmed on Fedora.
+  of UID mapping. The acceptance check on Fedora confirmed this.
 - Users who chose bare `keep-id` must update gateway configuration when they
   move to the published image; upgrade notes must say so.
 - If the acceptance check fails, ADR-0063's `exoshell image build` stays, and

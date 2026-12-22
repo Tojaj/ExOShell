@@ -18,6 +18,30 @@ internal infrastructure even when the file contains no credentials. Keep a
 site-specific policy outside a public branch when its endpoint inventory is
 sensitive.
 
+## Permissive policy
+
+[`policies/permissive.yaml`](https://github.com/Tojaj/ExOShell/blob/main/policies/permissive.yaml) is a day-to-day policy for
+trusted workloads. It is the baseline plus these writes:
+
+- full access to the Google APIs for `gws`, including sending mail, sharing files and
+  deleting them;
+- GitHub issues and pull requests;
+- GitLab.com issues and merge requests.
+
+`git push` still needs an [overlay](overlays.md). Select the policy at launch or in
+`.exoshell.local.toml`:
+
+```toml
+policy = "policies/permissive.yaml"
+```
+
+!!! warning "Use it only when you trust everything the agent reads"
+    A mail, web page or issue can contain instructions that make the agent post, send
+    or delete with your accounts. `exoshell policy apply --revert` does not remove
+    these writes, because it returns to the policy the sandbox was created with.
+
+See [ADR-0079](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0079-google-access-through-provider-and-permissive-policy.md).
+
 ## Policy sections
 
 - `filesystem_policy` lists readable and writable container paths. Paths not

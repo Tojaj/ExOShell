@@ -9,6 +9,10 @@ topics:
 
 # 3. Enumerate googleapis.com subdomains in audit policy
 
+> Amended by [ADR-0079](adr0079-google-access-through-provider-and-permissive-policy.md): the
+> Google API hosts moved from `policy.yaml` to the provider profile, still listed one
+> by one for the reason below.
+>
 > Amended by [ADR-0031](adr0031-namespaced-provider-identities.md): the `gws-oauth`
 > profile is now `exoshell-gws-cli`.
 

@@ -11,9 +11,11 @@ topics:
 
 > Amended by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md):
 > `exoshell policy apply` replaces `policy-overlays/apply.py`, and `--revert` restores
-> the first policy revision instead of a recorded source file. Known gap: the baseline
-> policy gives Google API hosts full access in audit mode, which logs writes but does
-> not block them.
+> the first policy revision instead of a recorded source file.
+>
+> Amended by [ADR-0079](adr0079-google-access-through-provider-and-permissive-policy.md):
+> Google API writes need an overlay too, and an optional permissive policy includes
+> some writes from the start.
 
 ## Context
 

@@ -28,10 +28,21 @@ granted and revoked independently:
 | `github-graphql-audit.yaml` | Debugging only: switches the GitHub GraphQL entry to `audit` so blocked operations appear in the logs | Anything intended for routine use |
 | `gitlab-com-issues-mrs.yaml` | `glab` REST writes for issues, notes, merge requests, and MR notes on `gitlab.com` | GraphQL mutations, deletes, approvals, merges, push |
 | `gitlab-com-push.yaml` | HTTPS `git push` to `gitlab.com` | Issue or MR authorship |
+| `google-calendar.yaml` | `gws` creating, editing, moving and deleting events, which can invite guests | Calendar sharing, changes to whole calendars |
+| `google-docs-drive.yaml` | `gws` creating and editing Docs, Sheets, Slides and Drive files, comments, moving to trash | Sharing, permanent deletion, shared drive settings |
+| `google-gmail-drafts.yaml` | `gws` creating and editing drafts | Sending, labels, settings |
+| `google-gmail-send.yaml` | `gws` sending mail and drafts | Creating drafts, labels, settings |
 | `ubuntu-updates.yaml` | APT reads from `archive.ubuntu.com` and `security.ubuntu.com` | Filesystem permissions needed to install packages |
 
 `github-issues-prs.yaml` scopes its REST endpoint to `gh`, so use `gh api`
 rather than `curl` for those writes.
+
+The Google overlays need the [`exoshell-gws-cli`](../integrations/google-workspace.md)
+provider, which grants the reads.
+
+If you need these writes in most sessions and trust what the agent reads, the
+[permissive policy](policies.md#permissive-policy) includes the GitHub, GitLab.com
+and Google writes from the start.
 
 ## Apply and revert
 

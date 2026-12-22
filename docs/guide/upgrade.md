@@ -69,6 +69,11 @@ image build` and the local layer are gone; remove the old image with
 - **Overlays:** `policy-overlays/apply.py` is now `exoshell policy apply`, with the
   same options. `--revert` restores the policy the sandbox was created with; pass
   `--base-file` to apply an edited policy file.
+- **Google Workspace:** the provider now grants the Google APIs, read-only, and the
+  baseline policy no longer lists them. Run `exoshell providers sync`. Remove rows
+  for `*.googleapis.com` hosts from custom policies, or the sandbox is not created.
+  For writes, apply a `google-*` overlay or select `policies/permissive.yaml`; see
+  [Google Workspace](../integrations/google-workspace.md#allow-writes).
 - **Atlassian:** `~/.config/openshell/atlassian-mcp-oauth.json`, written by the
   removed shell helper, is no longer read. If you still have that file, run
   `exoshell providers rotate NAME` to authorize again and then delete it: it

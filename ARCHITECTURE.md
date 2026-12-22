@@ -120,7 +120,9 @@ provider profiles allow.
 
 - **Policy** (`policies/policy.yaml` is the portable baseline) controls
   filesystem, process, and network. General traffic is audited; provider
-  endpoints are enforced.
+  endpoints are enforced. `policies/permissive.yaml` is an opt-in variant with
+  Google, GitHub and GitLab.com writes
+  ([ADR-0079](adrs/adr0079-google-access-through-provider-and-permissive-policy.md)).
 - **Provider profiles** (`provider-profiles/`) define credential bindings and
   endpoint rules. A profile is a shape; a provider **instance** holds a local
   credential ([ADR-0031](adrs/adr0031-namespaced-provider-identities.md)).
