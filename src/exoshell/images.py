@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from exoshell import __version__
 
 REGISTRY_IMAGE = "ghcr.io/tojaj/exoshell-base"
@@ -12,6 +14,10 @@ CHECKOUT_BASE_IMAGE = "localhost/exoshell-base:latest"
 # with the SANDBOX_UID/SANDBOX_GID build arguments in sandboxes/exoshell-base.
 SANDBOX_UID = 1000
 SANDBOX_GID = 1000
+# Earlier versions built this image on each machine; nothing builds it now. The
+# name is kept only to tell users to drop it from their configuration.
+RETIRED_LOCAL_IMAGE = "localhost/exoshell-local"
+
 UID_LABEL = "exoshell.sandbox-uid"
 GID_LABEL = "exoshell.sandbox-gid"
 
@@ -31,6 +37,12 @@ def base_image(version: str = __version__) -> str:
 def default_image(version: str = __version__) -> str:
     """The image the launcher uses by default: the published base (ADR-0070)."""
     return base_image(version)
+
+
+def is_retired_image(image: str) -> bool:
+    """Whether ``image`` names the retired local image, with any tag or digest."""
+    pattern = re.escape(RETIRED_LOCAL_IMAGE) + r"(?:[:@][\w.:-]+)?"
+    return re.fullmatch(pattern, image, re.ASCII) is not None
 
 
 def gateway_userns() -> str:

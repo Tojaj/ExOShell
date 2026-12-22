@@ -38,7 +38,7 @@ class UserInstructionTests(unittest.TestCase):
         value = None
         snapshot = None
 
-        def launch(settings, agent_args):
+        def launch(settings, agent_args, _source):
             nonlocal value, snapshot
             snapshot = settings.get("instruction_snapshot")
             if snapshot:

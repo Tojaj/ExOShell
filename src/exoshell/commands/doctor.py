@@ -1,6 +1,7 @@
 """Check that the host is ready to run ExOShell.
 
-Reports Python, Podman, OpenShell (version and gateway), the sandbox image and
+Reports Python, Podman, OpenShell (version and gateway), the sandbox image, a
+retired image left in the configuration,
 the gateway's user-namespace mapping, provider status, and
 whether an upgrade left the image or provider profiles out of date. Exits 1 if
 any check fails; warnings do not change the status.
@@ -14,8 +15,17 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
-from exoshell import __version__, compat, gateway_config, images, paths, state
+from exoshell import (
+    __version__,
+    compat,
+    gateway_config,
+    images,
+    launcher,
+    paths,
+    state,
+)
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 
@@ -118,6 +128,37 @@ def check_image() -> Check:
     return Check(OK, "image", f"{image} (sandbox {images.SANDBOX_UID})")
 
 
+def check_configured_image() -> list[Check]:
+    """Warn when the configuration the launcher would load names a retired image.
+
+    Reports nothing otherwise; a custom image is the user's own to maintain.
+    """
+    try:
+        path = launcher.discover_config(None, cwd=Path.cwd())
+        if path is None:
+            return []
+        image = launcher.load_config(path, required=True).get("image")
+    except (OSError, launcher.LauncherError):
+        return [
+            Check(
+                WARN,
+                "configured image",
+                "could not read the launcher configuration",
+                "run `exoshell agent --verbose` to see why",
+            )
+        ]
+    if image is None or not images.is_retired_image(image):
+        return []
+    return [
+        Check(
+            WARN,
+            "configured image",
+            f"{image} is retired and can no longer be built",
+            f"remove the `image` line from {path}",
+        )
+    ]
+
+
 def check_userns() -> Check:
     want = images.gateway_userns()
     hint = f'set [openshell.drivers.podman] userns = "{want}" and restart the gateway'
@@ -194,6 +235,7 @@ def run_checks() -> list[Check]:
         check_openshell,
         check_gateway,
         check_image,
+        check_configured_image,
         check_userns,
         check_providers,
         check_stamp,
