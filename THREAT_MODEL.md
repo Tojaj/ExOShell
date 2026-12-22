@@ -74,6 +74,7 @@ rewritten by the agent for the next launch. Keep them outside shared trees.
 | --- | --- |
 | Agent exfiltrates a provider credential | Mitigated: only placeholders exist in the sandbox; they work only on the provider's endpoints. |
 | Agent uses a provider credential against its own endpoint | Not prevented. Anything the token can do on an allowed endpoint, the agent can do. Attach only the providers and registries a task needs. |
+| Agent misled by a mail, web page or issue writes to Google, GitHub or GitLab.com | Mitigated by the baseline policy: provider writes need an overlay. Not mitigated with `policies/permissive.yaml` (ADR-0079). |
 | Agent exfiltrates project content | Partly mitigated by the egress policy. Audited endpoints and the inference provider can receive project content. |
 | Agent reads a mounted kubeconfig | Not prevented. The file is readable in the sandbox; mount a limited one or none. |
 | Agent modifies project files to attack the host later | Not prevented. Git hooks, CI files, build scripts, `.envrc`, and editor tasks run on the host when you use them. Review diffs before running them. |

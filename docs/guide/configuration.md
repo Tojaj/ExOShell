@@ -99,6 +99,9 @@ the selected path does not exist or is not a regular file. For the portable
 baseline, use `--policy policies/policy.yaml`
 ([the file](https://github.com/Tojaj/ExOShell/blob/main/policies/policy.yaml)).
 
+For trusted workloads that write to Google, GitHub or GitLab.com every day, there is
+also a [permissive policy](../customize/policies.md#permissive-policy).
+
 A relative policy path is resolved against the current directory (or the
 configuration file's directory). If no file is there, the launcher also looks in
 the ExOShell data directories: `~/.config/exoshell`, `/etc/exoshell`,

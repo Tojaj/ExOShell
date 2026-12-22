@@ -1,0 +1,403 @@
+# Permissive day-to-day policy for trusted workloads.
+#
+# This is policy.yaml plus writes that otherwise need an overlay:
+#   - full access to the Google APIs for `gws`, including sending mail, sharing
+#     files and deleting them
+#   - GitHub issues and pull requests (the github-issues-prs overlay)
+#   - GitLab.com issues and merge requests (the gitlab-com-issues-mrs overlay)
+# `git push` still needs the github-push or gitlab-com-push overlay.
+#
+# Choose it only when you trust everything the agent reads. A web page, mail or
+# issue can carry instructions that make the agent post, send or delete with
+# your accounts. `exoshell policy apply --revert` returns to this policy, not to
+# the read-only one. policy.yaml is the default choice (ADR-0079).
+#
+# Keep this file in step with policy.yaml and the two overlays; a test compares
+# them.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    # /usr/local/bin/ast-grep resolves into this npm prefix.
+    - /opt/ast-grep
+    - /lib
+    - /lib64
+    - /bin
+    - /sbin
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+    # Present only if bind-mounted at create time (Landlock skips missing paths).
+    - /sandbox/.kube/config
+  read_write:
+    - /tmp
+    - /dev/null
+    - /workspace               # configured host share
+    # Agent runtime state is writable and discarded with the sandbox.
+    - /sandbox/.codex
+    - /sandbox/.claude
+    # Claude's skills link resolves here; imports are copied before agent startup.
+    - /sandbox/.agents/skills
+    - /sandbox/.config/opencode
+    - /sandbox/.cache/opencode
+    - /sandbox/.local/share/opencode
+landlock:
+  compatibility: best_effort
+
+process:
+  run_as_user: sandbox
+  run_as_group: sandbox
+
+network_policies:
+  # Codex downloads plugin archives from GitHub or a ChatGPT export URL.
+  # Keep these hosts outside the Codex provider's API-key binding.
+  codex_plugin_downloads:
+    name: codex-plugin-downloads
+    endpoints:
+      - { host: codeload.github.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+      - { host: files.openai.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+    binaries:
+      - { path: /usr/bin/codex }
+      - { path: /usr/local/bin/codex }
+      - { path: /usr/lib/node_modules/@openai/** }
+      - { path: /sandbox/.codex/packages/app-server-daemon/releases/*/bin/codex }
+
+  # OpenCode reads its model catalog from this host.
+  opencode_model_catalog:
+    name: opencode-model-catalog
+    endpoints:
+      - { host: models.opencode.ai, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+    binaries:
+      - { path: /usr/bin/opencode }
+      - { path: /usr/local/bin/opencode }
+      - { path: /usr/lib/node_modules/@opencode/cli/bin/opencode.exe }
+      - { path: /usr/lib/node_modules/@opencode/** }
+
+  # OpenCode's site also serves account and inference requests, which may POST.
+  # Native body classification forwards valid placeholders without resolving them.
+  # Keep request_body_credential_rewrite disabled (ADR-0042).
+  opencode_site:
+    name: opencode-site-audit
+    endpoints:
+      - host: opencode.ai
+        port: 443
+        protocol: rest
+        enforcement: audit
+        access: full
+    binaries:
+      - { path: /usr/bin/opencode }
+      - { path: /usr/local/bin/opencode }
+      - { path: /usr/lib/node_modules/@opencode/cli/bin/opencode.exe }
+      - { path: /usr/lib/node_modules/@opencode/** }
+
+  # The ONE /graphql endpoint for api.github.com.
+  #
+  # This must stay in this file (or any --policy file used with the exoshell-github-cli
+  # provider profile). The exoshell-github-cli profile deliberately omits its /graphql
+  # endpoint so overlays can replace it wholesale. A second /graphql entry
+  # intersects with this one, so the stricter rule always wins. Keeping the
+  # endpoint here lets `exoshell policy apply --revert` drop back to read-only instantly.
+  #
+  # Here: queries plus the issue and pull-request mutations of github-issues-prs.
+  # `gh auth status` sends query UserCurrent{viewer{login}} - passes here.
+  # `gh issue create` sends mutation createIssue - denied here, allowed only when
+  # the github-issues-prs overlay is active.
+  #
+  # binaries is load-bearing: without gh listed, POST /graphql falls through to
+  # the profile's path-less read-only REST endpoint and is denied. git is absent:
+  # it never speaks GraphQL.
+  github_graphql:
+    name: github-graphql
+    endpoints:
+      - host: api.github.com
+        port: 443
+        path: /graphql
+        protocol: graphql
+        enforcement: enforce
+        rules:
+          - allow: { operation_type: query }
+          - allow:
+              operation_type: mutation
+              fields:
+                # Issues
+                - createIssue
+                - updateIssue
+                - closeIssue
+                - reopenIssue
+                # Comments
+                - addComment
+                - updateIssueComment
+                # Labels / assignees
+                - addLabelsToLabelable
+                - removeLabelsFromLabelable
+                - replaceActorsForAssignable
+                # Pull requests
+                - createPullRequest
+                - updatePullRequest       # fired by gh pr create --label/--assignee
+                - requestReviews          # fired by gh pr create --reviewer
+                - closePullRequest
+                - reopenPullRequest
+                - markPullRequestReadyForReview
+                - convertPullRequestToDraft
+                - addPullRequestReview
+    binaries:
+      - { path: /usr/bin/gh }
+      - { path: /usr/local/bin/gh }
+
+  # The ONE /api/graphql endpoint for gitlab.com.
+  #
+  # The exoshell-gitlab-cli provider profile omits /api/graphql so overlays can replace
+  # it wholesale. Baseline is read-only (queries only). Unlike GitHub, glab
+  # issue/MR commands use REST; GraphQL is used by `glab api graphql` and
+  # `glab workitems list`.
+  #
+  # For additional GitLab instances, add a separate network policy key
+  # (e.g. gitlab_internal_graphql) with the appropriate host.
+  gitlab_com_graphql:
+    name: gitlab-com-graphql
+    endpoints:
+      - host: gitlab.com
+        port: 443
+        path: /api/graphql
+        protocol: graphql
+        access: read-only          # queries only; mutations need an overlay
+        enforcement: enforce
+    binaries:
+      - { path: /usr/bin/glab }
+      - { path: /usr/local/bin/glab }
+
+  # General HTTPS in AUDIT to discover URLs (D7). `**.example.com` does not
+  # match the apex `example.com` - list both. Bare `*`/`**` and TLD wildcards
+  # (`*.com`) are rejected.
+  #
+  # Omit hosts that attached providers already ENFORCE. Overlapping selectors
+  # with audit vs enforce are rejected. This policy assumes a GitHub provider
+  # and an agent inference provider enforce their respective API hosts.
+  # github_graphql is api.github.com at path /graphql (specificity 8 vs 0), so
+  # it does not cause an audit/enforce conflict. githubusercontent.com and the
+  # openai.com apex are not in those profiles.
+  agent_general:
+    name: agent-general-audit
+    endpoints:
+      # GitHub raw content (not in the GitHub provider profile)
+      - { host: "**.githubusercontent.com", port: 443, protocol: rest, enforcement: audit, access: full }
+
+      # GitHub Pages (project docs, e.g. tojaj.github.io/ExOShell).
+      # `**.github.io` does not match the apex, so list both.
+      # User-controlled content: audit-only for discovery (D7).
+      - { host: github.io, port: 443, protocol: rest, enforcement: audit, access: full }
+      - { host: "**.github.io", port: 443, protocol: rest, enforcement: audit, access: full }
+
+      # OpenAI apex only (api/auth/chatgpt hosts come from the Codex provider)
+      - { host: openai.com, port: 443, protocol: rest, enforcement: audit, access: full }
+
+      # Shared model metadata; inference API hosts are enforced by providers.
+      - { host: models.dev, port: 443, protocol: rest, enforcement: audit, access: full }
+
+      # Subdomains only: gitlab.com itself is in gitlab_com_read below.
+      - { host: "**.gitlab.com", port: 443, protocol: rest, enforcement: audit, access: full }
+
+      # OpenShift client and release downloads.
+      - { host: mirror.openshift.com, port: 443, protocol: rest, enforcement: audit, access: full }
+
+      # Google sites, read-only. The Google APIs that `gws` uses are not here: the
+      # exoshell-gws-cli provider grants them read-only, and overlays or
+      # permissive.yaml add writes (ADR-0079). Do not add an `audit` row for a
+      # *.googleapis.com host, because it would conflict with that provider.
+      - { host: google.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+      - { host: "**.google.com", port: 443, protocol: rest, enforcement: enforce, access: read-only }
+
+      # Claude Code releases, read by the version-bump skill.
+      - host: storage.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: { method: GET, path: "/claude-code-dist-*/**" }
+
+    binaries:
+      - { path: /usr/local/bin/opencode }
+      - { path: /usr/bin/opencode }
+      - { path: /usr/lib/node_modules/@opencode/cli/bin/opencode.exe }
+      - { path: /usr/lib/node_modules/@opencode/** }
+      - { path: /usr/local/bin/codex }
+      - { path: /usr/bin/codex }
+      - { path: /usr/lib/node_modules/@openai/** }
+      - { path: /usr/local/bin/claude }
+      - { path: /usr/bin/claude }
+      - { path: /usr/bin/node }
+      - { path: /usr/local/bin/gws }
+      - { path: /usr/local/lib/node_modules/@googleworkspace/** }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/gh }
+      - { path: /usr/bin/glab }
+      - { path: /usr/bin/oc }
+      - { path: /usr/bin/kubectl }
+      - { path: /usr/local/bin/kubectl }
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/uv }
+      - { path: /usr/bin/uvx }
+      - { path: /usr/local/bin/uv }
+      - { path: /usr/local/bin/uvx }
+      - { path: /usr/bin/python3* }
+      - { path: /usr/bin/rg }
+      - { path: /usr/bin/pre-commit }
+      - { path: /usr/local/bin/pre-commit }
+      - { path: /usr/bin/oras }
+      - { path: /usr/local/bin/oras }
+      - { path: /usr/bin/yq }
+      - { path: /usr/bin/tkn }
+      - { path: /usr/local/bin/tkn }
+      - { path: /usr/bin/kubectl-tkn }
+      - { path: /usr/local/bin/kubectl-tkn }
+
+  # gitlab.com reads and clones. `enforce` here matches the exoshell-gitlab-cli
+  # provider, so that provider can be attached without editing this file.
+  gitlab_com_read:
+    name: gitlab-com-read
+    endpoints:
+      - host: gitlab.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        allow_encoded_slash: true
+        rules:
+          - allow: { method: GET, path: "**" }
+          - allow: { method: HEAD, path: "**" }
+          - allow: { method: OPTIONS, path: "**" }
+          - allow: { method: POST, path: "/**/git-upload-pack" }
+    binaries:
+      - { path: /usr/local/bin/opencode }
+      - { path: /usr/bin/opencode }
+      - { path: /usr/lib/node_modules/@opencode/cli/bin/opencode.exe }
+      - { path: /usr/lib/node_modules/@opencode/** }
+      - { path: /usr/local/bin/codex }
+      - { path: /usr/bin/codex }
+      - { path: /usr/lib/node_modules/@openai/** }
+      - { path: /usr/local/bin/claude }
+      - { path: /usr/bin/claude }
+      - { path: /usr/bin/node }
+      - { path: /usr/local/bin/gws }
+      - { path: /usr/local/lib/node_modules/@googleworkspace/** }
+      - { path: /usr/bin/git }
+      - { path: /usr/bin/gh }
+      - { path: /usr/bin/glab }
+      - { path: /usr/bin/oc }
+      - { path: /usr/bin/kubectl }
+      - { path: /usr/local/bin/kubectl }
+      - { path: /usr/bin/curl }
+      - { path: /usr/bin/uv }
+      - { path: /usr/bin/uvx }
+      - { path: /usr/local/bin/uv }
+      - { path: /usr/local/bin/uvx }
+      - { path: /usr/bin/python3* }
+      - { path: /usr/bin/rg }
+      - { path: /usr/bin/pre-commit }
+      - { path: /usr/local/bin/pre-commit }
+      - { path: /usr/bin/oras }
+      - { path: /usr/local/bin/oras }
+      - { path: /usr/bin/yq }
+      - { path: /usr/bin/tkn }
+      - { path: /usr/local/bin/tkn }
+      - { path: /usr/bin/kubectl-tkn }
+      - { path: /usr/local/bin/kubectl-tkn }
+
+  # Same as the github-issues-prs overlay.
+  github_issues_prs:
+    name: github-issues-prs
+    endpoints:
+      - host: api.github.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        rules:
+          # Issues: create, edit, close
+          - allow: { method: POST,  path: "/repos/*/*/issues" }
+          - allow: { method: PATCH, path: "/repos/*/*/issues/*" }
+          # Issue comments: create, edit
+          - allow: { method: POST,  path: "/repos/*/*/issues/*/comments" }
+          - allow: { method: PATCH, path: "/repos/*/*/issues/comments/*" }
+          # Issue labels and assignees (gh issue edit --label, --assignee)
+          - allow: { method: POST,  path: "/repos/*/*/issues/*/labels" }
+          - allow: { method: POST,  path: "/repos/*/*/issues/*/assignees" }
+          # Pull requests: open, edit
+          - allow: { method: POST,  path: "/repos/*/*/pulls" }
+          - allow: { method: PATCH, path: "/repos/*/*/pulls/*" }
+          # PR review comments: create, reply, edit
+          - allow: { method: POST,  path: "/repos/*/*/pulls/*/comments" }
+          - allow: { method: POST,  path: "/repos/*/*/pulls/comments/*/replies" }
+          - allow: { method: PATCH, path: "/repos/*/*/pulls/comments/*" }
+          # PR reviews: submit (events), add comment to pending review
+          - allow: { method: POST,  path: "/repos/*/*/pulls/*/reviews" }
+          - allow: { method: POST,  path: "/repos/*/*/pulls/*/reviews/*/events" }
+          - allow: { method: POST,  path: "/repos/*/*/pulls/*/reviews/*/comments" }
+          # PR reviewers
+          - allow: { method: POST,  path: "/repos/*/*/pulls/*/requested_reviewers" }
+    binaries:
+      - { path: /usr/bin/gh }
+      - { path: /usr/local/bin/gh }
+
+  # Same as the gitlab-com-issues-mrs overlay.
+  gitlab_com_issues_mrs:
+    name: gitlab-com-issues-mrs
+    endpoints:
+      - host: gitlab.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        allow_encoded_slash: true
+        rules:
+          # Issues: create, edit, close, and reopen.
+          - allow: { method: POST, path: "/api/v4/projects/*/issues" }
+          - allow: { method: PUT, path: "/api/v4/projects/*/issues/*" }
+          # Issue notes, discussion threads, and replies: create.
+          - allow: { method: POST, path: "/api/v4/projects/*/issues/*/notes" }
+          - allow: { method: POST, path: "/api/v4/projects/*/issues/*/discussions" }
+          - allow: { method: POST, path: "/api/v4/projects/*/issues/*/discussions/*/notes" }
+          # Merge requests: create, edit, close, and reopen.
+          - allow: { method: POST, path: "/api/v4/projects/*/merge_requests" }
+          - allow: { method: PUT, path: "/api/v4/projects/*/merge_requests/*" }
+          # Merge-request notes, discussion threads, and replies: create.
+          - allow: { method: POST, path: "/api/v4/projects/*/merge_requests/*/notes" }
+          - allow: { method: POST, path: "/api/v4/projects/*/merge_requests/*/discussions" }
+          - allow: { method: POST, path: "/api/v4/projects/*/merge_requests/*/discussions/*/notes" }
+    binaries:
+      - { path: /usr/bin/glab }
+      - { path: /usr/local/bin/glab }
+
+  # Every Google API host of the exoshell-gws-cli provider, with writes.
+  google_workspace:
+    name: google-workspace
+    endpoints:
+      - { host: www.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: calendar-json.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: drive.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: sheets.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: chat.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: "**.rep.googleapis.com", port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: admin.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: alertcenter.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: classroom.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: cloudidentity.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: docs.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: forms.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: gmail.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: groupssettings.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: keep.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: licensing.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: meet.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: people.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: pubsub.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: reseller.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: script.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: slides.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: tasks.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: vault.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+      - { host: workspaceevents.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: full }
+    binaries:
+      - { path: /usr/local/bin/gws }
+      - { path: /usr/lib/node_modules/@googleworkspace/** }
+      - { path: /usr/local/lib/node_modules/@googleworkspace/** }

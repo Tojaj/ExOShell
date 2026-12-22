@@ -47,6 +47,26 @@ gws drive files list --params '{"pageSize":1,"fields":"files(id),nextPageToken"}
 without testing a token exchange. Do not print the provider credential
 environment variables.
 
+## Allow writes
+
+The provider lets `gws` read from the Google APIs. Creating, editing, sending and
+deleting are blocked, even when the Google token permits them. Allow one area on a
+running sandbox with a [policy overlay](../customize/overlays.md):
+
+```bash
+exoshell policy apply --sandbox <sandbox-name> google-calendar
+exoshell policy apply --sandbox <sandbox-name> google-docs-drive google-gmail-drafts
+exoshell policy apply --sandbox <sandbox-name> google-gmail-send
+```
+
+For writes in every session, see the
+[permissive policy](../customize/policies.md#permissive-policy). Only `gws` can reach the
+Google APIs; `curl` and scripts cannot.
+
+A custom policy must not contain `audit` rows for `*.googleapis.com` hosts. They
+conflict with the provider, and the sandbox is not created. See
+[ADR-0079](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0079-google-access-through-provider-and-permissive-policy.md).
+
 ## How it works
 
 GWS 0.22.5 uses `accounts.google.com/o/oauth2/token` through `yup-oauth2` by

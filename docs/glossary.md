@@ -40,6 +40,7 @@ Covered in [providers](integrations/index.md).
 | --- | --- |
 | **Policy** | The YAML file selected at launch that constrains filesystem, process, and network access for the sandbox's whole lifetime. |
 | **Portable baseline policy** | [`policies/policy.yaml`](https://github.com/Tojaj/ExOShell/blob/main/policies/policy.yaml), the policy shipped with this project. It audits general network traffic and relies on provider endpoints to enforce credential boundaries; it is not a blanket deny. |
+| **Permissive policy** | [`policies/permissive.yaml`](https://github.com/Tojaj/ExOShell/blob/main/policies/permissive.yaml), an optional policy for trusted workloads: the baseline plus Google, GitHub and GitLab.com writes. |
 | **Effective policy** | What the sandbox actually runs: the selected policy combined with the `_provider_*` entries contributed by every attached provider. |
 | **Policy overlay** | A small `network_policies` fragment pushed to an *already running* sandbox to grant one extra capability, such as opening a pull request. Reverted with `--revert`, and gone when the sandbox is deleted. |
 | **`enforce` vs `audit`** | `enforce` blocks requests outside the rule. `audit` **permits** what it records — useful while discovering endpoints, not a substitute for a scoped rule. |

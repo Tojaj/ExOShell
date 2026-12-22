@@ -8,6 +8,10 @@ All notable changes are recorded here. The project follows
 
 ### Added
 
+- `policies/permissive.yaml`, an opt-in policy for trusted workloads. It adds Google,
+  GitHub and GitLab.com writes to the baseline (ADR-0079).
+- Policy overlays for Google writes: `google-calendar`, `google-docs-drive`,
+  `google-gmail-drafts` and `google-gmail-send`.
 - `exoshell doctor` checks that the Podman API socket the gateway uses accepts
   connections.
 - `exoshell policy apply` adds policy overlays to a running sandbox and reverts them.
@@ -32,6 +36,10 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- Google API writes are blocked by default. The `exoshell-gws-cli` provider grants
+  read-only access for `gws`, and the baseline policy no longer lists the Google API
+  hosts. Run `exoshell providers sync` and remove `*.googleapis.com` rows from custom
+  policies (ADR-0079).
 - `exoshell providers sync` updates every field of a profile, not only its rules and
   binaries, and warns when a credential changes (ADR-0077).
 - `exoshell providers rotate` also asks for required credentials that are missing.

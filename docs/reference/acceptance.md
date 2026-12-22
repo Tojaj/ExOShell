@@ -53,6 +53,7 @@ Before gateway acceptance, run offline checks in the checkout:
 ```bash
 python3 -m unittest discover -s tests -v
 openshell policy lint policies/policy.yaml
+openshell policy lint policies/permissive.yaml
 openshell provider profile lint -f provider-profiles/provider-codex-cli.yaml
 ```
 

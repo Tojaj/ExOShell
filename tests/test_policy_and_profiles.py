@@ -34,7 +34,7 @@ def binary_lists() -> dict[str, set[str]]:
     """The binaries of every profile and of every baseline and overlay rule."""
     found = {path.name: set(load_profile(path)["binaries"]) for path in PROFILES}
     policies = [
-        ROOT / "policies/policy.yaml",
+        *(ROOT / "policies").glob("*.yaml"),
         *(ROOT / "policy-overlays").glob("*.yaml"),
     ]
     for path in policies:
@@ -104,6 +104,118 @@ class BaselinePolicyTests(unittest.TestCase):
         self.assertIn(
             "/sandbox/.agents/skills", self.policy["filesystem_policy"]["read_write"]
         )
+
+
+def network_policies(path: str) -> dict:
+    return load_profile(ROOT / path)["network_policies"]
+
+
+class PermissivePolicyTests(unittest.TestCase):
+    """permissive.yaml repeats the baseline, so any other difference is drift."""
+
+    def test_only_the_intended_access_differs_from_the_baseline(self) -> None:
+        baseline = load_profile(ROOT / "policies/policy.yaml")
+        permissive = load_profile(ROOT / "policies/permissive.yaml")
+        expected = baseline["network_policies"]
+        general = expected["agent_general"]
+        general["endpoints"] = [
+            row for row in general["endpoints"] if row["host"] != "gitlab.com"
+        ]
+        expected |= network_policies("policy-overlays/github-issues-prs.yaml")
+        expected |= network_policies("policy-overlays/gitlab-com-issues-mrs.yaml")
+        added = {
+            key: permissive["network_policies"].pop(key)
+            for key in ("gitlab_com_read", "google_workspace")
+        }
+        self.assertEqual(permissive, baseline)
+        self.assertEqual(added["gitlab_com_read"]["binaries"], general["binaries"])
+
+    def test_gitlab_reads_match_the_provider(self) -> None:
+        # Different metadata for one host makes OpenShell refuse the sandbox.
+        profile = load_profile(ROOT / "provider-profiles/provider-gitlab-cli.yaml")
+        entry = network_policies("policies/permissive.yaml")["gitlab_com_read"]
+        self.assertEqual(entry["endpoints"], profile["endpoints"])
+
+
+class GoogleAccessTests(unittest.TestCase):
+    """ADR-0079: the provider reads, and only overlays or permissive.yaml write."""
+
+    TOKEN_HOSTS = ("oauth2.googleapis.com", "accounts.google.com")
+    # Reads that Google serves over POST.
+    POST_READS = (
+        "/freeBusy",
+        "/download",
+        "ByDataFilter",
+        ":search",
+        ":sanitizeUserPrompt",
+        ":sanitizeModelResponse",
+    )
+
+    def setUp(self) -> None:
+        self.profile = load_profile(ROOT / "provider-profiles/provider-gws-cli.yaml")
+        self.api = {
+            endpoint["host"]: endpoint
+            for endpoint in self.profile["endpoints"]
+            if endpoint["host"] not in self.TOKEN_HOSTS
+        }
+
+    def test_provider_only_reads(self) -> None:
+        self.assertIn("gmail.googleapis.com", self.api)
+        for host, endpoint in self.api.items():
+            with self.subTest(host=host):
+                self.assertEqual(endpoint["enforcement"], "enforce")
+                if "rules" not in endpoint:
+                    self.assertEqual(endpoint["access"], "read-only")
+                for rule in endpoint.get("rules", []):
+                    allow = rule["allow"]
+                    if allow["method"] not in ("GET", "HEAD", "OPTIONS"):
+                        self.assertEqual(allow["method"], "POST")
+                        self.assertTrue(allow["path"].endswith(self.POST_READS))
+
+    def test_baseline_leaves_google_apis_to_the_provider(self) -> None:
+        for name, rule in network_policies("policies/policy.yaml").items():
+            for endpoint in rule["endpoints"]:
+                host = endpoint["host"]
+                if "google" not in host:
+                    continue
+                with self.subTest(policy=name, host=host):
+                    self.assertNotIn(host, self.api)
+                    self.assertEqual(endpoint["enforcement"], "enforce")
+                    if "rules" in endpoint:
+                        methods = {r["allow"]["method"] for r in endpoint["rules"]}
+                        self.assertEqual(methods, {"GET"})
+                    else:
+                        self.assertEqual(endpoint["access"], "read-only")
+
+    def test_permissive_policy_covers_every_provider_host(self) -> None:
+        entry = network_policies("policies/permissive.yaml")["google_workspace"]
+        self.assertEqual({e["host"] for e in entry["endpoints"]}, set(self.api))
+
+    def test_writes_are_enforced_for_gws_on_provider_hosts(self) -> None:
+        entries = {
+            "permissive": network_policies("policies/permissive.yaml")[
+                "google_workspace"
+            ]
+        }
+        for path in (ROOT / "policy-overlays").glob("google-*.yaml"):
+            entries |= load_profile(path)["network_policies"]
+        self.assertEqual(len(entries), 5)
+        for name, entry in entries.items():
+            with self.subTest(policy=name):
+                self.assertEqual(
+                    [item["path"] for item in entry["binaries"]],
+                    self.profile["binaries"],
+                )
+                for endpoint in entry["endpoints"]:
+                    self.assertIn(endpoint["host"], self.api)
+                    self.assertEqual(endpoint["enforcement"], "enforce")
+
+    def test_only_the_send_overlay_can_send_mail(self) -> None:
+        for path in (ROOT / "policy-overlays").glob("google-*.yaml"):
+            if path.name == "google-gmail-send.yaml":
+                continue
+            with self.subTest(overlay=path.name):
+                self.assertNotIn("/send", str(load_profile(path)["network_policies"]))
 
 
 class ProviderProfileTests(unittest.TestCase):

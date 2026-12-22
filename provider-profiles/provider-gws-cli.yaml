@@ -22,8 +22,8 @@ annotations:
 display_name: ExOShell Google Workspace CLI (OAuth)
 description: >-
   OAuth credentials for gws CLI with request body rewrite on its token
-  endpoints. client_secret and refresh_token never enter the sandbox in
-  readable form.
+  endpoints, and read-only access to the Google APIs. client_secret and
+  refresh_token never enter the sandbox in readable form.
 category: other
 credentials:
   - name: gws_client_id
@@ -54,6 +54,91 @@ endpoints:
     access: read-write
     enforcement: enforce
     request_body_credential_rewrite: true
+  # Google APIs, read-only (ADR-0079). Writes come from the google-* policy
+  # overlays or policies/permissive.yaml, which add rules for the same hosts.
+  # The hosts are the ones gws 0.22.5 uses; check them when bumping GWS_VERSION.
+  # A wildcard cannot be used: it would overlap oauth2.googleapis.com above
+  # (ADR-0003). Reads that Google serves over POST are listed explicitly.
+  # Calendar, Drive and API discovery. freeBusy and download only read.
+  - host: www.googleapis.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/calendar/v3/freeBusy" }
+      - allow: { method: POST, path: "/drive/v3/files/*/download" }
+  - host: calendar-json.googleapis.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/calendar/v3/freeBusy" }
+  - host: drive.googleapis.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/drive/v3/files/*/download" }
+  - host: sheets.googleapis.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/v4/spreadsheets/*:getByDataFilter" }
+      - allow: { method: POST, path: "/v4/spreadsheets/*/values:batchGetByDataFilter" }
+      - allow: { method: POST, path: "/v4/spreadsheets/*/developerMetadata:search" }
+  - host: chat.googleapis.com
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/v1/spaces/*/messages:search" }
+  # Model Armor checks text and stores nothing.
+  - host: "**.rep.googleapis.com"
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: { method: GET, path: "**" }
+      - allow: { method: HEAD, path: "**" }
+      - allow: { method: OPTIONS, path: "**" }
+      - allow: { method: POST, path: "/v1/projects/*/locations/*/templates/*:sanitizeUserPrompt" }
+      - allow: { method: POST, path: "/v1/projects/*/locations/*/templates/*:sanitizeModelResponse" }
+  - { host: googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: admin.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: alertcenter.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: classroom.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: cloudidentity.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: docs.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: forms.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: gmail.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: groupssettings.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: keep.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: licensing.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: meet.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: people.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: pubsub.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: reseller.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: script.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: slides.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: tasks.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: vault.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
+  - { host: workspaceevents.googleapis.com, port: 443, protocol: rest, enforcement: enforce, access: read-only }
 binaries:
   - /usr/local/bin/gws
   - /usr/lib/node_modules/@googleworkspace/**

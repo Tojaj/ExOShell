@@ -116,6 +116,20 @@ For another GitLab instance, create a separate provider profile, baseline policy
 key, and host-specific overlays. Do not use host substitution: independent,
 named policy entries keep each instance's grants auditable.
 
+## Google overlays
+
+These add write rules for `gws` to hosts that the `exoshell-gws-cli` provider grants
+read-only ([ADR-0079](../adrs/adr0079-google-access-through-provider-and-permissive-policy.md)):
+
+- `google-calendar.yaml`: create, edit, move and delete events.
+- `google-docs-drive.yaml`: create and edit Docs, Sheets, Slides and Drive files, and
+  comments. No sharing or permanent deletion.
+- `google-gmail-drafts.yaml`: create and edit drafts.
+- `google-gmail-send.yaml`: send mail. This cannot be undone.
+
+`policies/permissive.yaml` repeats `github-issues-prs.yaml` and
+`gitlab-com-issues-mrs.yaml`. Change them together; a test compares them.
+
 ## Ubuntu updates
 
 `ubuntu-updates.yaml` allows APT to read `/ubuntu/**` from
