@@ -10,7 +10,6 @@ on:
       - 'tests/test_atlassian_mcp_startup.py'
       - 'tests/test_codex_auth_startup.py'
       - 'tests/test_skills.py'
-      - 'tests/test_skopeo.py'
       - 'tests/conftest.py'
       - 'tests/support.py'
       - pytest.ini

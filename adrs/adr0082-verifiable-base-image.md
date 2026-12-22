@@ -63,8 +63,11 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
 - Someone who can change `main` can still publish an attested image. Attestation proves
   where an image was built, not that its content is good.
 - Indirect npm and Python dependencies in the image are still resolved at build time.
-- Some findings stay until upstream acts: Ubuntu must rebuild `skopeo` with a newer Go,
-  and npm must update the packages it bundles.
+- The image no longer includes `skopeo`. Ubuntu packages it in `universe`, last rebuilt it
+  in July 2025, and it brought in unused container network plugins. Together they caused
+  most of the alerts. `oras` covers registry reads, but not other image formats.
+- Some findings stay until upstream acts. For example, npm must update the packages it
+  bundles.
 - Nothing updates the Grype pin on its own. The `bump-exoshell-base-versions` skill
   reports new releases and updates the version and checksum together.
 

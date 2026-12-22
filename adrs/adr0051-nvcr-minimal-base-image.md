@@ -14,6 +14,9 @@ topics:
 > [ADR-0076](adr0076-drop-pre-release-compatibility.md) (no image markers). The base
 > image is now pinned by digest.
 
+> Amended by [ADR-0082](adr0082-verifiable-base-image.md): the image no longer includes
+> `skopeo`. Python and npm versions are now `ARG` pins.
+
 ## Context
 
 The primary driver is upstream retirement. `NVIDIA/OpenShell-Community`

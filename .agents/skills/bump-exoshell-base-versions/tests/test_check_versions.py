@@ -213,6 +213,55 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(row["status"], "error")
         self.assertIn("policy_denied", row["note"])
 
+    def test_npm_stays_on_pinned_major(self):
+        entry = {"bin": {"npm": "x"}, "dist": {"tarball": "https://example.test/x"}}
+        metadata = {
+            "dist-tags": {"latest": "12.1.0"},
+            "versions": {v: entry for v in ("11.1.0", "11.2.0", "12.1.0")},
+        }
+        row = checker.check("NPM_VERSION", "11.1.0", 0, lambda *a, **k: metadata)
+        self.assertEqual((row["candidate"], row["status"]), ("11.2.0", "upgrade"))
+        self.assertIn("12.1.0", row["note"])
+
+    def python_builds(self, *builds):
+        return {
+            f"{version}-{family}-{variant}-{prerelease}": {
+                "name": "cpython",
+                "os": "linux",
+                "libc": "gnu",
+                "arch": {"family": family, "variant": None},
+                "variant": variant,
+                "prerelease": prerelease,
+                **dict(zip(("major", "minor", "patch"), version, strict=True)),
+            }
+            for version, family, variant, prerelease in builds
+        }
+
+    def test_python_offers_only_builds_of_the_pinned_uv_and_minor(self):
+        builds = self.python_builds(
+            ((3, 14, 9), "x86_64", None, ""),
+            ((3, 14, 9), "aarch64", None, ""),
+            ((3, 14, 10), "x86_64", "freethreaded", ""),
+            ((3, 14, 11), "x86_64", None, "rc1"),
+            ((3, 15, 1), "x86_64", None, ""),
+        )
+        urls = []
+
+        def source(url, **kwargs):
+            urls.append(url)
+            return builds
+
+        row = checker.check("PYTHON_VERSION", "3.14.3", 0, source)
+        self.assertEqual((row["candidate"], row["status"]), ("3.14.9", "upgrade"))
+        self.assertIn("3.15", row["note"])
+        self.assertIn(f"/uv/{checker.parse_pins()['UV_VERSION']}/", urls[0])
+
+    def test_python_missing_arm64_build_blocks_upgrade(self):
+        builds = self.python_builds(((3, 14, 9), "x86_64", None, ""))
+        row = checker.check("PYTHON_VERSION", "3.14.3", 0, lambda *a, **k: builds)
+        self.assertEqual((row["candidate"], row["status"]), ("3.14.9", "error"))
+        self.assertIn("aarch64", row["note"])
+
     def test_base_image_upgrade_reports_tag_and_digest(self):
         roundtrip = nvcr_roundtrip_factory(
             ["24.04", "noble-20251013", "noble-20261120.1"], "sha256:abc123"
