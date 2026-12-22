@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Check that a built base image has the pinned `sandbox` identity.
+"""Check a built base image's `sandbox` identity and readable configuration.
 
   scripts/check-image-identity.py [--engine docker|podman] IMAGE
 
 The gateway maps the host user onto `sandbox` with
 `userns = "keep-id:uid=N,gid=N"` (ADR-0070), so the image must create
 `sandbox` with exactly the IDs in exoshell.images and label them.
+
+The image's configuration must also be readable by `sandbox`: newer BuildKit
+gives the parent directories that `COPY --chmod=0644` creates that same mode,
+which hides everything below them.
 """
 
 from __future__ import annotations
@@ -19,6 +23,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from exoshell import images
+
+READABLE = (
+    "/etc/codex/config.toml",
+    "/etc/claude-code/CLAUDE.md",
+    "/etc/exoshell/claude-atlassian.json",
+    "/etc/exoshell/instructions/openshell-sandbox.md",
+    "/etc/exoshell/instructions-import-v1",
+    "/etc/exoshell/skills-import-v1",
+    "/usr/local/lib/exoshell/render-agent-instructions.py",
+)
 
 
 def output(command: list[str]) -> str:
@@ -58,6 +72,24 @@ def problems(engine: str, image: str) -> list[str]:
         )
         if label != want:
             result.append(f"label {labels[key]} is {label!r}, expected {want}")
+    script = 'for f; do test -r "$f" || echo "$f"; done'
+    unreadable = output(
+        [
+            engine,
+            "run",
+            "--rm",
+            "--user",
+            "sandbox",
+            "--entrypoint",
+            "sh",
+            image,
+            "-c",
+            script,
+            "sh",
+            *READABLE,
+        ]
+    )
+    result += [f"sandbox cannot read {path}" for path in unreadable.splitlines()]
     return result
 
 
@@ -71,7 +103,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {problem}", file=sys.stderr)
     if found:
         return 1
-    print(f"ok: sandbox is {images.SANDBOX_UID}:{images.SANDBOX_GID} and labelled")
+    print(
+        f"ok: sandbox is {images.SANDBOX_UID}:{images.SANDBOX_GID} and labelled; configuration is readable"
+    )
     return 0
 
 

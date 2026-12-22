@@ -283,6 +283,9 @@ ENV GLAB_CONFIG_DIR=/etc/glab-cli \
 # Codex's SQLite migrations need a writable temp directory. SQLite checks
 # /var/tmp first, but the sandbox policy allows /tmp instead.
 ENV SQLITE_TMPDIR=/tmp
+# Create the parents first: newer BuildKit (seen in v0.35.1) gives directories that
+# a COPY creates its --chmod value, and `sandbox` cannot enter a 0644 directory.
+RUN install -d -m 0755 /etc/codex /etc/exoshell /etc/exoshell/instructions /usr/local/lib/exoshell
 # System-level Codex defaults are independent of disposable user state.
 COPY --chmod=0644 codex.config.toml /etc/codex/config.toml
 COPY --chmod=0644 agent-instructions/ /etc/exoshell/instructions/
