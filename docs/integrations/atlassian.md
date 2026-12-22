@@ -23,9 +23,7 @@ completes the flow.
 The client ID and refresh token stay on the host in
 `~/.local/state/exoshell/oauth/atlassian-mcp.json` (a `0700` directory and a
 `0600` file, readable only by you from the moment they exist). Access tokens
-are never stored there. State from the old helper in
-`~/.config/openshell/atlassian-mcp-oauth.json` is moved there automatically the
-first time it is needed.
+are never stored there.
 
 Access tokens last about an hour. Refresh them before starting a sandbox:
 

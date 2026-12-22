@@ -55,8 +55,19 @@ userns = "keep-id:uid=1000,gid=1000"
 Restart the gateway, run `exoshell update`, and check with `exoshell doctor`.
 Without this change the sandbox cannot write your project files. `exoshell
 image build` and the local layer are gone; remove the old image with
-`exoshell uninstall` or `podman rmi localhost/exoshell-local:latest`, and drop any
+`podman rmi localhost/exoshell-local:latest`, and drop any
 `image = "localhost/exoshell-local:latest"` line from your configuration.
+
+## Changes that need a step from you
+
+- **Images:** the launcher no longer checks whether an image can import skills
+  and instructions. Rebuild images derived from an older base, or `--skill` and
+  `--instruction` are ignored without an error. In the other direction, an older
+  launcher reports the new image as lacking support; upgrade the launcher.
+- **Atlassian:** `~/.config/openshell/atlassian-mcp-oauth.json`, written by the
+  removed shell helper, is no longer read. If you still have that file, run
+  `exoshell providers rotate NAME` to authorize again and then delete it: it
+  holds a refresh token.
 
 ## What is recorded
 

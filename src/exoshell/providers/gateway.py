@@ -1,4 +1,4 @@
-"""The only place that runs `openshell provider ...`.
+"""The only place that runs `openshell provider ...` and lists sandboxes.
 
 Secrets reach OpenShell through the subprocess environment with
 ``--credential KEY``; they never appear on argv and OpenShell's output is not
@@ -55,18 +55,8 @@ def _already_exists(output: str) -> bool:
     return "already exists" in lowered or "already imported" in lowered
 
 
-def _json_items(payload: Any) -> list[Any]:
-    if isinstance(payload, dict):
-        for key in ("profiles", "items", "data"):
-            if isinstance(payload.get(key), list):
-                return payload[key]
-        # Some CLIs return {"<id>": {...}} mappings.
-        return list(payload.values())
-    return payload if isinstance(payload, list) else []
-
-
 class Gateway:
-    """Thin wrapper over the OpenShell CLI for provider operations."""
+    """Thin wrapper over the OpenShell CLI (output shapes of the 0.1.12 target)."""
 
     def _run(self, command: list[str], **options: Any) -> subprocess.CompletedProcess:
         try:
@@ -90,97 +80,82 @@ class Gateway:
         return True
 
     def imported_profile_ids(self) -> set[str]:
-        """Imported profile IDs from `profile list -o json`, else the text table."""
-        result = self._run(
-            ["openshell", "provider", "profile", "list", "-o", "json"],
-            capture_output=True,
-            text=True,
+        """Imported profile IDs; `profile list -o json` prints one array."""
+        what = "OpenShell provider profile list"
+        payload = self._json(
+            ["openshell", "provider", "profile", "list", "-o", "json"], what
         )
-        if result.returncode == 0:
-            try:
-                payload = json.loads(result.stdout)
-            except json.JSONDecodeError:
-                pass
-            else:
-                ids: set[str] = set()
-                for entry in _json_items(payload):
-                    if isinstance(entry, str):
-                        ids.add(entry)
-                    elif isinstance(entry, dict):
-                        for key in ("id", "name", "profile_id"):
-                            if isinstance(entry.get(key), str):
-                                ids.add(entry[key])
-                                break
-                return ids
-        # Text-table fallback: first column after the header line.
-        result = self._run(
-            ["openshell", "provider", "profile", "list"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-        )
-        if result.returncode != 0:
-            raise GatewayError(
-                f"OpenShell provider profile list failed (exit {result.returncode})."
-            )
-        return {
-            parts[0]
-            for line in result.stdout.splitlines()[1:]
-            if (parts := line.split())
-        }
+        if not isinstance(payload, list) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("id"), str)
+            for entry in payload
+        ):
+            raise GatewayError(f"unexpected response from {what}")
+        return {entry["id"] for entry in payload}
 
-    def instances(self) -> list[Instance]:
-        """List provider instances, following pages and validating every entry.
+    def _json(self, command: list[str], what: str) -> Any:
+        result = self._run(command, stdout=subprocess.PIPE, text=True)
+        if result.returncode:
+            raise GatewayError(f"{what} failed (exit {result.returncode}).")
+        try:
+            return json.loads(result.stdout)
+        except json.JSONDecodeError as error:
+            raise GatewayError(f"{what} returned invalid JSON: {error}") from error
 
-        A missing ``credential_keys`` is treated as no stored credentials; a
-        present one must be a list of strings.
-        """
-        found: list[Instance] = []
-        command = ["openshell", "provider", "list", "-o", "json"]
+    def _listed(self, command: list[str], key: str, what: str) -> list[dict[str, Any]]:
+        """Entries of a paginated list command, following every page."""
+        found: list[dict[str, Any]] = []
         next_page = command
         seen_tokens: set[str] = set()
         while True:
-            # The page token is an argument to the OpenShell provider list command.
-            result = self._run(next_page, stdout=subprocess.PIPE, text=True)
-            if result.returncode:
-                raise GatewayError(
-                    f"OpenShell provider list failed (exit {result.returncode})."
-                )
-            try:
-                page = json.loads(result.stdout)
-            except json.JSONDecodeError as error:
-                raise GatewayError(
-                    f"OpenShell provider list returned invalid JSON: {error}"
-                ) from error
+            page = self._json(next_page, what)
             if (
                 not isinstance(page, dict)
-                or not isinstance(page.get("providers"), list)
+                or not isinstance(page.get(key), list)
                 or not isinstance(page.get("next_page_token"), str)
             ):
-                raise GatewayError("unexpected response from OpenShell provider list")
-            for provider in page["providers"]:
-                keys = (
-                    provider.get("credential_keys", [])
-                    if isinstance(provider, dict)
-                    else None
-                )
-                if (
-                    not isinstance(provider, dict)
-                    or not all(
-                        isinstance(provider.get(key), str) for key in ("name", "type")
-                    )
-                    or not isinstance(keys, list)
-                    or not all(isinstance(key, str) for key in keys)
+                raise GatewayError(f"unexpected response from {what}")
+            for entry in page[key]:
+                if not isinstance(entry, dict) or not isinstance(
+                    entry.get("name"), str
                 ):
-                    raise GatewayError("unexpected provider entry from OpenShell")
-                found.append(Instance(provider["name"], provider["type"], list(keys)))
+                    raise GatewayError(f"unexpected entry from {what}")
+                found.append(entry)
             token = page["next_page_token"]
             if not token:
                 return found
             if token in seen_tokens:
-                raise GatewayError("repeated page token from OpenShell provider list")
+                raise GatewayError(f"repeated page token from {what}")
             seen_tokens.add(token)
             next_page = [*command, "--page-token", token]
+
+    def instances(self) -> list[Instance]:
+        """List provider instances, validating every entry.
+
+        A missing ``credential_keys`` is treated as no stored credentials; a
+        present one must be a list of strings.
+        """
+        what = "OpenShell provider list"
+        found: list[Instance] = []
+        for provider in self._listed(
+            ["openshell", "provider", "list", "-o", "json"], "providers", what
+        ):
+            keys = provider.get("credential_keys", [])
+            if (
+                not isinstance(provider.get("type"), str)
+                or not isinstance(keys, list)
+                or not all(isinstance(key, str) for key in keys)
+            ):
+                raise GatewayError(f"unexpected entry from {what}")
+            found.append(Instance(provider["name"], provider["type"], list(keys)))
+        return found
+
+    def sandboxes(self, selector: str) -> list[str]:
+        """Names of the sandboxes matching a label selector."""
+        command = ["openshell", "sandbox", "list", "--selector", selector]
+        entries = self._listed(
+            [*command, "-o", "json"], "sandboxes", "OpenShell sandbox list"
+        )
+        return [entry["name"] for entry in entries]
 
     def export_profile(self, profile_id: str) -> dict[str, Any]:
         result = self._run(
@@ -241,8 +216,6 @@ class Gateway:
         name: str,
         profile_id: str,
         secrets: dict[str, str],
-        *,
-        from_existing: bool = False,
     ) -> None:
         command = [
             "openshell",
@@ -253,11 +226,8 @@ class Gateway:
             "--type",
             profile_id,
         ]
-        if from_existing:
-            command.append("--from-existing")
-        else:
-            for key in sorted(secrets):
-                command.extend(("--credential", key))
+        for key in sorted(secrets):
+            command.extend(("--credential", key))
         self._run_with_secrets(
             command, secrets, f"OpenShell provider create failed for {name}"
         )

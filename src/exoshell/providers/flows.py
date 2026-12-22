@@ -133,7 +133,6 @@ class _AddSession:
         elif (
             not acquired.values
             and not acquired.credential_free
-            and not acquired.from_existing
             and not self.ui.confirm(f"Create {chosen} without credentials")
         ):
             self._skip(pid, "not created")
@@ -141,8 +140,6 @@ class _AddSession:
         if acquired.credential_free:
             self.ui.info("Credential-free profile; creating without credentials.")
             detail = "no credentials"
-        elif acquired.from_existing:
-            detail = "--from-existing"
         elif acquired.values:
             detail = f"--credential {', '.join(sorted(acquired.values))}"
         else:
@@ -151,9 +148,7 @@ class _AddSession:
             self._skip(pid, "not created")
             return
         try:
-            self.gateway.create(
-                chosen, pid, acquired.values, from_existing=acquired.from_existing
-            )
+            self.gateway.create(chosen, pid, acquired.values)
         except GatewayError as error:
             self._fail(pid, str(error))
             return

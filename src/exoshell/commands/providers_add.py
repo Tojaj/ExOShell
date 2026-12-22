@@ -11,8 +11,7 @@ sandbox):
 Credentials come from the environment variables named by the profile when set
 (you are asked to confirm, or not asked with -y) and are otherwise read with
 getpass. They reach `openshell` only through the subprocess environment.
-Credential-free profiles are created without credentials; discovery-only
-profiles use `--from-existing`.
+Credential-free profiles are created without credentials.
 """
 
 from __future__ import annotations

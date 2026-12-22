@@ -94,8 +94,8 @@ class FakeGateway:
             raise GatewayError("update failed")
         self.updates.append((name, dict(secrets)))
 
-    def create(self, name, profile_id, secrets, *, from_existing=False):
-        self.created.append((name, profile_id, dict(secrets), from_existing))
+    def create(self, name, profile_id, secrets):
+        self.created.append((name, profile_id, dict(secrets)))
 
     def delete(self, name):
         if self.fail_delete:
@@ -354,7 +354,6 @@ class AddRotateWithOAuthTests(unittest.TestCase):
                     "exoshell-atlassian-mcp",
                     "exoshell-atlassian-mcp",
                     {KEY: "oauth-token"},
-                    False,
                 )
             ],
         )

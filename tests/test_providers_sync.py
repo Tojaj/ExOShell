@@ -33,7 +33,7 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
     if arguments == ["--help"]:
         pass
     elif arguments == ["provider", "profile", "list", "-o", "json"]:
-        print(json.dumps({{"profiles": [{{"id": i}} for i in state["live"]]}}))
+        print(json.dumps([{{"id": i}} for i in state["live"]]))
     elif arguments[:3] == ["provider", "profile", "export"]:
         live = state["live"].get(arguments[3])
         if live is None:

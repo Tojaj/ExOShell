@@ -85,7 +85,8 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
     state["calls"].append(a)
     code = 0
     if a[:2] == ["sandbox", "list"]:
-        print(json.dumps({{"sandboxes": [{{"name": n}} for n in state["sandboxes"]]}}))
+        names = [{{"name": n}} for n in state["sandboxes"]]
+        print(json.dumps({{"sandboxes": names, "next_page_token": ""}}))
     elif a[:2] == ["sandbox", "delete"]:
         state["sandboxes"].remove(a[2])
     elif a[:3] == ["provider", "list", "-o"]:
@@ -93,7 +94,7 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
     elif a[:2] == ["provider", "delete"]:
         state["providers"] = [p for p in state["providers"] if p["name"] != a[2]]
     elif a[:4] == ["provider", "profile", "list", "-o"]:
-        print(json.dumps({{"profiles": [{{"id": i}} for i in state["profiles"]]}}))
+        print(json.dumps([{{"id": i}} for i in state["profiles"]]))
     elif a[:3] == ["provider", "profile", "delete"]:
         state["profiles"].remove(a[3])
     elif a == ["--help"]:
@@ -141,7 +142,7 @@ class UninstallTests(unittest.TestCase):
                     ],
                     "profiles": ["exoshell-github-cli", "custom-profile"],
                     "images": [
-                        images.LEGACY_LOCAL_IMAGE,
+                        images.CHECKOUT_BASE_IMAGE,
                         f"{images.REGISTRY_IMAGE}:main",
                         "docker.io/library/alpine:latest",
                     ],

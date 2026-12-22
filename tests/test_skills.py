@@ -180,7 +180,6 @@ class SkillTests(unittest.TestCase):
                 )
                 self.assertNotIn("--no-keep", command)
                 self.assertIn("EXOSHELL_SKILLS_SNAPSHOT=/tmp/exoshell-skills", command)
-                self.assertIn("/bin/sh", command)
                 if isinstance(result, BaseException):
                     raise result
                 return result
@@ -238,21 +237,6 @@ class SkillTests(unittest.TestCase):
             self.assertIn(
                 f"exoshell: skills = {json.dumps([str(source)])}", stderr.getvalue()
             )
-
-    def test_old_image_gate_fails_clearly_and_supported_image_executes(self) -> None:
-        settings = self.settings()
-        settings["skills_snapshot"] = self.root
-        command = launcher.create_command(settings, [], None, None)
-        start = command.index("/bin/sh")
-        gate = command[start : start + 4]
-        marker = self.root / "capability"
-        gate[2] = gate[2].replace("/etc/exoshell/skills-import-v1", str(marker))
-        invocation = [*gate, "/bin/sh", "-c", "exit 7"]
-        result = subprocess.run(invocation, check=False, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("rebuild the sandbox image", result.stderr)
-        marker.touch()
-        self.assertEqual(subprocess.run(invocation, check=False).returncode, 7)
 
     def test_startup_import_preserves_image_skills_and_consumes_setting(self) -> None:
         source = self.skill("snapshot/imported")
@@ -323,7 +307,6 @@ class SkillTests(unittest.TestCase):
     ) -> None:
         dockerfile = (ROOT / "sandboxes/exoshell-base/Dockerfile").read_text()
         self.assertIn("ln -s ../.agents/skills /sandbox/.claude/skills", dockerfile)
-        self.assertIn("touch /etc/exoshell/skills-import-v1", dockerfile)
         skills = self.skill("home/.agents/skills/example")
         claude = self.root / "home/.claude"
         claude.mkdir()

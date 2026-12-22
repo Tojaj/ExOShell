@@ -97,38 +97,6 @@ def credential_slots(profile: dict[str, Any]) -> list[Slot]:
     return slots
 
 
-def discovery_slots(profile: dict[str, Any]) -> list[Slot]:
-    """Best-effort slots for discovery-only profiles (no credentials block).
-
-    The discovery section references credential names; without a credentials
-    block there are no env_vars to look up, so each entry is prompted by name
-    and used as its own environment variable (uppercased when it looks like
-    a bare identifier).
-    """
-    discovery = profile.get("discovery")
-    if not isinstance(discovery, dict):
-        return []
-    names = discovery.get("credentials")
-    if not isinstance(names, list):
-        return []
-    slots: list[Slot] = []
-    for entry in names:
-        if isinstance(entry, str) and entry:
-            env = (
-                entry
-                if any(c in entry for c in ("_", "-")) or entry.isupper()
-                else entry.upper()
-            )
-            env = env.replace("-", "_")
-            slots.append((entry, [env]))
-        elif isinstance(entry, dict):
-            for key in ("env_var", "env", "name"):
-                if isinstance(entry.get(key), str) and entry[key]:
-                    slots.append((entry.get("description") or entry[key], [entry[key]]))
-                    break
-    return slots
-
-
 def is_required(profile: dict[str, Any], description: str) -> bool:
     for credential in profile.get("credentials") or []:
         if not isinstance(credential, dict):

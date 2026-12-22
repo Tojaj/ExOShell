@@ -38,8 +38,6 @@ CALLBACK_TIMEOUT = 300.0
 # Access tokens live about an hour; treat older ones as expired.
 TOKEN_LIFETIME = 55 * 60
 STATE_FILE = "atlassian-mcp.json"
-# The unkeyed state of the old helper belonged to this instance name.
-LEGACY_PROVIDER = "atlassian-mcp"
 
 
 class OAuthError(Exception):
@@ -130,17 +128,9 @@ class StateStore:
     def __init__(
         self,
         path: Path | None = None,
-        legacy: Path | None = None,
         notify: Callable[[str], None] | None = None,
     ) -> None:
         self.path = path or exoshell_state.state_dir() / "oauth" / STATE_FILE
-        if legacy is None:
-            config = os.environ.get("XDG_CONFIG_HOME", "")
-            base = (
-                Path(config) if Path(config).is_absolute() else Path.home() / ".config"
-            )
-            legacy = base / "openshell" / "atlassian-mcp-oauth.json"
-        self.legacy = legacy
         self._notify = notify or (lambda message: None)
 
     # -- permissions -------------------------------------------------------
@@ -173,7 +163,6 @@ class StateStore:
     # -- reading -----------------------------------------------------------
 
     def _load(self) -> dict[str, dict[str, str]]:
-        self._migrate()
         if not self._prepare_directory(create=False) or not os.path.lexists(self.path):
             return {}
         self._check_owner_only(self.path, 0o600, "state file")
@@ -226,32 +215,6 @@ class StateStore:
         providers = self._load()
         if providers.pop(name, None) is not None:
             self._save(providers)
-
-    # -- migration from the old helper -------------------------------------
-
-    def _migrate(self) -> None:
-        if os.path.lexists(self.path) or not self.legacy.is_file():
-            return
-        try:
-            data = json.loads(self.legacy.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            self._notify(f"warning: ignoring unreadable OAuth state {self.legacy}")
-            return
-        if isinstance(data, dict) and isinstance(data.get("providers"), dict):
-            providers = data["providers"]
-        elif isinstance(data, dict):
-            providers = {LEGACY_PROVIDER: data}  # the unkeyed shape
-        else:
-            self._notify(f"warning: ignoring unexpected OAuth state {self.legacy}")
-            return
-        cleaned = {
-            str(name): {k: v for k, v in entry.items() if isinstance(v, str)}
-            for name, entry in providers.items()
-            if isinstance(entry, dict)
-        }
-        self._save(cleaned)
-        self.legacy.unlink()
-        self._notify(f"note: moved OAuth state from {self.legacy} to {self.path}")
 
 
 @dataclass(frozen=True)

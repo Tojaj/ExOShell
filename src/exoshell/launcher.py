@@ -1120,24 +1120,6 @@ def create_command(
     if settings.get("instruction_snapshot") is not None:
         command.extend(["--env", "EXOSHELL_IMPORT_INSTRUCTIONS=1"])
     command.append("--")
-    # Fail explicitly when an older image cannot consume a requested snapshot.
-    for key, marker, label in (
-        ("skills_snapshot", "skills-import-v1", "skill"),
-        ("instruction_snapshot", "instructions-import-v1", "instruction"),
-    ):
-        if settings.get(key) is not None:
-            command.extend(
-                [
-                    "/bin/sh",
-                    "-c",
-                    (
-                        f"if [ ! -f /etc/exoshell/{marker} ]; then "
-                        f'echo "exoshell: image lacks {label} import support; rebuild the sandbox image" >&2; '
-                        'exit 2; fi; exec "$@"'
-                    ),
-                    f"exoshell-{label}s",
-                ]
-            )
     command.extend(
         [
             "/usr/local/bin/exoshell-agent",
