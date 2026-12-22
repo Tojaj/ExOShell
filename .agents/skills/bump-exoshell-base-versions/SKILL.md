@@ -9,7 +9,7 @@ Follow [ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md):
 present release choices before editing pins. Do not infer an
 upgrade from a failed lookup or failed asset check.
 
-Run the read-only checker from the repository root:
+Run the checker, which is read-only without `--set`, from the repository root:
 
 ```bash
 python3 .agents/skills/bump-exoshell-base-versions/scripts/check_versions.py
@@ -44,10 +44,20 @@ tag proves nothing. Never float `:latest` or `24.04`.
 Show the report and ask which pins the user wants changed. Ask
 separately before moving `oc` to another minor stream. If a source or
 install asset cannot be verified, explain the failure and resolve it
-before suggesting that pin for an update. Update only selected ARGs;
-preserve installer commands, executable paths, and version checks.
-`GH_VERSION` and `NODE_VERSION` are declared twice (before and after
-`FROM`); update both copies. For OpenCode, confirm its native
+before suggesting that pin for an update. Update only the selected pins, in
+one command that writes each version (every declaration of it) and the
+checksums or image digest that belong to it:
+
+```bash
+python3 .agents/skills/bump-exoshell-base-versions/scripts/check_versions.py \
+  --set GH_VERSION=X.Y.Z --set UV_VERSION=X.Y.Z
+```
+
+Never edit a checksum by hand to make a build pass. If the command says that
+upstream changed the checksum of a version that is already pinned, or a build
+fails its checksum, stop and tell the user: a published release should not
+change ([ADR 0074](../../../adrs/adr0074-pin-download-checksums.md)).
+Preserve installer commands, executable paths, and version checks. For OpenCode, confirm its native
 executable still matches the policy paths in
 [ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md).
 

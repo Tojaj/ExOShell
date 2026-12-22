@@ -279,5 +279,68 @@ class CheckerTests(unittest.TestCase):
                 self.assertEqual(requested[-1], f"https://pypi.org/pypi/{package}/json")
 
 
+class ChecksumTests(unittest.TestCase):
+    OLD, NEW = "a" * 64, "b" * 64
+
+    def dockerfile(self, tool):
+        return (
+            f"ARG {tool}_VERSION=1.0.0\nFROM x\nARG {tool}_VERSION=1.0.0\n"
+            f"ARG {tool}_SHA256_AMD64={self.OLD}\nARG {tool}_SHA256_ARM64={self.OLD}\n"
+        )
+
+    def test_every_direct_download_is_checked(self):
+        text = checker.DOCKERFILE.read_text()
+        downloads = text.count("curl -fsSL") - text.count("claude.ai/install.sh")
+        self.assertEqual(text.count("| sha256sum -c -"), downloads)
+        self.assertEqual(len(checker.CHECKSUMS), downloads)
+        for pin in checker.CHECKSUMS:
+            tool = pin.removesuffix("_VERSION")
+            for arch in ("AMD64", "ARM64"):
+                with self.subTest(tool=tool, arch=arch):
+                    self.assertRegex(
+                        text, rf"(?m)^ARG {tool}_SHA256_{arch}=[0-9a-f]{{64}}$"
+                    )
+                    self.assertIn(f"${{{tool}_SHA256_{arch}}}", text)
+
+    def test_set_updates_every_version_line_and_both_checksums(self):
+        listing = (
+            f"{self.NEW}  gh_1.1.0_linux_amd64.deb\n"
+            f"{'c' * 64} *gh_1.1.0_linux_arm64.deb\n"
+        )
+        text = checker.set_versions(
+            self.dockerfile("GH"), {"GH_VERSION": "1.1.0"}, lambda *a, **k: listing
+        )
+        self.assertEqual(text.count("ARG GH_VERSION=1.1.0\n"), 2)
+        self.assertIn(f"ARG GH_SHA256_AMD64={self.NEW}\n", text)
+        self.assertIn(f"ARG GH_SHA256_ARM64={'c' * 64}\n", text)
+
+    def test_set_reads_the_sha256_column_of_the_yq_list(self):
+        def get(url, **_):
+            if url.endswith("_hashes_order"):
+                return "SHA-512\nSHA-256"
+            return "".join(
+                f"yq_linux_{arch} {'d' * 128} {self.NEW}\n"
+                for arch in ("amd64", "arm64")
+            )
+
+        text = checker.set_versions(self.dockerfile("YQ"), {"YQ_VERSION": "1.1.0"}, get)
+        self.assertEqual(text.count(self.NEW), 2)
+
+    def test_set_refuses_a_changed_checksum_for_the_pinned_version(self):
+        listing = "".join(
+            f"{self.NEW}  gh_1.0.0_linux_{arch}.deb\n" for arch in ("amd64", "arm64")
+        )
+        with self.assertRaisesRegex(ValueError, "already pinned"):
+            checker.set_versions(
+                self.dockerfile("GH"), {"GH_VERSION": "1.0.0"}, lambda *a, **k: listing
+            )
+
+    def test_set_fails_when_a_checksum_is_not_published(self):
+        with self.assertRaisesRegex(LookupError, "no published SHA-256"):
+            checker.set_versions(
+                self.dockerfile("GH"), {"GH_VERSION": "1.1.0"}, lambda *a, **k: ""
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
