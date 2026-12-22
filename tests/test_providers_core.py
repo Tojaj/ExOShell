@@ -176,17 +176,20 @@ class GatewaySecretTests(unittest.TestCase):
 
 
 class DefinitionTests(unittest.TestCase):
-    def test_stored_credentials_pick_only_stored_aliases(self) -> None:
+    def test_rotation_slots_are_the_stored_and_the_missing_required_ones(self) -> None:
         profile = {
             "credentials": [
                 {"name": "token", "env_vars": ["A", "B"], "description": "Token"},
-                {"name": "other"},
+                {"name": "other", "required": False},
             ]
         }
-        self.assertEqual(
-            definitions.stored_credentials(["B", "C"], profile), [("Token", ["B"])]
-        )
-        self.assertEqual(definitions.stored_credentials([], profile), [])
+        for stored, expected in (
+            (["B", "C"], [("Token", ["B"])]),
+            (["other"], [("Token", ["A", "B"]), ("other", ["other"])]),
+            ([], [("Token", ["A", "B"])]),
+        ):
+            with self.subTest(stored=stored):
+                self.assertEqual(definitions.rotation_slots(stored, profile), expected)
 
     def test_load_profiles_without_a_warning_callback(self) -> None:
         import tempfile

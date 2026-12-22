@@ -40,7 +40,8 @@ unchanged.
 - `--check` gives later update and diagnostics commands a way to detect stale
   profiles.
 - Credential placement fields are still not refreshed (see
-  [ADR-0050](adr0050-target-openshell-0-1-12.md)).
+  [ADR-0050](adr0050-target-openshell-0-1-12.md)). Amended by
+  [ADR-0077](adr0077-sync-whole-provider-profiles.md): every field is refreshed.
 
 ## References
 

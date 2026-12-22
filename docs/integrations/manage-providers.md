@@ -69,24 +69,20 @@ with status 1 if any profile is out of date. That suits scripts and reminders.
 
 ### What changes
 
-The command exports each live profile and replaces its `description`,
-`endpoints`, and `binaries` with the corresponding fields from the definition.
-These fields are replaced in full, so review the diff for local gateway edits
-that would be overwritten. Other live fields, including `resource_version`,
-deployment metadata, credential definitions, and discovery settings, are
-preserved. Empty values the gateway adds as defaults are ignored when deciding
-whether a profile changed. The command runs lint before submitting the update
+The command exports each live profile and replaces it with the definition,
+including its credential, discovery, and refresh settings. Review the diff for
+local gateway edits that would be overwritten. Only the fields the gateway owns
+(`resource_version`, `source`, and `scope`) and annotations that the definition
+does not set are kept. Empty values the gateway adds as defaults are ignored
+when deciding whether a profile changed. The command runs lint before submitting the update
 and tolerates the expected diagnostic that the profile ID already exists.
 
-On 0.1.12, credential placement changes (`auth_style`, `header_name`,
-`query_param`, `path_template`) are NOT applied by this command — use the manual
-export/edit/update workflow for those fields and re-import via resource-version
-(editing YAML alone does not update the gateway catalog; upgrade the gateway
-before the supervisor for non-`Authorization` placements).
+The command prints a warning for each credential that is added, removed, or
+changed. Existing provider instances and their stored credentials are kept, but
+an instance may then lack a new required credential: `exoshell providers` shows
+which, and `exoshell providers rotate NAME` asks for it. When credential
+placement changes, upgrade the gateway before the supervisor.
 
-This refresh keeps existing provider instances and their stored credentials.
-Changes to other profile fields need a
-[manual export, edit, and update](../customize/providers.md#lint-and-import-profiles).
 Profiles maintained in a separate customization repository need their own
 update workflow unless matching definitions are in your user data directory or
 passed with `--profile-dir`.
@@ -119,12 +115,6 @@ each replacement at its hidden prompt.
 Press Enter to skip a credential. For example, a GitHub token prompt updates
 both aliases if the instance stores both. For Google Workspace, you can skip
 the client ID and client secret and replace just the refresh token.
-
-To include every provider in the active workspace, run:
-
-```bash
-exoshell providers rotate
-```
 
 For providers outside the bundled profiles, the helper uses the stored
 credential environment variable names from OpenShell and prompts for each key

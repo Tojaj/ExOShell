@@ -86,9 +86,8 @@ For imported profiles, use the resource-version update procedure
 (`export` → carry `resource_version` → `update`), not create-only import.
 Editing example YAML alone does not update the gateway catalog; upgrade the
 gateway before the supervisor for non-`Authorization` placements.
-`exoshell providers sync` refreshes only `description`,
-`endpoints`, and `binaries` — credential/`auth_style` changes need manual
-export, edit, and update. `lint -f` on an already-imported ID reports
+`exoshell providers sync` does this for the ExOShell profiles, including
+credential and `auth_style` changes. `lint -f` on an already-imported ID reports
 `already exists`; that is expected and tolerated by the script, not a
 placement failure. After rotating a provider credential, launch a fresh
 sandbox — retained sandboxes keep their creation-time placeholders.

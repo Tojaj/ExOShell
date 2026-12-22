@@ -93,6 +93,49 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(merged["resource_version"], "7")
         self.assertEqual(merged["description"], "Test profile.")
 
+    def test_every_definition_field_is_applied(self) -> None:
+        definition = dict(
+            DEFINITION,
+            category="agent",
+            credentials=[
+                {"name": "token", "env_vars": ["TOKEN"], "auth_style": "bearer"},
+                {"name": "extra", "env_vars": ["EXTRA"]},
+            ],
+            discovery={"credentials": ["token"]},
+            annotations={"origin": "definition"},
+        )
+        live = live_copy(
+            source="user",
+            scope="workspace",
+            category="other",
+            annotations={"origin": "live", "mine": "kept"},
+            files=[{"path": "/x", "content": "local edit"}],
+        )
+        merged = refresh.merge(live, definition, "definition")
+        self.assertTrue(refresh.differs(live, merged))
+        self.assertEqual(merged["category"], "agent")
+        self.assertEqual(merged["discovery"], {"credentials": ["token"]})
+        self.assertNotIn("files", merged)
+        self.assertEqual(
+            merged["annotations"], {"origin": "definition", "mine": "kept"}
+        )
+        self.assertEqual((merged["source"], merged["scope"]), ("user", "workspace"))
+        self.assertEqual(
+            refresh.credential_changes(live, merged),
+            ["new credential extra", "changed credential token"],
+        )
+        self.assertEqual(
+            refresh.credential_changes(merged, live),
+            ["removed credential extra", "changed credential token"],
+        )
+
+    def test_unset_fields_match_the_defaults_the_gateway_exports(self) -> None:
+        live = live_copy(category="other", inference_capable=False)
+        live["credentials"][0]["required"] = False
+        merged = refresh.merge(live, DEFINITION, "definition")
+        self.assertFalse(refresh.differs(live, merged))
+        self.assertEqual(refresh.unified_diff(live, merged), "")
+
     def test_missing_field_in_definition_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "no 'binaries'"):
             refresh.merge(live_copy(), {"description": "x", "endpoints": []}, "d.yaml")

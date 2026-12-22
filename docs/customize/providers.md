@@ -159,11 +159,10 @@ openshell provider profile import \
   -f provider-profiles/provider-gitlab-enterprise-cli.yaml
 ```
 
-For profiles supplied by ExOShell, the
-[`exoshell providers sync`](../integrations/manage-providers.md#sync-provider-profiles) applies
-the ExOShell definition's description, endpoints, and binaries while preserving other
-live fields. Use the manual workflow below for custom profiles or changes to
-other fields.
+For profiles supplied by ExOShell, and for your own when their definitions are in
+your user data directory or passed with `--profile-dir`,
+[`exoshell providers sync`](../integrations/manage-providers.md#sync-provider-profiles)
+applies the whole definition. Use the manual workflow below for other profiles.
 
 Profile import is create-only. To update an imported profile, export it first,
 preserve its `resource_version`, apply the edits to that exported document, and

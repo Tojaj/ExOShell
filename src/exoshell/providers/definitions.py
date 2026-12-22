@@ -106,16 +106,16 @@ def is_required(profile: dict[str, Any], description: str) -> bool:
     return True
 
 
-def stored_credentials(
-    credential_keys: list[str], profile: dict[str, Any]
-) -> list[Slot]:
-    """Slots of a profile that an instance actually stores, for rotation."""
+def rotation_slots(credential_keys: list[str], profile: dict[str, Any]) -> list[Slot]:
+    """Slots to ask for when rotating: what an instance stores or still needs.
+
+    A stored credential is replaced under the aliases that hold it; a missing
+    required one is set under all of them.
+    """
     stored = set(credential_keys)
-    credentials: list[Slot] = []
-    for credential in profile.get("credentials", []):
-        name = credential["name"]
-        aliases = credential.get("env_vars") or [name]
-        keys = [key for key in aliases if key in stored]
-        if keys:
-            credentials.append((credential.get("description") or name, keys))
-    return credentials
+    slots: list[Slot] = []
+    for description, aliases in credential_slots(profile):
+        held = [key for key in aliases if key in stored]
+        if held or is_required(profile, description):
+            slots.append((description, held or aliases))
+    return slots

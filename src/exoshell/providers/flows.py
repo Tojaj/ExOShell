@@ -196,14 +196,14 @@ def add(
     return session.result
 
 
-def _stored_slots(
+def _rotation_slots(
     instance: Instance, defs: dict[str, definitions.Definition]
 ) -> list[definitions.Slot]:
-    """Credential slots an instance stores; custom types use their stored keys."""
+    """Slots an instance stores or still needs; custom types use their stored keys."""
     definition = defs.get(instance.type)
     if definition is None:
         return [(key, [key]) for key in instance.credential_keys]
-    return definitions.stored_credentials(instance.credential_keys, definition.profile)
+    return definitions.rotation_slots(instance.credential_keys, definition.profile)
 
 
 def rotate(
@@ -269,7 +269,7 @@ def rotate(
                 ui.warn(f"error: {name}: no such provider instance")
                 result.failed.append((name, "no such provider instance"))
                 continue
-            slots = _stored_slots(instance, defs)
+            slots = _rotation_slots(instance, defs)
             if not slots:
                 ui.info(f"skip: {name} has no stored credentials")
                 result.skipped.append((name, "no stored credentials"))
@@ -279,7 +279,7 @@ def rotate(
 
     while True:
         rotatable = sorted(
-            (i for i in instances.values() if _stored_slots(i, defs)),
+            (i for i in instances.values() if _rotation_slots(i, defs)),
             key=lambda i: i.name,
         )
         if not rotatable:
@@ -291,7 +291,7 @@ def rotate(
         )
         if choice is None:
             return result
-        rotate_one(rotatable[choice], _stored_slots(rotatable[choice], defs))
+        rotate_one(rotatable[choice], _rotation_slots(rotatable[choice], defs))
 
 
 @dataclass
@@ -416,6 +416,8 @@ def sync(
             ui.info(diff.rstrip("\n"))
         for note in refresh.widening(live, merged):
             ui.info(f"warning: widens access: {note}")
+        for note in refresh.credential_changes(live, merged):
+            ui.info(f"warning: affects every {profile_id} instance: {note}")
         if check:
             result.stale.append(profile_id)
             continue
