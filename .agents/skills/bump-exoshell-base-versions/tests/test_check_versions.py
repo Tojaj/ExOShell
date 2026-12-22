@@ -128,14 +128,17 @@ class CheckerTests(unittest.TestCase):
     def test_oc_stays_in_pinned_stream(self):
         def source(url, **kwargs):
             if url.endswith("/channels"):
-                return [{"name": "stable-4.15.yaml"}, {"name": "stable-4.16.yaml"}]
+                return [
+                    {"name": f"stable-{stream}.yaml"}
+                    for stream in ("4.15", "4.16", "5.0")
+                ]
             if url.endswith("stable-4.15.yaml"):
                 return "name: stable-4.15\nversions:\n- 4.14.99\n- 4.15.1\n- 4.15.2\n"
             return True
 
         row = checker.check("OC_VERSION", "4.15.0", 0, source)
         self.assertEqual((row["candidate"], row["status"]), ("4.15.2", "upgrade"))
-        self.assertIn("4.16", row["note"])
+        self.assertEqual(row["note"], "newer streams: 5.0, 4.16")
 
     def test_oc_mirror_failure_preserves_candidate(self):
         def source(url, **kwargs):

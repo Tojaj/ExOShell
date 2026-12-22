@@ -65,7 +65,8 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
 - Indirect npm and Python dependencies in the image are still resolved at build time.
 - The image no longer includes `skopeo`. Ubuntu packages it in `universe`, last rebuilt it
   in July 2025, and it brought in unused container network plugins. Together they caused
-  most of the alerts. `oras` covers registry reads, but not other image formats.
+  many of the alerts. `oras` covers registry reads, but not other image formats. The
+  registry providers still allow `skopeo`, for users who add it to a derived image.
 - Some findings stay until upstream acts. For example, npm must update the packages it
   bundles.
 - Nothing updates the Grype pin on its own. The `bump-exoshell-base-versions` skill

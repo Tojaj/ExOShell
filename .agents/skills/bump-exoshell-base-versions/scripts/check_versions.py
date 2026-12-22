@@ -469,9 +469,9 @@ def oc_release(
     channels = get(listing_url)
     streams = sorted(
         {
-            int(m.group(1))
+            (int(m.group(1)), int(m.group(2)))
             for item in channels
-            if (m := re.fullmatch(r"stable-4\.(\d+)\.yaml", item.get("name", "")))
+            if (m := re.fullmatch(r"stable-(\d+)\.(\d+)\.yaml", item.get("name", "")))
         },
         reverse=True,
     )
@@ -494,9 +494,9 @@ def oc_release(
             f"OpenShift client mirror validation failed: {exc}", candidate, None, url
         ) from exc
     newer = [
-        f"4.{minor}"
-        for minor in streams
-        if (4, minor) > tuple(map(int, stream.split(".")))
+        f"{major}.{minor}"
+        for major, minor in streams
+        if (major, minor) > tuple(map(int, stream.split(".")))
     ]
     return candidate, None, url, newer
 
