@@ -4,8 +4,9 @@ Run the checks below on the gateway host, in order. Each step rules out one
 layer before moving to the next. The symptom sections afterwards refer back to
 these steps instead of repeating commands.
 
-`exoshell doctor` runs most of these checks for you and names the fix for each
-failure.
+!!! tip "Start with `exoshell doctor`"
+    `exoshell doctor` runs most of these checks for you and names the fix for
+    each failure.
 
 ## Health check in order
 
