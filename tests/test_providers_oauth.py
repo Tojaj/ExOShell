@@ -226,11 +226,16 @@ class ClientTestCase(TemporaryStore):
                         raise AssertionError(variant)
                     self.statuses.append(get(target))
 
-            thread = threading.Thread(target=visit)
-            thread.start()
-            self.addCleanup(thread.join, 5)
+            self.browser_thread = threading.Thread(target=visit)
+            self.browser_thread.start()
+            self.addCleanup(self.browser_thread.join, 5)
 
         return open_browser
+
+    def visited(self) -> list[int]:
+        """Statuses the browser saw; it may still be reading the last reply."""
+        self.browser_thread.join(5)
+        return self.statuses
 
 
 class ClientTests(ClientTestCase):
@@ -242,7 +247,7 @@ class ClientTests(ClientTestCase):
         )
         self.assertEqual(client.authorize("inst"), "access-1")
         # Only the genuine redirect is accepted; the others are turned away.
-        self.assertEqual(self.statuses, [404, 400, 400, 400, 200])
+        self.assertEqual(self.visited(), [404, 400, 400, 400, 200])
         query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.url).query))
         self.assertEqual(query["response_type"], "code")
         self.assertEqual(query["code_challenge_method"], "S256")
@@ -274,7 +279,7 @@ class ClientTests(ClientTestCase):
         client = self.client(browser=self.browse("wrong-state"), timeout=0.5)
         with self.assertRaisesRegex(oauth.OAuthError, "timed out"):
             client.authorize("inst")
-        self.assertEqual(self.statuses, [400])
+        self.assertEqual(self.visited(), [400])
         self.assertEqual(self.http.posts(AS_META["token_endpoint"]), [])
         self.assertEqual(self.store.get("inst").get("refresh_token"), None)
 
