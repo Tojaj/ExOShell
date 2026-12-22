@@ -47,7 +47,7 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(ids, ["exoshell-github-cli"])
 
     def test_free_form_values_give_no_candidates(self) -> None:
-        self.assertEqual(completion.candidates(["image", "build", "--tag", ""]), [])
+        self.assertEqual(completion.candidates(["image", "pull", "--image", ""]), [])
         self.assertEqual(completion.candidates(["nope", ""]), [])
 
     def test_complete_command_prints_one_candidate_per_line(self) -> None:
@@ -74,8 +74,10 @@ class CompletionTests(unittest.TestCase):
             self.assertIsNotNone(completion._parser(command), command.name)
 
 
+# The fakes need only the standard library; -S skips site setup, which is slow
+# under coverage because these tests start many of them.
 FAKE_OPENSHELL = textwrap.dedent(f"""\
-    #!{sys.executable}
+    #!{sys.executable} -S
     import json, os, sys
     path = os.environ["FAKE_STATE"]
     state = json.load(open(path))
@@ -103,7 +105,7 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
 """)
 
 FAKE_PODMAN = textwrap.dedent(f"""\
-    #!{sys.executable}
+    #!{sys.executable} -S
     import json, os, sys
     path = os.environ["FAKE_STATE"]
     state = json.load(open(path))

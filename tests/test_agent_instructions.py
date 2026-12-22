@@ -9,6 +9,10 @@ import tomllib
 import unittest
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.image
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = ROOT / "sandboxes/exoshell-base"
 HELPER = IMAGE / "render-agent-instructions.py"

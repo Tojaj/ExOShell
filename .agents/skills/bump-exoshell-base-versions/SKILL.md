@@ -1,6 +1,6 @@
 ---
 name: bump-exoshell-base-versions
-description: Check and interactively update pinned CLI versions and the base image reference in the ExOShell base Dockerfile. Use for version reviews or bump requests for sandboxes/exoshell-base.
+description: Check and interactively update the pinned CLI versions and base image in the ExOShell base Dockerfile, and the actionlint and gitleaks pins used by CI. Use for version reviews or bump requests for sandboxes/exoshell-base or those lint tools.
 ---
 
 # Bump ExOShell base versions
@@ -33,6 +33,12 @@ appear in the note. The Node candidate stays on the pinned major line
 and newer majors appear in the note. A candidate older than the pin is
 for information only; never downgrade automatically.
 
+The report also covers `ACTIONLINT_VERSION` and `GITLEAKS_VERSION`. They are not
+in the image: `.github/workflows/ci.yaml` pins the release binary and its
+checksum, and `.pre-commit-config.yaml` pins the same version by commit
+([ADR 0075](../../../adrs/adr0075-faster-ci-without-caches.md)). `--set` updates
+both files together.
+
 For `BASE_IMAGE`: if a newer dated tag is selected, update the tag first,
 rebuild and smoke-test, then digest-pin `ARG BASE_IMAGE` to the reported
 digest and rebuild again. If the tag is already current, digest-pin only,
@@ -61,7 +67,11 @@ Preserve installer commands, executable paths, and version checks. For OpenCode,
 executable still matches the policy paths in
 [ADR 0011](../../../adrs/adr0011-pin-sandbox-cli-versions.md).
 
-After edits, review the diff and confirm every `ARG` line is
+After a lint tool update, run `pre-commit run --all-files` and
+`pre-commit run gitleaks-checkout --all-files --hook-stage manual`. The new
+version may report new findings. No image build is needed.
+
+After Dockerfile edits, review the diff and confirm every `ARG` line is
 consistent with `grep -n '^ARG ' sandboxes/exoshell-base/Dockerfile`
 (duplicate declarations included). Build with
 `podman build -t exoshell-base sandboxes/exoshell-base`, then

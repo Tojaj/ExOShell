@@ -75,9 +75,10 @@ the tag matching your ExOShell version):
 podman pull ghcr.io/tojaj/exoshell-base:main
 ```
 
-The `main` tag follows the `main` branch. Each published image is also tagged `sha-<first 12 commit characters>`. CI runs
-the test suite inside the image, including the installed-client tests, before it
-pushes. Images are `linux/amd64` only.
+The `main` tag follows the `main` branch. CI rebuilds it when the image changes and once
+a day for current apt packages (ADR-0075). An image built for a commit is also tagged
+`sha-<first 12 commit characters>`. Before it pushes, CI runs the tests that use the
+image's agent CLIs and startup scripts inside the image. Images are `linux/amd64` only.
 
 CI builds with `scripts/build-base-image.sh`, which makes layers reproducible, so
 a pull downloads only the layers that changed (ADR-0072). When you add a build

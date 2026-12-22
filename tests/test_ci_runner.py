@@ -6,7 +6,10 @@ import textwrap
 import unittest
 from pathlib import Path
 
-RUNNER = Path(__file__).resolve().parents[1] / "scripts/run-unit-tests.py"
+from support import ROOT, load_module
+
+RUNNER = ROOT / "scripts/run-unit-tests.py"
+runner = load_module("run_unit_tests", RUNNER)
 FAILED = "Test failed: test_example.Example.test_example"
 
 
@@ -107,59 +110,35 @@ class CiRunnerTests(unittest.TestCase):
         result = self.run_fixture(source, extra=("-k", "kept"))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_allowed_skip_passes_only_with_the_option(self):
+        method = "test_installed_codex_caches_and_refreshes_provider_placeholder"
+        source = (
+            "import unittest\nclass CodexAuthStartupTests(unittest.TestCase):\n"
+            f"    def {method}(self):\n        self.skipTest('Codex is not installed')\n"
+        )
+        module = "test_codex_auth_startup"
+        allowed = self.run_fixture(source, module=module, allow=True)
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertNotEqual(self.run_fixture(source, module=module).returncode, 0)
+
     def test_missing_client_allowlist_requires_matching_id_and_reason(self):
-        for module, class_name, method, reason in (
-            (
-                "test_atlassian_mcp_startup",
-                "InstalledClientTests",
-                "test_codex_accepts_managed_override_after_conflicting_cli_value",
-                "Codex is not installed",
-            ),
-            (
-                "test_atlassian_mcp_startup",
-                "InstalledClientTests",
-                "test_opencode_runtime_override_wins_over_image_and_inline_settings",
-                "OpenCode is not installed",
-            ),
-            (
-                "test_atlassian_mcp_startup",
-                "InstalledClientTests",
-                "test_opencode_runtime_override_wins_over_image_and_inline_settings",
-                "OpenCode v2 is not installed",
-            ),
-            (
-                "test_atlassian_mcp_startup",
-                "InstalledClientTests",
-                "test_claude_connects_when_enabled_and_blocks_project_entry_when_disabled",
-                "Claude Code is not installed",
-            ),
-            (
-                "test_codex_auth_startup",
-                "CodexAuthStartupTests",
-                "test_installed_codex_caches_and_refreshes_provider_placeholder",
-                "Codex is not installed",
-            ),
-            (
-                "test_skills",
-                "SkillTests",
-                "test_installed_claude_discovers_skill_through_directory_symlink",
-                "Claude Code is not installed",
-            ),
-        ):
-            with self.subTest(module=module, method=method, reason=reason):
-                source = (
-                    f"import unittest\nclass {class_name}(unittest.TestCase):\n"
-                    f"    def {method}(self):\n        self.skipTest({reason!r})\n"
-                )
-                result = self.run_fixture(source, module=module, allow=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                strict = self.run_fixture(source, module=module)
-                self.assertNotEqual(strict.returncode, 0, strict.stderr)
-                wrong_reason = self.run_fixture(
-                    source.replace(reason, "writable /workspace is required"),
-                    module=module,
-                    allow=True,
-                )
-                self.assertNotEqual(wrong_reason.returncode, 0, wrong_reason.stderr)
-                wrong_id = self.run_fixture(source, allow=True)
-                self.assertNotEqual(wrong_id.returncode, 0, wrong_id.stderr)
+        check = runner.unexpected_skips
+        self.assertTrue(runner.MISSING_CLIENT_SKIPS)
+        for test_id, reasons in runner.MISSING_CLIENT_SKIPS.items():
+            for reason in reasons:
+                with self.subTest(test_id=test_id, reason=reason):
+                    skip = (test_id, reason)
+                    self.assertEqual(check([skip], True), [])
+                    self.assertEqual(check([skip], False), [skip])
+                    for other in (
+                        (test_id, "writable /workspace is required"),
+                        ("test_example.Example.test_example", reason),
+                    ):
+                        self.assertEqual(check([other], True), [other])
+
+    def test_parallel_workers_are_counted(self):
+        result = self.run_fixture(
+            "def test_one():\n    pass\ndef test_two():\n    pass\n",
+            extra=("-n", "2"),
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

@@ -73,3 +73,4 @@ content. Both tools will use their upstream hooks with immutable commit pins.
 - [Zizmor operating modes](https://docs.zizmor.sh/usage/#operating-modes)
 
 - [ADR-0050](adr0050-target-openshell-0-1-12.md) — 0.1.12 clarification: add `policy lint` + version-check skill updates for 0.1.12.
+- [ADR-0075](adr0075-faster-ci-without-caches.md) — faster CI that keeps the no-cache rule.

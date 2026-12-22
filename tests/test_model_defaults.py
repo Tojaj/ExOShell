@@ -9,7 +9,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from support import image_helper_command, load_image_helper, load_launcher
+
+pytestmark = pytest.mark.image
 
 launcher = load_launcher()
 STARTUP = load_image_helper()
