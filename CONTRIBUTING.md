@@ -83,8 +83,9 @@ for `policies/policy.yaml` and `openshell provider profile lint -f` for
 changed profiles (offline preflight for placement, websocket, symlink, and
 IP-literal errors).
 
-CI uses prebuilt actionlint and gitleaks binaries. When you update either hook in
-`.pre-commit-config.yaml`, update its version and checksum in `ci.yaml` too.
+CI uses prebuilt actionlint and gitleaks binaries, pinned in `ci.yaml` to the same
+versions as `.pre-commit-config.yaml`. The `bump-exoshell-base-versions` skill
+reports new releases and updates both files.
 
 See the [CI workflow](.github/workflows/ci.yaml) for hosted checks and
 [ADR-0045](adrs/adr0045-unprivileged-first-phase-ci.md) for CI design decisions.

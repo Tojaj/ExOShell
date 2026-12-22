@@ -41,8 +41,9 @@ when its inputs change would, on its own, let packages age between changes.
 - A new test that depends on the image needs `pytest.mark.image`, or it runs only on
   the host. A new installed-client test file also needs an entry in the pull request
   paths of `image.yaml`.
-- Updating actionlint or gitleaks also means updating the version and checksum in
-  `ci.yaml`.
+- Nothing updates actionlint or gitleaks on its own. The `bump-exoshell-base-versions`
+  skill reports new releases and updates `ci.yaml` and `.pre-commit-config.yaml`
+  together.
 - Tests must not depend on their order or share state outside their own directories.
 
 ## References

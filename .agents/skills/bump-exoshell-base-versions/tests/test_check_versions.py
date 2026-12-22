@@ -1,7 +1,9 @@
 import importlib.util
 import json
+import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/check_versions.py"
 spec = importlib.util.spec_from_file_location("check_versions", SCRIPT)
@@ -340,6 +342,80 @@ class ChecksumTests(unittest.TestCase):
             checker.set_versions(
                 self.dockerfile("GH"), {"GH_VERSION": "1.1.0"}, lambda *a, **k: ""
             )
+
+
+class LintToolTests(unittest.TestCase):
+    PIN = "ACTIONLINT_VERSION"
+
+    def setUp(self):
+        self.workflow = checker.CI_WORKFLOW.read_text()
+        self.hooks = checker.PRE_COMMIT_CONFIG.read_text()
+        self.pinned = checker.parse_lint_pins(self.workflow)
+
+    def get(self, checksum="b" * 64, commit="c" * 40):
+        def get(url, **_):
+            if url.startswith("https://api.github.com/"):
+                return {"sha": commit}
+            version = url.split("/download/v")[1].split("/")[0]
+            return "".join(
+                f"{checksum}  {name.format(v=version)}\n"
+                for pin in checker.LINT_PINS
+                for name in checker.GITHUB[pin][1]
+            )
+
+        return get
+
+    def test_workflow_and_hooks_pin_the_same_versions(self):
+        self.assertEqual(tuple(self.pinned), checker.LINT_PINS)
+        for pin, version in self.pinned.items():
+            repo = checker.GITHUB[pin][0]
+            with self.subTest(pin=pin):
+                self.assertRegex(
+                    self.hooks,
+                    rf"{repo}\n    rev: [0-9a-f]{{40}} # v{re.escape(version)}\n",
+                )
+
+    def test_set_updates_both_files_and_only_the_selected_tool(self):
+        for pin in checker.LINT_PINS:
+            with self.subTest(pin=pin):
+                workflow, hooks = checker.set_lint_versions(
+                    self.workflow, self.hooks, {pin: "99.1.0"}, self.get()
+                )
+                self.assertEqual(
+                    checker.parse_lint_pins(workflow), self.pinned | {pin: "99.1.0"}
+                )
+                self.assertEqual(workflow.count("b" * 64), 1)
+                self.assertIn(
+                    f"{checker.GITHUB[pin][0]}\n    rev: {'c' * 40} # v99.1.0\n", hooks
+                )
+                self.assertEqual(hooks.count("c" * 40), 1)
+
+    def test_set_refuses_a_changed_release_for_the_pinned_version(self):
+        current = re.search(r"ACTIONLINT_SHA256: (\S+)", self.workflow)[1]
+        changes = {self.PIN: self.pinned[self.PIN]}
+        for get, message in (
+            (self.get(), "upstream now publishes"),
+            (self.get(checksum=current), "tag now points to"),
+        ):
+            with (
+                self.subTest(message=message),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                checker.set_lint_versions(self.workflow, self.hooks, changes, get)
+
+    def test_failed_lookup_leaves_all_files_unchanged(self):
+        files = (checker.DOCKERFILE, checker.CI_WORKFLOW, checker.PRE_COMMIT_CONFIG)
+        before = [path.read_bytes() for path in files]
+        with (
+            mock.patch.object(checker, "set_versions", return_value="changed"),
+            mock.patch.object(
+                checker, "set_lint_versions", side_effect=LookupError("offline")
+            ),
+            mock.patch("sys.stderr"),
+            self.assertRaises(SystemExit),
+        ):
+            checker.main(["--set", "GH_VERSION=9.9.9", "--set", f"{self.PIN}=9.9.9"])
+        self.assertEqual([path.read_bytes() for path in files], before)
 
 
 if __name__ == "__main__":
