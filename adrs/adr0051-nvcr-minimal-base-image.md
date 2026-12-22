@@ -15,7 +15,10 @@ topics:
 > image is now pinned by digest.
 
 > Amended by [ADR-0082](adr0082-verifiable-base-image.md): the image no longer includes
-> `skopeo`. Python and npm versions are now `ARG` pins.
+> `skopeo`. The Python version is now an `ARG` pin.
+
+> Node is now 26, the newest LTS line, supported until April 2029. Its bundled npm
+> replaces the separately installed one, and it needs the `libatomic1` package.
 
 ## Context
 

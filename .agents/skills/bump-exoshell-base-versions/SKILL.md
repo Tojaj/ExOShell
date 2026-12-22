@@ -30,8 +30,8 @@ candidate, release date when available, source, and errors. Claude Code
 uses only the native `stable` channel; lagged releases are unavailable.
 The `oc` candidate stays in the pinned minor stream and newer streams
 appear in the note. The Node candidate stays on the pinned major line
-and newer majors appear in the note. `NPM_VERSION` works the same way; before
-moving to a newer major, check that it supports the pinned Node. The Python
+and newer majors appear in the note. npm comes with Node and has no
+pin of its own. The Python
 candidate stays on the pinned minor line and is the newest build that the pinned
 `uv` can install, so update `UV_VERSION` first, then run the checker again. A candidate older than the pin is
 for information only; never downgrade automatically.

@@ -216,16 +216,6 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(row["status"], "error")
         self.assertIn("policy_denied", row["note"])
 
-    def test_npm_stays_on_pinned_major(self):
-        entry = {"bin": {"npm": "x"}, "dist": {"tarball": "https://example.test/x"}}
-        metadata = {
-            "dist-tags": {"latest": "12.1.0"},
-            "versions": {v: entry for v in ("11.1.0", "11.2.0", "12.1.0")},
-        }
-        row = checker.check("NPM_VERSION", "11.1.0", 0, lambda *a, **k: metadata)
-        self.assertEqual((row["candidate"], row["status"]), ("11.2.0", "upgrade"))
-        self.assertIn("12.1.0", row["note"])
-
     def python_builds(self, *builds):
         return {
             f"{version}-{family}-{variant}-{prerelease}": {
