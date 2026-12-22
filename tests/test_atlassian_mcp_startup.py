@@ -22,9 +22,7 @@ pytestmark = pytest.mark.image
 
 STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_atlassian_mcp"]
-CLAUDE = STARTUP["initialize_claude_mcp"]
-ONBOARDING = STARTUP["initialize_claude_onboarding"]
-ATLASSIAN_BRANCH = STARTUP["initialize_atlassian_mcp"]
+CLAUDE = STARTUP["initialize_claude"]
 KEY = STARTUP["ATLASSIAN_KEY"]
 
 
@@ -168,10 +166,9 @@ class AtlassianStartupTests(unittest.TestCase):
     def test_claude_dispatch_uses_credential_presence(self) -> None:
         with mock.patch.dict(
             INITIALIZE.__globals__,
-            initialize_claude_mcp=mock.Mock(),
-            initialize_claude_onboarding=mock.Mock(),
+            initialize_claude=mock.Mock(),
         ) as namespace:
-            initialize = namespace["initialize_claude_mcp"]
+            initialize = namespace["initialize_claude"]
             for credential, expected in ((None, False), ("", False), ("opaque", True)):
                 environment = {} if credential is None else {KEY: credential}
                 command = ["/usr/local/bin/claude", "--print", "prompt"]
@@ -400,7 +397,7 @@ class ClaudeOnboardingStateTests(unittest.TestCase):
         self.environment = {"CLAUDE_CONFIG_DIR": str(self.root)}
 
     def run_onboarding(self) -> dict:
-        ONBOARDING(self.environment, self.project)
+        CLAUDE(self.environment, self.project, False)
         return json.loads(self.target.read_text())
 
     def test_fresh_state_skips_onboarding_and_trusts_only_project(self) -> None:
@@ -408,7 +405,14 @@ class ClaudeOnboardingStateTests(unittest.TestCase):
         self.assertIs(config["hasCompletedOnboarding"], True)
         self.assertEqual(config["theme"], "auto")
         self.assertEqual(
-            config["projects"], {str(self.project): {"hasTrustDialogAccepted": True}}
+            config["projects"],
+            {
+                str(self.project): {
+                    "hasTrustDialogAccepted": True,
+                    "mcpServers": {},
+                    "disabledMcpServers": ["atlassian"],
+                }
+            },
         )
 
     def test_existing_choices_and_other_projects_are_preserved(self) -> None:
@@ -433,7 +437,12 @@ class ClaudeOnboardingStateTests(unittest.TestCase):
         )
         self.assertEqual(
             config["projects"][str(self.project)],
-            {"allowedTools": ["Bash"], "hasTrustDialogAccepted": True},
+            {
+                "allowedTools": ["Bash"],
+                "hasTrustDialogAccepted": True,
+                "mcpServers": {},
+                "disabledMcpServers": ["atlassian"],
+            },
         )
 
     def test_invalid_state_is_rejected_without_overwrite(self) -> None:
@@ -441,16 +450,6 @@ class ClaudeOnboardingStateTests(unittest.TestCase):
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             self.run_onboarding()
         self.assertEqual(self.target.read_text(), "[]")
-
-    def test_claude_branch_applies_onboarding_after_mcp_state(self) -> None:
-        command = ["claude", "--version"]
-        ATLASSIAN_BRANCH(command, self.environment, self.project)
-        config = json.loads(self.target.read_text())
-        self.assertIs(config["hasCompletedOnboarding"], True)
-        self.assertTrue(config["projects"][str(self.project)]["hasTrustDialogAccepted"])
-        self.assertEqual(
-            config["projects"][str(self.project)]["disabledMcpServers"], ["atlassian"]
-        )
 
 
 class InstalledClientTests(unittest.TestCase):
