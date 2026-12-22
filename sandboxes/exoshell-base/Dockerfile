@@ -85,12 +85,15 @@ LABEL exoshell.sandbox-uid="${SANDBOX_UID}" \
 # /usr/bin/node and /usr/lib/node_modules/npm/... (policy.yaml:214,
 # provider-npm-registry.yaml:28-32). /usr/local would break enforcement and move
 # global installs to /usr/local/lib. .tar.gz avoids xz (absent in nvcr).
+# C headers are skipped (the image has no compiler), as are the top-level docs.
 RUN set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
     tmp=$(mktemp -d); \
     curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" -o "$tmp/node.tar.gz"; \
-    tar -xzf "$tmp/node.tar.gz" -C /usr --strip-components=1; \
+    root="node-v${NODE_VERSION}-linux-${node_arch}"; \
+    tar -xzf "$tmp/node.tar.gz" -C /usr --strip-components=1 \
+        --exclude="$root/include" --exclude="$root/CHANGELOG.md" --exclude="$root/README.md"; \
     rm -rf "$tmp"; \
     node --version | grep -F "${NODE_VERSION}"; \
     npm install -g "npm@11.11.0" && npm cache clean --force
