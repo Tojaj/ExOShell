@@ -1228,10 +1228,17 @@ def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
             except (OSError, UnicodeError) as error:
                 raise LauncherError("could not write instruction snapshot") from error
             settings["instruction_snapshot"] = Path(snapshot.name)
-        return launch(settings, agent_args)
+        image_source = (
+            "--image"
+            if args.image is not None
+            else f"the `image` line in {config_path}"
+        )
+        return launch(settings, agent_args, image_source)
 
 
-def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
+def launch(
+    settings: dict[str, Any], agent_args: Sequence[str], image_source: str
+) -> int:
     """Check the image and launch while its snapshots remain alive."""
     if is_local_image(settings["image"]):
         try:
@@ -1245,6 +1252,11 @@ def launch(settings: dict[str, Any], agent_args: Sequence[str]) -> int:
                 "podman is required to check a localhost image"
             ) from error
         if image_result.returncode:
+            if images.is_retired_image(settings["image"]):
+                raise LauncherError(
+                    f"{settings['image']} is retired and can no longer be built; "
+                    f"remove {image_source} to use the published image"
+                )
             raise LauncherError(
                 f"local image is missing: {settings['image']} (build or pull it with Podman, "
                 "or drop the image setting to use the published image)"

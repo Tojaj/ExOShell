@@ -1166,6 +1166,40 @@ class LauncherIntegrationTests(unittest.TestCase):
                     if local_config.exists():
                         local_config.unlink()
 
+    def test_missing_local_image_names_what_to_change(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            environment, capture, _ = self.fake_environment(root)
+            config = root / "launcher.toml"
+            retired = "localhost/exoshell-local:latest"
+            custom = "localhost/my-image:latest"
+            for image, flags, expected in (
+                (retired, [], f"remove the `image` line in {config} to use"),
+                (custom, ["--image", retired], "remove --image to use"),
+                (custom, [], "build or pull it with Podman"),
+            ):
+                with self.subTest(image=image, flags=flags):
+                    config.write_text(f'image = "{image}"\n')
+                    result = subprocess.run(
+                        [
+                            str(ROOT / "bin/exoshell"),
+                            "agent",
+                            "--config",
+                            str(config),
+                            "--no-share",
+                            "--no-policy",
+                            *flags,
+                        ],
+                        check=False,
+                        cwd=root,
+                        env=environment,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(capture.exists())
+
     def test_generic_wrapper_with_fake_commands(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

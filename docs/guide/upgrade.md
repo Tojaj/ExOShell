@@ -45,18 +45,29 @@ exoshell: notice: sandbox image and provider profiles predate ExOShell 1.2.0; ru
 Earlier versions built `localhost/exoshell-local:latest`, which renumbered
 `sandbox` to your host UID, and used bare `userns = "keep-id"`. The launcher now
 uses the published image directly ([ADR-0070](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0070-runtime-uid-remap-with-parameterized-keep-id.md)).
-Change the gateway once:
+Do these once:
 
-```toml
-[openshell.drivers.podman]
-userns = "keep-id:uid=1000,gid=1000"
-```
+1. Remove the `image = "localhost/exoshell-local:latest"` line from your
+   configuration, so the launcher uses the published image. Check
+   `.exoshell.local.toml` in the directories you launch from,
+   `~/.config/exoshell/exoshell.local.toml` (or under `$XDG_CONFIG_HOME`),
+   `/etc/exoshell/exoshell.local.toml`, and any file you pass with `--config`.
+2. Change the gateway's user-namespace mapping. Without this change the sandbox
+   cannot write your project files.
 
-Restart the gateway, run `exoshell update`, and check with `exoshell doctor`.
-Without this change the sandbox cannot write your project files. `exoshell
-image build` and the local layer are gone; remove the old image with
-`podman rmi localhost/exoshell-local:latest`, and drop any
-`image = "localhost/exoshell-local:latest"` line from your configuration.
+   ```toml
+   [openshell.drivers.podman]
+   userns = "keep-id:uid=1000,gid=1000"
+   ```
+
+3. Restart the gateway, run `exoshell update`, and check with `exoshell doctor`.
+4. Remove the old image, if you still have it:
+   `podman rmi localhost/exoshell-local:latest`.
+
+`exoshell image build` and the local layer are gone. If the launcher reports that
+`localhost/exoshell-local:latest` is retired, or `doctor` warns about a
+configured image, step 1 is still open for the file it names. `doctor` checks only
+the configuration the launcher would load from the current directory.
 
 ## Changes that need a step from you
 

@@ -162,7 +162,9 @@ class SkillTests(unittest.TestCase):
         for result in (0, 7, KeyboardInterrupt()):
             snapshot = None
 
-            def launch(settings: dict, arguments: list, result=result) -> int:
+            def launch(
+                settings: dict, arguments: list, _source: str, result=result
+            ) -> int:
                 nonlocal snapshot
                 snapshot = settings["skills_snapshot"]
                 self.assertTrue((snapshot / "skill/SKILL.md").is_file())

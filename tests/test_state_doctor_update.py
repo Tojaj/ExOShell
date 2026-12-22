@@ -11,7 +11,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from exoshell import compat, state
+from exoshell import compat, launcher, state
 from exoshell.commands import doctor, update
 
 
@@ -58,8 +58,6 @@ class StateTests(unittest.TestCase):
 
 class LauncherNoticeTests(unittest.TestCase):
     def test_launcher_prints_the_notice_before_running(self) -> None:
-        from exoshell import launcher
-
         err = io.StringIO()
         with (
             mock.patch.object(state, "notice", return_value="things predate"),
@@ -135,6 +133,13 @@ class DoctorTests(unittest.TestCase):
         self.addCleanup(isolated.stop)
         os.environ.pop("OPENSHELL_GATEWAY_CONFIG", None)
         os.environ.pop("OPENSHELL_GATEWAY_CONFIG_DIR", None)
+        # Do not read the configuration of whoever runs the tests.
+        for patch in (
+            mock.patch.object(Path, "cwd", return_value=self.root),
+            mock.patch.object(launcher, "SYSTEM_CONFIG_FILE", self.root / "none"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def run_doctor(self, **tools: object) -> tuple[int, str]:
         FakeTools(self.root / "bin", **tools)  # type: ignore[arg-type]
@@ -183,6 +188,26 @@ class DoctorTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"OPENSHELL_GATEWAY_CONFIG": str(config)}):
             _, out = self.run_doctor()
         self.assertIn("[  ok] gateway userns", out)
+
+    def test_retired_image_in_the_configuration_warns(self) -> None:
+        config = self.root / ".exoshell.local.toml"
+        config.write_text('image = "localhost/exoshell-local:latest"\n')
+        status, out = self.run_doctor()
+        self.assertEqual(status, 0)
+        self.assertIn("[warn] configured image", out)
+        self.assertIn(f"remove the `image` line from {config}", out)
+
+    def test_other_configured_images_are_not_reported(self) -> None:
+        config = self.root / ".exoshell.local.toml"
+        config.write_text('image = "localhost/exoshell-local-ca:latest"\n')
+        _, out = self.run_doctor()
+        self.assertNotIn("configured image", out)
+
+    def test_unreadable_configuration_warns(self) -> None:
+        (self.root / ".exoshell.local.toml").write_text("image = \n")
+        status, out = self.run_doctor()
+        self.assertEqual(status, 0)
+        self.assertIn("[warn] configured image", out)
 
     def test_configured_socket_that_is_missing_fails(self) -> None:
         config = self.root / "gateway.toml"
