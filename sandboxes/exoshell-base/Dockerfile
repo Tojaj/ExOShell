@@ -26,7 +26,7 @@ ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:noble-20261120.1@sha256:83f1b064a50512
 ARG UV_VERSION=0.14.0
 ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
 ARG GH_VERSION=2.108.0
-ARG NODE_VERSION=22.24.0
+ARG NODE_VERSION=26.15.1
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION}@${UV_DIGEST} AS uv-source
 FROM ${BASE_IMAGE}
@@ -38,11 +38,10 @@ ARG TARGETARCH
 ARG GH_VERSION=2.108.0
 ARG GH_SHA256_AMD64=76a64c047e63e296c7dc193ec56918dd852b6da8f1dbeeab5e60eb1faed01b7f
 ARG GH_SHA256_ARM64=dc79baf37de1cd59e48ea51176ab2e2f86822da14fc1f7aec7a9c5f6792843ac
-ARG NODE_VERSION=22.24.0
-ARG NODE_SHA256_AMD64=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
-ARG NODE_SHA256_ARM64=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85
+ARG NODE_VERSION=26.15.1
+ARG NODE_SHA256_AMD64=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd
+ARG NODE_SHA256_ARM64=445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5
 
-ARG NPM_VERSION=11.21.3
 # Installed by uv, so the pinned uv must know this version.
 ARG PYTHON_VERSION=3.14.11
 ARG GWS_VERSION=0.22.5
@@ -84,7 +83,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Search and JSON tools (fd, jq, rg) share this layer because
 # every apt step rewrites the dpkg status file. Debian names the fd binary fdfind,
 # so add the customary fd command. No skopeo: Ubuntu rarely rebuilds it with a
-# fixed Go, and oras covers registry reads (ADR-0082).
+# fixed Go, and oras covers registry reads (ADR-0082). Node 26 needs libatomic1.
 # Build toolchain (build-essential/gcc/make), nano/vim-tiny, tzdata deliberately
 # dropped (retired base had them, final image installs prebuilt bins only).
 RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldconfig \
@@ -95,6 +94,7 @@ RUN --mount=type=tmpfs,target=/var/log --mount=type=tmpfs,target=/var/cache/ldco
         fd-find \
         git \
         jq \
+        libatomic1 \
         openssh-client \
         openssh-sftp-server \
         ripgrep \
@@ -119,7 +119,7 @@ RUN set -eux; \
 LABEL exoshell.sandbox-uid="${SANDBOX_UID}" \
       exoshell.sandbox-gid="${SANDBOX_GID}"
 
-# 3. Node 22 + npm 11 via immutable nodejs.org tarball (same pins as retired base).
+# 3. Node 26 and its bundled npm via immutable nodejs.org tarball.
 # MUST extract to /usr (not /usr/local): policy + providers allow only
 # /usr/bin/node and /usr/lib/node_modules/npm/... (policy.yaml:214,
 # provider-npm-registry.yaml:28-32). /usr/local would break enforcement and move
@@ -137,8 +137,7 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
         --exclude="$root/include" --exclude="$root/CHANGELOG.md" --exclude="$root/README.md"; \
     rm -rf "$tmp"; \
     node --version | grep -F "${NODE_VERSION}"; \
-    npm install -g "npm@${NPM_VERSION}"; \
-    npm --version | grep -Fx "${NPM_VERSION}"
+    npm --version
 
 # 4. gh via immutable .deb from cli/cli releases — NEW PIN (retired = 2.93.0).
 # Apt repo rejected: it tracks latest only, "gh=2.93.0*" 404s after next release.

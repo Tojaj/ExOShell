@@ -35,7 +35,6 @@ NPM = {
     "OPENCODE_VERSION": "@opencode/cli",
     "OPENCODE_DOUBLE_CTRL_C_VERSION": "opencode-v2-double-ctrl-c",
     "AST_GREP_VERSION": "@ast-grep/cli",
-    "NPM_VERSION": "npm",
 }
 GITHUB = {
     "UV_VERSION": (
@@ -92,7 +91,6 @@ PINS = tuple(
             "AST_GREP_VERSION",
             "GH_VERSION",
             "NODE_VERSION",
-            "NPM_VERSION",
             "PYTHON_VERSION",
         )
     )
@@ -269,10 +267,7 @@ def validate_assets(
         raise AssetError(str(exc), candidate, date, source) from exc
 
 
-def npm_release(
-    pin: str, lag: int, get: Getter = fetch, major: str | None = None
-) -> Release:
-    """Check an npm package, optionally only one major line of it."""
+def npm_release(pin: str, lag: int, get: Getter = fetch) -> Release:
     package = NPM[pin]
     url = "https://registry.npmjs.org/" + urllib.parse.quote(package, safe="")
     data = get(url)
@@ -288,7 +283,6 @@ def npm_release(
             if (key := version_key(v)) is not None
             and key <= latest_key
             and not versions[v].get("deprecated")
-            and major in (None, v.split(".")[0])
         ),
         lag,
     )
@@ -770,13 +764,7 @@ def check(
         "note": None,
     }
     try:
-        if pin == "NPM_VERSION":
-            major = pinned.split(".")[0]
-            candidate, date, source = npm_release(pin, lag, get, major)
-            latest = get(source)["dist-tags"]["latest"]
-            if latest.split(".")[0] != major:
-                row["note"] = f"newer major line: {latest}"
-        elif pin in NPM:
+        if pin in NPM:
             candidate, date, source = npm_release(pin, lag, get)
         elif pin in GITHUB:
             candidate, date, source = github_release(pin, lag, get)
