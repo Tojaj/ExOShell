@@ -11,6 +11,9 @@ topics:
 
 > Amended by [ADR-0076](adr0076-drop-pre-release-compatibility.md): the image
 > capability marker is removed.
+>
+> Amended by [ADR-0081](adr0081-refuse-links-leaving-the-share.md): a link inside the
+> share that leads outside it is refused.
 
 ## Context
 

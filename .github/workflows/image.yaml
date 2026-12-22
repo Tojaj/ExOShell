@@ -49,7 +49,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      packages: write # push the image to ghcr with GITHUB_TOKEN
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +60,21 @@ jobs:
         run: |
           scripts/build-base-image.sh "$RUNNER_TEMP/image.tar" exoshell-base:ci
           docker load --input "$RUNNER_TEMP/image.tar"
+      - name: Record the image digest
+        id: digest
+        run: |
+          digest="$(skopeo inspect --format '{{.Digest}}' "oci-archive:$RUNNER_TEMP/image.tar")"
+          echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
+      - name: Upload the image
+        # Uploaded before any test runs, so nothing the tests do can change it.
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          # The layers are already compressed.
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
       - name: Report layers that differ from the published image
         env:
           OWNER: ${{ github.repository_owner }}
@@ -78,18 +94,99 @@ jobs:
             --workdir /src \
             --env PYTHONDONTWRITEBYTECODE=1 \
             exoshell-base:ci scripts/run-unit-tests.py tests -- -m image
-      - name: Push to ghcr
-        # Publish only the image that passed the tests, and only from main.
+
+  scan:
+    name: scan
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # required to upload code scanning results
+      actions: read # download the image built earlier in this run
+      security-events: write # show the findings under Security, Code scanning
+    env:
+      # From the checksums file of the release.
+      GRYPE_VERSION: 0.124.0
+      GRYPE_SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+    steps:
+      - name: Install Grype
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o grype.tar.gz \
+            "https://github.com/anchore/grype/releases/download/v$GRYPE_VERSION/grype_${GRYPE_VERSION}_linux_amd64.tar.gz"
+          echo "$GRYPE_SHA256  grype.tar.gz" | sha256sum --check --strict
+          tar -xzf grype.tar.gz grype
+      - name: Download the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name image --dir "$RUNNER_TEMP"
+      - name: Scan for known vulnerabilities that have a fix
+        # Reports only: a finding must not hold back a rebuild that fixes others (ADR-0082).
+        run: |
+          cd "$RUNNER_TEMP"
+          ./grype "oci-archive:image.tar" --quiet --only-fixed \
+            --output sarif=grype.sarif --output json=grype.json
+          jq --raw-output '
+            [.matches[] | {s: .vulnerability.severity, id: .vulnerability.id, p: .artifact.name,
+              v: .artifact.version, f: (.vulnerability.fix.versions | join(", "))}] as $all
+            | "### Known vulnerabilities with a fix\n",
+              ($all | group_by(.s)[] | "- \(.[0].s): \(length)"),
+              "\n| Severity | ID | Package | Version | Fixed in |\n| --- | --- | --- | --- | --- |",
+              ([$all | unique[] | select(.s == "Critical" or .s == "High")] | .[:300][]
+                | "| \(.s) | \(.id) | \(.p) | \(.v) | \(.f) |")
+          ' grype.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the findings to code scanning
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gzip --stdout "$RUNNER_TEMP/grype.sarif" | base64 --wrap=0 > "$RUNNER_TEMP/sarif.b64"
+          jq --null-input --rawfile sarif "$RUNNER_TEMP/sarif.b64" \
+            '{commit_sha: env.GITHUB_SHA, ref: env.GITHUB_REF, sarif: $sarif, tool_name: "Grype"}' |
+            gh api --method POST "repos/$GITHUB_REPOSITORY/code-scanning/sarifs" --input -
+
+  publish:
+    name: publish
+    # Publish only the image that passed the tests, and only from main.
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # This job runs no code from the repository or the image (ADR-0083).
+    permissions:
+      actions: read # download the image built earlier in this run
+      packages: write # push the image to ghcr with GITHUB_TOKEN
+      id-token: write # sign the provenance with a short-lived certificate
+      attestations: write # store the provenance on GitHub
+    steps:
+      - name: Download the tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.build-and-test.outputs.digest }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name image --dir "$RUNNER_TEMP"
+          found="$(skopeo inspect --format '{{.Digest}}' "oci-archive:$RUNNER_TEMP/image.tar")"
+          test "$found" = "$DIGEST"
+      - name: Name the image
+        id: image
+        env:
+          OWNER: ${{ github.repository_owner }}
+        # Registry references must be lowercase; the owner login is not.
+        run: echo "name=ghcr.io/${OWNER,,}/exoshell-base" >> "$GITHUB_OUTPUT"
+      - name: Attest the build provenance
+        # Before the push, so a published tag always has an attestation.
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ needs.build-and-test.outputs.digest }}
+      - name: Push to ghcr
         env:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
           EVENT: ${{ github.event_name }}
           SHA: ${{ github.sha }}
-          OWNER: ${{ github.repository_owner }}
+          IMAGE: ${{ steps.image.outputs.name }}
         run: |
-          # Registry references must be lowercase; the owner login is not.
-          image="ghcr.io/${OWNER,,}/exoshell-base"
           printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
           # Copy the tested archive as it is: recompressing would change digests.
           tags=(main)
@@ -97,5 +194,5 @@ jobs:
           if [[ "$EVENT" != schedule ]]; then tags+=("sha-${SHA::12}"); fi
           for tag in "${tags[@]}"; do
             skopeo copy --retry-times 3 --preserve-digests \
-              "oci-archive:$RUNNER_TEMP/image.tar" "docker://$image:$tag"
+              "oci-archive:$RUNNER_TEMP/image.tar" "docker://$IMAGE:$tag"
           done

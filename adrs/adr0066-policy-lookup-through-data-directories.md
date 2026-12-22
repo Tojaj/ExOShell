@@ -11,6 +11,9 @@ topics:
 
 > Amended by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md): the
 > resolved path is no longer recorded on the sandbox.
+>
+> Amended by [ADR-0080](adr0080-builtin-policy-names.md): `builtin:NAME` skips the
+> working directory, and a policy inside the share causes a warning.
 
 ## Context
 

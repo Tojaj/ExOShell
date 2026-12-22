@@ -44,7 +44,7 @@ class SkillTests(unittest.TestCase):
     def test_configuration_paths_overrides_and_opt_out(self) -> None:
         config_file = self.root / "config.toml"
         config_file.write_text('skills = ["relative", "~/skills"]\n')
-        config = launcher.load_config(config_file, required=True)
+        config = launcher.load_config(config_file)[1]
         self.assertEqual(
             config["skills"], [self.root / "relative", Path.home() / "skills"]
         )
@@ -58,7 +58,7 @@ class SkillTests(unittest.TestCase):
         for value in ('"path"', '[""]', '[" "]', "[42]", "true"):
             config_file.write_text(f"skills = {value}\n")
             with self.subTest(value=value), self.assertRaises(launcher.LauncherError):
-                launcher.load_config(config_file, required=True)
+                launcher.load_config(config_file)
 
     def test_collection_individual_and_symlink_aliases(self) -> None:
         collection = self.root / "collection"
@@ -205,9 +205,11 @@ class SkillTests(unittest.TestCase):
         destinations = []
         original = launcher.copy_skill_snapshot
 
-        def copy(source: Path, destination: Path, *arguments: object) -> None:
+        def copy(
+            source: Path, destination: Path, *arguments: object, **options: object
+        ) -> None:
             destinations.append(destination)
-            original(source, destination, *arguments)
+            original(source, destination, *arguments, **options)
 
         with (
             mock.patch.object(launcher, "copy_skill_snapshot", side_effect=copy),
@@ -217,6 +219,66 @@ class SkillTests(unittest.TestCase):
                 launcher.run(["--no-policy", "--skill", str(source)], cwd=self.root)
             launch.assert_not_called()
         self.assertFalse(destinations[0].parent.exists())
+
+    def test_links_that_leave_the_share_are_refused(self) -> None:
+        share = (self.root / "share").resolve()
+        secret = share.parent / "id_example"
+        secret.write_text("host file")
+        keys = share.parent / "keys"
+        keys.mkdir()
+        skill = self.skill("share/skill")
+        (share / "guide.md").write_text("shared")
+        snapshot = share.parent / "snapshot"
+
+        def copy(source: Path) -> None:
+            shutil.rmtree(snapshot, ignore_errors=True)
+            launcher.copy_skill_snapshot(source, snapshot, share=share)
+
+        # Links that stay in the share are fine.
+        (skill / "guide.md").symlink_to("../guide.md")
+        copy(skill)
+        self.assertEqual((snapshot / "guide.md").read_text(), "shared")
+        for target in (secret, Path("../../id_example"), keys):
+            link = skill / "planted"
+            link.symlink_to(target)
+            with (
+                self.subTest(target=target),
+                self.assertRaisesRegex(launcher.LauncherError, "leads outside"),
+            ):
+                copy(skill)
+            link.unlink()
+        # A trusted link outside the share can point at something the agent replaced.
+        (share / "replaced").symlink_to(keys)
+        alias = share.parent / "alias"
+        alias.symlink_to(share / "replaced")
+        with self.assertRaisesRegex(launcher.LauncherError, "leads outside"):
+            copy(alias)
+        # Links in sources outside the share keep working.
+        outside = self.skill("outside")
+        (outside / "linked").symlink_to(secret)
+        copy(outside)
+        self.assertEqual((snapshot / "linked").read_text(), "host file")
+
+    def test_launch_refuses_a_skill_link_planted_in_the_project(self) -> None:
+        secret = self.root / "id_example"
+        secret.write_text("host file")
+        skill = self.skill("project/skills/example")
+        (skill / "notes.md").symlink_to(secret)
+        with (
+            mock.patch.object(launcher, "launch") as launch,
+            self.assertRaisesRegex(launcher.LauncherError, "leads outside"),
+        ):
+            launcher.run(
+                ["--no-policy", "--skill", str(skill), str(self.root / "project")],
+                cwd=self.root,
+            )
+        launch.assert_not_called()
+
+    def test_link_loop_is_an_error(self) -> None:
+        loop = self.root / "loop"
+        loop.symlink_to(loop)
+        with self.assertRaisesRegex(launcher.LauncherError, "cannot copy skill path"):
+            launcher.copy_skill_snapshot(loop, self.root / "out", share=self.root)
 
     def test_disabled_sources_are_not_inspected_and_verbose_reports_paths(self) -> None:
         config = self.root / "config.toml"

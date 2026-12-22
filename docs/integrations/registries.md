@@ -121,7 +121,7 @@ instance, including the inference provider: CLI options replace the complete
 configured list. For example, after creating the Codex and npm instances:
 
 ```bash
-exoshell agent --policy policies/policy.yaml --agent codex \
+exoshell agent --policy builtin:policy --agent codex \
   --provider exoshell-codex --provider exoshell-npm-registry-ro .
 ```
 

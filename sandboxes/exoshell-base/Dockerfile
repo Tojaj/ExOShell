@@ -45,6 +45,8 @@ ARG NODE_SHA256_ARM64=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b09
 ARG GWS_VERSION=0.22.5
 ARG CODEX_VERSION=0.179.0
 ARG CLAUDE_VERSION=2.1.352
+ARG CLAUDE_SHA256_AMD64=8bc94a846d365351c589c3e249b3c15de0f4fa7b17e32b903ad137d9cfdfa2fa
+ARG CLAUDE_SHA256_ARM64=c8cb45c2b0d99c8ff8c8d5c82bee3164a367da500de74635afb656278edf8588
 ARG OPENCODE_VERSION=2.6.4
 ARG OPENCODE_DOUBLE_CTRL_C_VERSION=0.3.2
 ARG GLAB_VERSION=1.140.0
@@ -208,17 +210,19 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     ln -sfn /usr/bin/opencode /usr/local/bin/opencode; \
     opencode --version | grep -F "${OPENCODE_VERSION}"
 
-# Overlay pinned Claude Code via the native installer (npm is deprecated and
-# would land under /usr/lib/node_modules/@anthropic-ai/**, which profiles omit).
-# Like the retired community `base`, copy the binary to /usr/local/bin/claude,
-# the installer's own ~320 MB copy stays in the /root tmpfs and out of the layer.
-# Do not set DISABLE_* until after this RUN — the installer honors them and
-# would keep a stale binary.
+# Claude Code: the native binary that Anthropic's installer would fetch, downloaded
+# directly so that its checksum is pinned here and no install script runs (ADR-0082).
+# npm is deprecated and would land under /usr/lib/node_modules/@anthropic-ai/**,
+# which profiles omit.
 RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
-    curl -fsSL https://claude.ai/install.sh | bash -s -- "${CLAUDE_VERSION}" \
-    && install -m 0755 /root/.local/bin/claude /usr/local/bin/claude \
-    && ln -sfn /usr/local/bin/claude /usr/bin/claude \
-    && /usr/local/bin/claude --version | grep -F "${CLAUDE_VERSION}"
+    set -eux; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    case "$arch" in amd64) claude_arch=x64; sha256="${CLAUDE_SHA256_AMD64}" ;; arm64) claude_arch=arm64; sha256="${CLAUDE_SHA256_ARM64}" ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
+    curl -fsSL "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/${CLAUDE_VERSION}/linux-${claude_arch}/claude" -o /tmp/claude; \
+    echo "$sha256  /tmp/claude" | sha256sum -c -; \
+    install -m 0755 /tmp/claude /usr/local/bin/claude; \
+    ln -sfn /usr/local/bin/claude /usr/bin/claude; \
+    /usr/local/bin/claude --version | grep -F "${CLAUDE_VERSION}"
 
 # Keep the Claude pin at runtime (writable home would otherwise auto-update).
 ENV DISABLE_AUTOUPDATER=1 \

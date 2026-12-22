@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Check the pinned base image tools and CI lint tools for newer releases.
+"""Check the pinned base image tools and CI tools for newer releases.
 
 The check is read-only. --set PIN=VERSION edits the pins instead: it writes the version
 and, for direct downloads, the checksums the project publishes (ADR-0074). Lint tools
 are pinned in ci.yaml and .pre-commit-config.yaml, which change together (ADR-0075).
+The Grype image scanner is pinned in image.yaml (ADR-0082).
 """
 
 import argparse
@@ -21,6 +22,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[4]
 DOCKERFILE = ROOT / "sandboxes/exoshell-base/Dockerfile"
 CI_WORKFLOW = ROOT / ".github/workflows/ci.yaml"
+IMAGE_WORKFLOW = ROOT / ".github/workflows/image.yaml"
 PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
 BASE_PIN = "BASE_IMAGE"
 NODE_DIST_INDEX = "https://nodejs.org/dist/index.json"
@@ -58,9 +60,14 @@ GITHUB = {
         "gitleaks/gitleaks",
         ("gitleaks_{v}_linux_x64.tar.gz", "gitleaks_{v}_checksums.txt"),
     ),
+    "GRYPE_VERSION": (
+        "anchore/grype",
+        ("grype_{v}_linux_amd64.tar.gz", "grype_{v}_checksums.txt"),
+    ),
 }
 # Release binary and checksum list per tool, as named in GITHUB. CI runs on amd64.
 LINT_PINS = ("ACTIONLINT_VERSION", "GITLEAKS_VERSION")
+SCAN_PINS = ("GRYPE_VERSION",)
 PINS = tuple(
     dict.fromkeys(
         (
@@ -185,13 +192,13 @@ def parse_pins(path: Path = DOCKERFILE) -> dict[str, str]:
     return pins
 
 
-def parse_lint_pins(text: str) -> dict[str, str]:
-    """Read the lint tool versions from the CI workflow."""
+def parse_workflow_pins(text: str, pins: Sequence[str]) -> dict[str, str]:
+    """Read tool versions from the environment variables of a workflow."""
     found = dict(re.findall(r"^ +([A-Z_]+_VERSION): (\S+)$", text, re.MULTILINE))
-    missing = set(LINT_PINS) - found.keys()
+    missing = set(pins) - found.keys()
     if missing:
-        raise ValueError(f"CI workflow pins are missing: {sorted(missing)}")
-    return {pin: found[pin] for pin in LINT_PINS}
+        raise ValueError(f"workflow pins are missing: {sorted(missing)}")
+    return {pin: found[pin] for pin in pins}
 
 
 def parse_base_image(reference: str) -> tuple[str, str, str, str | None]:
@@ -804,6 +811,15 @@ def published_checksums(
                 registry, repo, version, token, roundtrip
             )
         }
+    if pin == "CLAUDE_VERSION":
+        platforms = get(f"{CLAUDE_BASE}/{version}/manifest.json")["platforms"]
+        result = {
+            f"{tool}_SHA256_{suffix}": platforms[platform]["checksum"]
+            for suffix, platform in (("AMD64", "linux-x64"), ("ARM64", "linux-arm64"))
+        }
+        if not all(re.fullmatch(r"[0-9a-f]{64}", value) for value in result.values()):
+            raise LookupError(f"no published SHA-256 for Claude Code {version}")
+        return result
     if pin not in CHECKSUMS:
         return {}
     url, *names = CHECKSUMS[pin]
@@ -854,43 +870,54 @@ def set_versions(
     return text
 
 
+def set_workflow_version(
+    workflow: str, pin: str, version: str, get: Getter = fetch
+) -> str:
+    """Return the workflow with a new tool version and its published checksum."""
+    if version_key(version) is None or version.startswith("v"):
+        raise ValueError(f"{pin}: not a release version: {version!r}")
+    repo, (archive, listing) = GITHUB[pin]
+    base = f"https://github.com/{repo}/releases/download/v{version}/"
+    checksum = listed_sha256(
+        get(base + listing.format(v=version), json_data=False),
+        archive.format(v=version),
+    )
+    name = pin.removesuffix("_VERSION") + "_SHA256"
+    old_sum = re.search(rf"^ +{name}: (\S+)$", workflow, re.MULTILINE)
+    if not old_sum:
+        raise ValueError(f"{pin}: workflow checksum not found")
+    # A published release must not change, so never overwrite this silently.
+    if version == parse_workflow_pins(workflow, [pin])[pin] and checksum != old_sum[1]:
+        raise ValueError(
+            f"{name}: {version} is already pinned as {old_sum[1]}, "
+            f"but upstream now publishes {checksum}"
+        )
+    for key, value in {pin: version, name: checksum}.items():
+        workflow = re.sub(
+            rf"^( +{key}: )\S+$", rf"\g<1>{value}", workflow, flags=re.MULTILINE
+        )
+    return workflow
+
+
 def set_lint_versions(
     workflow: str, hooks: str, changes: dict[str, str], get: Getter = fetch
 ) -> tuple[str, str]:
     """Return the CI workflow and pre-commit configuration with new lint tools."""
     for pin, version in changes.items():
-        if version_key(version) is None or version.startswith("v"):
-            raise ValueError(f"{pin}: not a release version: {version!r}")
-        repo, (archive, listing) = GITHUB[pin]
-        base = f"https://github.com/{repo}/releases/download/v{version}/"
-        checksum = listed_sha256(
-            get(base + listing.format(v=version), json_data=False),
-            archive.format(v=version),
-        )
+        workflow = set_workflow_version(workflow, pin, version, get)
+        repo = GITHUB[pin][0]
         # Hooks are pinned by commit; this endpoint also resolves annotated tags.
         commit = get(f"https://api.github.com/repos/{repo}/commits/v{version}")["sha"]
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             raise ValueError(f"{pin}: unexpected commit for v{version}: {commit!r}")
-        name = pin.removesuffix("_VERSION") + "_SHA256"
         rev = rf"(  - repo: https://github\.com/{re.escape(repo)}\n    rev: )(\S+) # v(\S+)"
-        old_sum = re.search(rf"^ +{name}: (\S+)$", workflow, re.MULTILINE)
         old_rev = re.search(rev, hooks)
-        if not old_sum or not old_rev:
-            raise ValueError(f"{pin}: CI checksum or pre-commit revision not found")
-        # A published release must not change, so never overwrite this silently.
-        if version == parse_lint_pins(workflow)[pin] and checksum != old_sum[1]:
-            raise ValueError(
-                f"{name}: {version} is already pinned as {old_sum[1]}, "
-                f"but upstream now publishes {checksum}"
-            )
+        if not old_rev:
+            raise ValueError(f"{pin}: pre-commit revision not found")
         if version == old_rev[3] and commit != old_rev[2]:
             raise ValueError(
                 f"{pin}: v{version} is already pinned at {old_rev[2]}, "
                 f"but the tag now points to {commit}"
-            )
-        for key, value in {pin: version, name: checksum}.items():
-            workflow = re.sub(
-                rf"^( +{key}: )\S+$", rf"\g<1>{value}", workflow, flags=re.MULTILINE
             )
         hooks = re.sub(rev, rf"\g<1>{commit} # v{version}", hooks)
     return workflow, hooks
@@ -919,23 +946,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             changes = dict(item.split("=", 1) for item in args.set)
             lint = {pin: v for pin, v in changes.items() if pin in LINT_PINS}
-            image = {pin: v for pin, v in changes.items() if pin not in LINT_PINS}
+            scan = {pin: v for pin, v in changes.items() if pin in SCAN_PINS}
+            image = {pin: v for pin, v in changes.items() if pin not in lint | scan}
             # Look everything up before writing, so a failure changes nothing.
             dockerfile = set_versions(DOCKERFILE.read_text(), image)
             workflow, hooks = set_lint_versions(
                 CI_WORKFLOW.read_text(), PRE_COMMIT_CONFIG.read_text(), lint
             )
+            scan_workflow = IMAGE_WORKFLOW.read_text()
+            for pin, version in scan.items():
+                scan_workflow = set_workflow_version(scan_workflow, pin, version)
             if image:
                 DOCKERFILE.write_text(dockerfile)
             if lint:
                 CI_WORKFLOW.write_text(workflow)
                 PRE_COMMIT_CONFIG.write_text(hooks)
-        except (OSError, LookupError, ValueError) as exc:
+            if scan:
+                IMAGE_WORKFLOW.write_text(scan_workflow)
+        except (OSError, LookupError, TypeError, ValueError) as exc:
             parser.exit(1, f"nothing changed: {exc}\n")
         print("Updated " + ", ".join(changes) + "; review with git diff")
         return 0
     try:
-        pins = parse_pins() | parse_lint_pins(CI_WORKFLOW.read_text())
+        pins = (
+            parse_pins()
+            | parse_workflow_pins(CI_WORKFLOW.read_text(), LINT_PINS)
+            | parse_workflow_pins(IMAGE_WORKFLOW.read_text(), SCAN_PINS)
+        )
     except (OSError, ValueError) as exc:
         parser.exit(2, f"pin discovery failed: {exc}\n")
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -943,7 +980,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             pool.submit(check, pin, value, args.lag): pin for pin, value in pins.items()
         }
         results = {tasks[future]: future.result() for future in as_completed(tasks)}
-    rows = [results[pin] for pin in (*PINS, *LINT_PINS, BASE_PIN)]
+    rows = [results[pin] for pin in (*PINS, *LINT_PINS, *SCAN_PINS, BASE_PIN)]
     if args.json:
         print(json.dumps({"lag": args.lag, "results": rows}, indent=2))
     else:

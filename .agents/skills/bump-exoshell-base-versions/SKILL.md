@@ -1,6 +1,6 @@
 ---
 name: bump-exoshell-base-versions
-description: Check and interactively update the pinned CLI versions and base image in the ExOShell base Dockerfile, and the actionlint and gitleaks pins used by CI. Use for version reviews or bump requests for sandboxes/exoshell-base or those lint tools.
+description: Check and interactively update the pinned CLI versions and base image in the ExOShell base Dockerfile, and the actionlint, gitleaks and Grype pins used by CI. Use for version reviews or bump requests for sandboxes/exoshell-base or those CI tools.
 ---
 
 # Bump ExOShell base versions
@@ -38,6 +38,11 @@ in the image: `.github/workflows/ci.yaml` pins the release binary and its
 checksum, and `.pre-commit-config.yaml` pins the same version by commit
 ([ADR 0075](../../../adrs/adr0075-faster-ci-without-caches.md)). `--set` updates
 both files together.
+
+`GRYPE_VERSION` is the image scanner, pinned with its checksum in
+`.github/workflows/image.yaml`
+([ADR 0082](../../../adrs/adr0082-verifiable-base-image.md)). After an update, the
+image workflow of the pull request runs the new version; check its scan summary.
 
 For `BASE_IMAGE`: if a newer dated tag is selected, update the tag first,
 rebuild and smoke-test, then digest-pin `ARG BASE_IMAGE` to the reported

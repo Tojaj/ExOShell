@@ -51,8 +51,9 @@ current directory until you trust it:
 - A file that Git tracks is refused: your own local config is ignored, so a
   tracked one came from the repository. Review it and pass it with `--config`
   if you want it.
-- Otherwise the launcher shows the file's security-relevant settings and asks
-  whether to trust it. Scripts and CI pass `--trust-config` instead.
+- Otherwise the launcher shows every setting in the file, including inline
+  instructions, and asks whether to trust it. Values are printed as JSON strings, so
+  control characters appear as escapes such as `\n`. Scripts and CI pass `--trust-config` instead.
 - Trust is stored in `~/.local/state/exoshell/trusted-configs.toml` (or under
   `$XDG_STATE_HOME`), keyed by path and content hash. Editing the file asks again.
   Files it references, such as policies and skills, are not covered by the hash.
@@ -87,7 +88,8 @@ exoshell agent --instruction ./review.md \
 ```
 
 The launcher takes a private snapshot before creating the sandbox. Missing
-sources and directories with no matching files stop the launch. The selected
+sources and directories with no matching files stop the launch, and so does a link
+inside the shared directory that leads outside it. The selected
 agent loads the snapshot as personal guidance alongside the image defaults.
 Rebuild older images before using this feature.
 
@@ -96,20 +98,25 @@ Rebuild older images before using this feature.
 Select a policy with `--policy /path/to/policy.yaml` or the TOML `policy`
 setting. The launcher stops before provisioning if no policy is selected or
 the selected path does not exist or is not a regular file. For the portable
-baseline, use `--policy policies/policy.yaml`
+baseline, use `--policy builtin:policy`
 ([the file](https://github.com/Tojaj/ExOShell/blob/main/policies/policy.yaml)).
 
 For trusted workloads that write to Google, GitHub or GitLab.com every day, there is
 also a [permissive policy](../customize/policies.md#permissive-policy).
 
-A relative policy path is resolved against the current directory (or the
-configuration file's directory). If no file is there, the launcher also looks in
-the ExOShell data directories: `~/.config/exoshell`, `/etc/exoshell`,
-`/usr/share/exoshell`, and the installed package. That is why
-`policies/policy.yaml` works from any directory after installing, and why your own
-`~/.config/exoshell/policies/policy.yaml` replaces the bundled one. Absolute
-paths, `~` paths and paths containing `..` are used exactly as given. A policy is
-still always selected explicitly.
+`builtin:NAME` selects `policies/NAME.yaml` from the ExOShell data directories:
+`~/.config/exoshell`, `/etc/exoshell`, `/usr/share/exoshell`, and the installed
+package. It never looks in the current directory, so a project cannot supply its own
+version. Your own `~/.config/exoshell/policies/policy.yaml` replaces the bundled one.
+
+Anything else is a path, relative to the current directory (or the configuration
+file's directory). If no file is there, a relative path is also looked up in the data
+directories. Absolute paths, `~` paths and paths containing `..` are used exactly as
+given. A policy is still always selected explicitly.
+
+The launcher warns when the policy, or a link leading to it, is inside the shared
+directory: the project or the agent could change it for the next launch. See
+[ADR-0080](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0080-builtin-policy-names.md).
 
 Explicit `--no-policy` clears any configured policy and lets OpenShell select
 one. This can select an environment or inherited image policy, if the

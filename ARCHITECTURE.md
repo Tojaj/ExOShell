@@ -118,7 +118,8 @@ provider profiles allow.
 
 ## Policies, providers, overlays
 
-- **Policy** (`policies/policy.yaml` is the portable baseline) controls
+- **Policy** (`policies/policy.yaml`, selected as `builtin:policy`, is the portable
+  baseline) controls
   filesystem, process, and network. General traffic is audited; provider
   endpoints are enforced. `policies/permissive.yaml` is an opt-in variant with
   Google, GitHub and GitLab.com writes

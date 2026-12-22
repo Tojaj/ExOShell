@@ -39,7 +39,7 @@ Attach the instance alongside the agent's inference provider only for sessions
 that need web research:
 
 ```bash
-exoshell agent --policy policies/policy.yaml --agent codex \
+exoshell agent --policy builtin:policy --agent codex \
   --provider exoshell-codex --provider exoshell-tavily-search \
   . -- exec 'reply with OK'
 ```

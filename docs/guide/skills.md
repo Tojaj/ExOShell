@@ -23,6 +23,12 @@ Collection files and unrelated directories are ignored; discovery does not
 recurse into nested collections. Missing paths, unreadable content, broken
 links, cycles, and special files fail before provisioning.
 
+A link inside the shared directory must not lead outside it. The agent can create
+links there, and following one would copy a host file, such as an SSH key, into the
+next sandbox. Replace such a link with a copy, or keep the skill outside the share.
+Links in sources outside the share are not restricted. See
+[ADR-0081](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0081-refuse-links-leaving-the-share.md).
+
 Duplicate names among configured skills fail before provisioning. Any name
 already present in the image also fails before the agent starts; nothing
 overwrites image skills. Select individual skills when a home collection

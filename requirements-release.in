@@ -1,0 +1,8 @@
+# Tools of the release build. requirements-release.txt locks them and everything they
+# need by hash (ADR-0083). After editing this file, run:
+#   uv pip compile --universal --python-version 3.14 --generate-hashes \
+#     --output-file requirements-release.txt requirements-release.in
+build==1.6.1
+twine==7.0.0
+# The build backend; keep in step with pyproject.toml.
+hatchling==1.33.0

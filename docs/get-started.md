@@ -109,7 +109,11 @@ the ExOShell version; development versions follow its `main` tag). No local
 build is needed: the gateway's `userns = "keep-id:uid=1000,gid=1000"` maps your
 host user onto the image's `sandbox` account, so files you and the sandbox
 create in the project belong to you. The gateway also pulls the image on first
-launch if you skip this. If the registry package is not public, run
+launch if you skip this.
+
+With the [GitHub CLI](https://cli.github.com/) installed and signed in, the command also
+checks that this project's workflow built the image. Without it you get a warning and
+the image is not checked. If the registry package is not public, run
 `podman login ghcr.io` first. `exoshell doctor` checks the image and, when the
 gateway configuration is on this host, its `userns` setting.
 
@@ -145,7 +149,7 @@ configuration files and command-line literals.
 
     ```bash
     exoshell agent --agent codex \
-      --policy policies/policy.yaml --provider exoshell-codex /path/to/project
+      --policy builtin:policy --provider exoshell-codex /path/to/project
     ```
 
 === "Claude Code"
@@ -159,7 +163,7 @@ configuration files and command-line literals.
 
     ```bash
     exoshell agent --agent claude \
-      --policy policies/policy.yaml --provider exoshell-claude-code /path/to/project
+      --policy builtin:policy --provider exoshell-claude-code /path/to/project
     ```
 
 === "OpenCode (OpenRouter)"
@@ -173,7 +177,7 @@ configuration files and command-line literals.
 
     ```bash
     exoshell agent --agent opencode \
-      --policy policies/policy.yaml --provider exoshell-opencode-openrouter /path/to/project
+      --policy builtin:policy --provider exoshell-opencode-openrouter /path/to/project
     ```
 
     Select an OpenRouter model in the agent. Do not use `/connect`, which writes
@@ -185,9 +189,9 @@ and configure `exoshell-claude-code-subscription` for `claude`. Never attach
 it together with the API-key provider above: Claude Code prefers
 `ANTHROPIC_API_KEY` over `CLAUDE_CODE_OAUTH_TOKEN`.
 
-Replace `/path/to/project` with an existing host directory. `policies/policy.yaml`
-is this project's portable baseline *policy*: the file that decides which paths
-and network destinations the sandbox may use. A policy is mandatory, so the
+Replace `/path/to/project` with an existing host directory. `builtin:policy`
+is this project's portable baseline *policy* (`policies/policy.yaml`): the file that
+decides which paths and network destinations the sandbox may use. A policy is mandatory, so the
 launcher stops when none is selected; see [custom policies](customize/policies.md)
 to adapt it.
 
@@ -206,7 +210,7 @@ Create an ignored `.exoshell.local.toml` in the ExOShell checkout with only the
 settings you need. For the Codex example:
 
 ```toml
-policy = "policies/policy.yaml"
+policy = "builtin:policy"
 agent = "codex"
 providers = ["exoshell-codex"]
 ```

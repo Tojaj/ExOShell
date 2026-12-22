@@ -83,10 +83,24 @@ file; for an already-imported profile, an `already exists` report from
 [custom policies](../customize/policies.md) and
 [provider lifecycle](../integrations/index.md#provider-lifecycle).
 
+## The image's provenance could not be verified
+
+`exoshell image pull` checks the pulled image with `gh attestation verify`. Read the
+`gh` message above the error:
+
+- A network, proxy or rate limit problem: run the command again later.
+- `unknown flag`: update the GitHub CLI.
+- No attestation found, or a different workflow or branch: do not use the image.
+  Pull again, and if it still fails, report it through the
+  [security policy](https://github.com/Tojaj/ExOShell/blob/main/SECURITY.md).
+
+A warning that the provenance was not checked means `gh` is missing or signed out; run
+`gh auth login`. See
+[ADR-0082](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0082-verifiable-base-image.md).
+
 ## No policy selected or configuration not found
 
-Pass `--policy policies/policy.yaml` (found in the installed package or your
-checkout), or set `policy` in the
+Pass `--policy builtin:policy` (the shipped baseline), or set `policy` in the
 selected TOML file. The launcher does not discover configuration beside itself
 or inside the positional project unless that is also the caller's current
 directory. Use `--config PATH` to select it explicitly. Confirm with step 3

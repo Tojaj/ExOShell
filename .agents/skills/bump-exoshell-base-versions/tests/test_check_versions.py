@@ -292,10 +292,13 @@ class ChecksumTests(unittest.TestCase):
 
     def test_every_direct_download_is_checked(self):
         text = checker.DOCKERFILE.read_text()
-        downloads = text.count("curl -fsSL") - text.count("claude.ai/install.sh")
+        downloads = text.count("curl -fsSL")
         self.assertEqual(text.count("| sha256sum -c -"), downloads)
-        self.assertEqual(len(checker.CHECKSUMS), downloads)
-        for pin in checker.CHECKSUMS:
+        # Claude Code publishes a JSON manifest instead of a checksum list.
+        pins = (*checker.CHECKSUMS, "CLAUDE_VERSION")
+        self.assertEqual(len(pins), downloads)
+        self.assertNotRegex(text, r"curl[^\n]*\|\s*(ba)?sh\b")
+        for pin in pins:
             tool = pin.removesuffix("_VERSION")
             for arch in ("AMD64", "ARM64"):
                 with self.subTest(tool=tool, arch=arch):
@@ -303,6 +306,31 @@ class ChecksumTests(unittest.TestCase):
                         text, rf"(?m)^ARG {tool}_SHA256_{arch}=[0-9a-f]{{64}}$"
                     )
                     self.assertIn(f"${{{tool}_SHA256_{arch}}}", text)
+
+    def test_set_reads_claude_checksums_from_the_manifest(self):
+        def manifest(**checksums):
+            return lambda url, **_: {
+                "platforms": {
+                    name.replace("_", "-"): {"checksum": value}
+                    for name, value in checksums.items()
+                }
+            }
+
+        changes = {"CLAUDE_VERSION": "1.1.0"}
+        text = checker.set_versions(
+            self.dockerfile("CLAUDE"),
+            changes,
+            manifest(linux_x64=self.NEW, linux_arm64="c" * 64),
+        )
+        self.assertEqual(text.count("ARG CLAUDE_VERSION=1.1.0\n"), 2)
+        self.assertIn(f"ARG CLAUDE_SHA256_AMD64={self.NEW}\n", text)
+        self.assertIn(f"ARG CLAUDE_SHA256_ARM64={'c' * 64}\n", text)
+        for get in (
+            manifest(linux_x64=self.NEW),
+            manifest(linux_x64=self.NEW, linux_arm64="x"),
+        ):
+            with self.assertRaises(LookupError):
+                checker.set_versions(self.dockerfile("CLAUDE"), changes, get)
 
     def test_set_updates_every_version_line_and_both_checksums(self):
         listing = (
@@ -350,7 +378,7 @@ class LintToolTests(unittest.TestCase):
     def setUp(self):
         self.workflow = checker.CI_WORKFLOW.read_text()
         self.hooks = checker.PRE_COMMIT_CONFIG.read_text()
-        self.pinned = checker.parse_lint_pins(self.workflow)
+        self.pinned = checker.parse_workflow_pins(self.workflow, checker.LINT_PINS)
 
     def get(self, checksum="b" * 64, commit="c" * 40):
         def get(url, **_):
@@ -359,7 +387,7 @@ class LintToolTests(unittest.TestCase):
             version = url.split("/download/v")[1].split("/")[0]
             return "".join(
                 f"{checksum}  {name.format(v=version)}\n"
-                for pin in checker.LINT_PINS
+                for pin in (*checker.LINT_PINS, *checker.SCAN_PINS)
                 for name in checker.GITHUB[pin][1]
             )
 
@@ -382,13 +410,27 @@ class LintToolTests(unittest.TestCase):
                     self.workflow, self.hooks, {pin: "99.1.0"}, self.get()
                 )
                 self.assertEqual(
-                    checker.parse_lint_pins(workflow), self.pinned | {pin: "99.1.0"}
+                    checker.parse_workflow_pins(workflow, checker.LINT_PINS),
+                    self.pinned | {pin: "99.1.0"},
                 )
                 self.assertEqual(workflow.count("b" * 64), 1)
                 self.assertIn(
                     f"{checker.GITHUB[pin][0]}\n    rev: {'c' * 40} # v99.1.0\n", hooks
                 )
                 self.assertEqual(hooks.count("c" * 40), 1)
+
+    def test_set_updates_the_scanner_in_the_image_workflow(self):
+        workflow = checker.IMAGE_WORKFLOW.read_text()
+        pinned = checker.parse_workflow_pins(workflow, checker.SCAN_PINS)
+        updated = checker.set_workflow_version(
+            workflow, "GRYPE_VERSION", "99.1.0", self.get()
+        )
+        self.assertIn("      GRYPE_VERSION: 99.1.0\n", updated)
+        self.assertIn(f"      GRYPE_SHA256: {'b' * 64}\n", updated)
+        with self.assertRaisesRegex(ValueError, "upstream now publishes"):
+            checker.set_workflow_version(
+                workflow, "GRYPE_VERSION", pinned["GRYPE_VERSION"], self.get()
+            )
 
     def test_set_refuses_a_changed_release_for_the_pinned_version(self):
         current = re.search(r"ACTIONLINT_SHA256: (\S+)", self.workflow)[1]
