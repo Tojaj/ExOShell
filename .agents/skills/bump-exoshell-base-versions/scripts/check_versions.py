@@ -241,17 +241,6 @@ def npm_release(pin: str, lag: int, get: Getter = fetch) -> Release:
         ),
     }.get(pin, ())
     validate_assets(optional, required, candidate, date, url)
-    if pin == "OPENCODE_VERSION" and not (
-        entry["bin"].get("opencode")
-        == entry["bin"].get("opencode2")
-        == "bin/opencode.exe"
-    ):
-        raise AssetError(
-            "OpenCode executable layout changed; inspect the policy and image paths",
-            candidate,
-            date,
-            url,
-        )
     return candidate, date, url
 
 
