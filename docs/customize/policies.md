@@ -32,7 +32,7 @@ trusted workloads. It is the baseline plus these writes:
 `.exoshell.local.toml`:
 
 ```toml
-policy = "policies/permissive.yaml"
+policy = "builtin:permissive"
 ```
 
 !!! warning "Use it only when you trust everything the agent reads"

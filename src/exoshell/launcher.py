@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -208,10 +209,95 @@ def _resolve_path(value: str | Path, base: Path) -> Path:
     return path if path.is_absolute() else base / path
 
 
+MAX_SYMLINKS = 40
+
+
+def follow_links(path: Path) -> tuple[list[Path], Path]:
+    """Resolve ``path`` like the kernel does, and list every symlink on the way.
+
+    Links are reported at their real location, so a chain that passes through a
+    directory is visible even when it starts and ends elsewhere.
+    """
+    absolute = Path(os.path.abspath(path)) if not path.is_absolute() else path
+    current = Path(absolute.anchor)
+    pending = list(reversed(absolute.parts[1:]))
+    links: list[Path] = []
+    while pending:
+        part = pending.pop()
+        if part == "..":
+            current = current.parent
+            continue
+        current /= part
+        if not current.is_symlink():
+            continue
+        links.append(current)
+        if len(links) > MAX_SYMLINKS:
+            raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path))
+        target = current.readlink()
+        current = Path(target.anchor) if target.is_absolute() else current.parent
+        pending.extend(
+            reversed(target.parts[1:] if target.is_absolute() else target.parts)
+        )
+    return links, current
+
+
+def reject_share_escape(path: Path, share: Path | None) -> None:
+    """Refuse a path that leaves the shared directory through a link inside it.
+
+    The agent can create links in the share, so following one would copy a host
+    file of its choice into the next sandbox (ADR-0081).
+    """
+    if share is None:
+        return
+    links, final = follow_links(path)
+    if final.is_relative_to(share):
+        return
+    for link in links:
+        if link.is_relative_to(share):
+            raise LauncherError(
+                f"refusing {path}: the link {link} is in the shared directory but "
+                f"leads outside it, to {final}. The agent can create such links. "
+                f"Replace it with a copy, or keep the source outside {share}"
+            )
+
+
+def warn_shared_policy(policy: Path, share: Path | None) -> None:
+    """Warn when the agent could change the policy of the next sandbox (ADR-0080)."""
+    if share is None:
+        return
+    links, final = follow_links(policy)
+    if any(place.is_relative_to(share) for place in (*links, final)):
+        print(
+            f"warning: the policy {policy} is in the shared directory, so the project "
+            "or the agent can change it for the next launch. Use one outside "
+            f"{share}, such as builtin:policy from an installed ExOShell",
+            file=sys.stderr,
+        )
+
+
+BUILTIN_POLICY = "builtin:"
+
+
+def _builtin_policy(name: str) -> Path:
+    """Find ``builtin:NAME`` in the data directories, never in the project."""
+    policies = paths.list_resources("policies")
+    found = policies.get(f"{name}.yaml")
+    if found is None:
+        known = ", ".join(BUILTIN_POLICY + Path(item).stem for item in policies)
+        raise LauncherError(
+            f"unknown policy '{BUILTIN_POLICY}{name}'; available: {known or 'none'}"
+        )
+    return found
+
+
 def _resolve_policy(value: str | Path, base: Path) -> Path:
-    """Resolve a policy path; a relative one that is missing is also looked up
-    in the ExOShell data directories (ADR-0066), so `policies/policy.yaml`
-    works from an installed package. A file at the given location wins."""
+    """Resolve a policy path or a ``builtin:NAME`` (ADR-0080).
+
+    A relative path that is missing is also looked up in the ExOShell data
+    directories (ADR-0066), so `policies/policy.yaml` works from an installed
+    package. A file at the given location wins."""
+    if str(value).startswith(BUILTIN_POLICY):
+        return _builtin_policy(str(value).removeprefix(BUILTIN_POLICY))
     resolved = _resolve_path(value, base)
     relative = Path(value)
     if resolved.is_file() or relative.is_absolute() or str(value).startswith("~"):
@@ -225,8 +311,6 @@ class ConfigKey(NamedTuple):
     # Validates the TOML value and resolves its paths against the file's directory.
     read: Callable[[str, Any, Path], Any]
     default: Any = None
-    # Shown when the user is asked to trust a configuration.
-    in_trust_summary: bool = True
 
 
 def _read_text(key: str, value: Any, _base: Path) -> str:
@@ -307,9 +391,11 @@ AGENT_CONFIG: dict[str, Callable[[str, Any, Path], Any]] = {
     "model": _read_agent_default,
     "effort": _read_agent_default,
 }
-# Every configuration file key, in the order the trust summary shows them.
+# Every configuration file key, in the order the trust summary shows them. The text
+# comes first: it can be long and must not push the other settings off the screen.
 CONFIG: dict[str, ConfigKey] = {
-    "agent": ConfigKey(_read_agent, "codex", in_trust_summary=False),
+    "instruction_text": ConfigKey(_read_text),
+    "agent": ConfigKey(_read_agent, "codex"),
     # The published image; the gateway maps the host user onto `sandbox` (ADR-0070).
     "image": ConfigKey(_read_text, images.default_image()),
     "host_share": ConfigKey(_read_path),
@@ -318,11 +404,9 @@ CONFIG: dict[str, ConfigKey] = {
     "kubeconfig": ConfigKey(_read_path),
     "skills": ConfigKey(_read_paths, []),
     "instructions": ConfigKey(_read_paths, []),
-    "instruction_text": ConfigKey(_read_text),
     "github_host": ConfigKey(_read_text),
     "gitlab_host": ConfigKey(_read_text),
-    # The trust summary lists the providers of each agent separately.
-    "agents": ConfigKey(_read_agents, {}, in_trust_summary=False),
+    "agents": ConfigKey(_read_agents, {}),
 }
 DEFAULTS: dict[str, Any] = {
     **{key: entry.default for key, entry in CONFIG.items()},
@@ -433,40 +517,47 @@ def _write_trusted(store: Path, trusted: dict[str, str]) -> None:
         raise LauncherError(f"cannot update trust store {store}: {error}") from error
 
 
-def config_digest(path: Path) -> str:
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError as error:
-        raise LauncherError(f"cannot read configuration {path}: {error}") from error
+def _printable(value: Any) -> str:
+    """Render a value on one line of ASCII, so it cannot forge or hide output."""
+    return json.dumps(value, default=str)
+
+
+def trust_summary(config: dict[str, Any]) -> list[str]:
+    """Describe every setting of a configuration, one per line."""
+    lines = []
+    for key in CONFIG:
+        if key not in config:
+            continue
+        if key != "agents":
+            lines.append(f"{key} = {_printable(config[key])}")
+            continue
+        for agent, table in config[key].items():
+            for setting, value in table.items():
+                lines.append(f"{key}.{agent}.{setting} = {_printable(value)}")
+    return lines
 
 
 def require_trusted_config(
-    path: Path, config: dict[str, Any], *, assume_yes: bool
+    path: Path, content: bytes, config: dict[str, Any], *, assume_yes: bool
 ) -> None:
     """Load a working-directory config only after the user has trusted its content.
 
     Such a file may have arrived with a cloned repository. Trust is bound to the
     resolved path and a hash of the content, so any edit, including one made by
-    the agent through the project mount, asks again. Referenced files such as
-    policies, skills, and instructions are not covered by the hash.
+    the agent through the project mount, asks again. ``content`` must be the bytes
+    that ``config`` was parsed from: reading the file again could hash a different
+    version. Referenced files such as policies, skills, and instructions are not
+    covered by the hash.
     """
-    digest = config_digest(path)
+    digest = hashlib.sha256(content).hexdigest()
     store = trust_store_path()
     trusted = _read_trusted(store)
     if trusted.get(str(path)) == digest:
         return
-    print(f"The configuration {path} is not trusted yet.", file=sys.stderr)
+    print(f"The configuration {_printable(path)} is not trusted yet.", file=sys.stderr)
     print("It controls what the sandbox can reach. Its settings:", file=sys.stderr)
-    for key, entry in CONFIG.items():
-        if entry.in_trust_summary and key in config:
-            value = "<inline text>" if key == "instruction_text" else config[key]
-            print(f"  {key} = {value}", file=sys.stderr)
-    for agent, agent_config in config.get("agents", {}).items():
-        if "providers" in agent_config:
-            print(
-                f"  agents.{agent}.providers = {agent_config['providers']}",
-                file=sys.stderr,
-            )
+    for line in trust_summary(config):
+        print(f"  {line}", file=sys.stderr)
     if not assume_yes:
         if not (sys.stdin.isatty() and sys.stderr.isatty()):
             raise LauncherError(
@@ -483,28 +574,30 @@ def require_trusted_config(
     _write_trusted(store, trusted)
 
 
-def load_config(path: Path, *, required: bool) -> dict[str, Any]:
-    """Load and validate launcher settings from a TOML file."""
+def load_config(path: Path) -> tuple[bytes, dict[str, Any]]:
+    """Read a TOML file once and return its bytes with the validated settings.
+
+    The trust check hashes these bytes, so it covers exactly what was parsed.
+    """
     try:
         mode = path.stat().st_mode
     except FileNotFoundError as error:
-        if required:
-            raise LauncherError(f"configuration file does not exist: {path}") from error
-        return {}
+        raise LauncherError(f"configuration file does not exist: {path}") from error
     except OSError as error:
         raise LauncherError(f"cannot inspect configuration {path}: {error}") from error
     if not stat.S_ISREG(mode):
         raise LauncherError(f"configuration path is not a file: {path}")
     try:
         with path.open("rb") as stream:
-            data = tomllib.load(stream)
+            content = stream.read()
+        data = tomllib.loads(content.decode("utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise LauncherError(f"cannot load configuration {path}: {error}") from error
     unknown = sorted(set(data) - CONFIG.keys())
     if unknown:
         raise LauncherError(f"unknown configuration key(s): {', '.join(unknown)}")
 
-    return {
+    return content, {
         key: CONFIG[key].read(key, value, path.parent) for key, value in data.items()
     }
 
@@ -639,6 +732,8 @@ def resolve_settings(
     for key in ("policy", "kubeconfig"):
         value = settings[key]
         if value is not None:
+            if key == "policy":
+                warn_shared_policy(value, settings["host_share"])
             value = value.resolve(strict=False)
             if not value.is_file():
                 raise LauncherError(f"{key} file does not exist: {value}")
@@ -736,7 +831,9 @@ def project_label(project: Path | None) -> str:
     return normalized[:63] or "project"
 
 
-def render_user_instructions(inputs: Sequence[Path | str]) -> str:
+def render_user_instructions(
+    inputs: Sequence[Path | str], share: Path | None = None
+) -> str:
     parts = []
     for item in inputs:
         if isinstance(item, str):
@@ -745,6 +842,7 @@ def render_user_instructions(inputs: Sequence[Path | str]) -> str:
             parts.append(item.rstrip("\n"))
             continue
         try:
+            reject_share_escape(item, share)
             files = [item]
             if item.is_dir():
                 files = sorted(
@@ -755,6 +853,7 @@ def render_user_instructions(inputs: Sequence[Path | str]) -> str:
                 if not files:
                     raise LauncherError(f"no top-level Markdown files in {item}")
             for path in files:
+                reject_share_escape(path, share)
                 if not stat.S_ISREG(path.stat().st_mode):
                     raise LauncherError(
                         f"instruction source is not a regular file: {path}"
@@ -803,10 +902,18 @@ def select_skills(sources: Sequence[Path]) -> dict[str, Path]:
 
 
 def copy_skill_snapshot(
-    source: Path, destination: Path, ancestors: frozenset[tuple[int, int]] = frozenset()
+    source: Path,
+    destination: Path,
+    ancestors: frozenset[tuple[int, int]] = frozenset(),
+    *,
+    share: Path | None = None,
 ) -> None:
-    """Materialize links without following a directory cycle or copying special files."""
+    """Materialize links without following a directory cycle or copying special files.
+
+    A link inside ``share`` that leads outside it is refused.
+    """
     try:
+        reject_share_escape(source, share)
         metadata = source.stat()
         if stat.S_ISDIR(metadata.st_mode):
             identity = (metadata.st_dev, metadata.st_ino)
@@ -815,7 +922,10 @@ def copy_skill_snapshot(
             destination.mkdir(mode=0o700)
             for child in sorted(source.iterdir()):
                 copy_skill_snapshot(
-                    child, destination / child.name, ancestors | {identity}
+                    child,
+                    destination / child.name,
+                    ancestors | {identity},
+                    share=share,
                 )
         elif stat.S_ISREG(metadata.st_mode):
             shutil.copyfile(source, destination)
@@ -1176,7 +1286,7 @@ def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
         needs_trust = True
     else:
         needs_trust = False
-    config = {}
+    config: dict[str, Any] = {}
     if config_path is not None:
         try:
             config_path = config_path.resolve(strict=False)
@@ -1186,9 +1296,11 @@ def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
             ) from error
         if args.verbose:
             _verbose_value("config", config_path)
-        config = load_config(config_path, required=True)
+        config_bytes, config = load_config(config_path)
         if needs_trust:
-            require_trusted_config(config_path, config, assume_yes=args.trust_config)
+            require_trusted_config(
+                config_path, config_bytes, config, assume_yes=args.trust_config
+            )
     elif args.verbose:
         _verbose_value("config", "built-in defaults")
     settings = resolve_settings(args, config, cwd=cwd)
@@ -1214,9 +1326,13 @@ def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
             )
             settings["skills_snapshot"] = directory
             for skill_name, source in selected_skills.items():
-                copy_skill_snapshot(source, directory / skill_name)
+                copy_skill_snapshot(
+                    source, directory / skill_name, share=settings["host_share"]
+                )
         if settings["instruction_inputs"]:
-            content = render_user_instructions(settings["instruction_inputs"])
+            content = render_user_instructions(
+                settings["instruction_inputs"], settings["host_share"]
+            )
             try:
                 snapshot = snapshots.enter_context(
                     tempfile.NamedTemporaryFile(

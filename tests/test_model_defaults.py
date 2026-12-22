@@ -28,7 +28,7 @@ class ModelDefaultsTests(unittest.TestCase):
                 '[agents.claude]\nmodel = "sonnet"\neffort = "medium"\n'
                 '[agents.opencode]\nmodel = "example/model"\neffort = "custom"\n'
             )
-            config = launcher.load_config(path, required=True)
+            config = launcher.load_config(path)[1]
             for agent, model, effort in (
                 ("codex", "example-model", "high"),
                 ("claude", "sonnet", "medium"),
@@ -60,7 +60,7 @@ class ModelDefaultsTests(unittest.TestCase):
                 path.write_text(content)
                 settings = launcher.resolve_settings(
                     launcher.parser().parse_args(["--no-policy"]),
-                    launcher.load_config(path, required=True),
+                    launcher.load_config(path)[1],
                     cwd=directory,
                 )
                 self.assertEqual((settings["model"], settings["effort"]), wanted)
@@ -76,12 +76,12 @@ class ModelDefaultsTests(unittest.TestCase):
                         self.subTest(key=key, value=value),
                         self.assertRaises(launcher.LauncherError),
                     ):
-                        launcher.load_config(path, required=True)
+                        launcher.load_config(path)
                 path.write_text(f'{key} = "value"\n')
                 with self.assertRaisesRegex(
                     launcher.LauncherError, "unknown configuration"
                 ):
-                    launcher.load_config(path, required=True)
+                    launcher.load_config(path)
                 args = launcher.parser().parse_args(["--no-policy", f"--{key}", " "])
                 with self.assertRaises(launcher.LauncherError):
                     launcher.resolve_settings(args, {}, cwd=directory)

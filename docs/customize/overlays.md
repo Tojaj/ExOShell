@@ -51,7 +51,7 @@ outlives the agent, look up the name OpenShell assigned to it, then apply
 overlays:
 
 ```bash
-exoshell agent --keep --policy policies/policy.yaml /path/to/project
+exoshell agent --keep --policy builtin:policy /path/to/project
 openshell sandbox list --selector managed-by=exoshell
 ```
 

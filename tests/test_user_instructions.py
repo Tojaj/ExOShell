@@ -126,6 +126,25 @@ class UserInstructionTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(launcher.LauncherError):
                 self.snapshot("--instruction", name)
 
+    def test_links_that_leave_the_share_are_refused(self):
+        share = (self.root / "share").resolve()
+        guides = share / "guides"
+        guides.mkdir(parents=True)
+        secret = share.parent / "id_example"
+        secret.write_text("host file")
+        (guides / "a.md").write_text("fine")
+        self.assertEqual(launcher.render_user_instructions([guides], share), "fine\n")
+        link = guides / "b.md"
+        link.symlink_to(secret)
+        for source in (guides, link):
+            with (
+                self.subTest(source=source),
+                self.assertRaisesRegex(launcher.LauncherError, "leads outside"),
+            ):
+                launcher.render_user_instructions([source], share)
+        # Without a share there is no agent-writable location to protect.
+        self.assertIn("host file", launcher.render_user_instructions([guides]))
+
     def test_personal_guidance_preserved_on_import_and_retry(self):
         snapshot = self.root / "snapshot"
         snapshot.write_text("user guidance\n")

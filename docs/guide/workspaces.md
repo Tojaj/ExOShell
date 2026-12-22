@@ -77,7 +77,7 @@ For a disposable workspace without host project or kubeconfig mounts, pass
 can clone a repository and work entirely inside the sandbox:
 
 ```bash
-exoshell agent --no-share --policy policies/policy.yaml \
+exoshell agent --no-share --policy builtin:policy \
   -- "Clone https://git.example.com/example/project.git into /workspace/project and inspect it"
 ```
 

@@ -22,12 +22,11 @@ launcher = load_launcher()
 
 
 class ConfigTests(unittest.TestCase):
-    def test_absent_implicit_config_is_empty(self) -> None:
+    def test_missing_config_is_an_error(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "missing.toml"
-            self.assertEqual(launcher.load_config(path, required=False), {})
             with self.assertRaisesRegex(launcher.LauncherError, "does not exist"):
-                launcher.load_config(path, required=True)
+                launcher.load_config(path)
 
     def test_accepts_common_and_per_agent_providers(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -37,7 +36,7 @@ class ConfigTests(unittest.TestCase):
                 '[agents.codex]\nproviders = ["openai"]\n'
                 '[agents.claude]\nproviders = ["claude-api"]\n'
             )
-            config = launcher.load_config(path, required=True)
+            config = launcher.load_config(path)[1]
             self.assertEqual(config["agent"], "claude")
             self.assertEqual(config["github_host"], "github.example.com")
             self.assertEqual(config["agents"]["claude"]["providers"], ["claude-api"])
@@ -63,14 +62,14 @@ class ConfigTests(unittest.TestCase):
                     path = Path(temporary) / f"{name}.toml"
                     path.write_text(content)
                     with self.assertRaises(launcher.LauncherError):
-                        launcher.load_config(path, required=True)
+                        launcher.load_config(path)
 
     def test_config_paths_are_relative_to_config(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             path = root / "config.toml"
             path.write_text('host_share = "source"\npolicy = "policy.yaml"\n')
-            config = launcher.load_config(path, required=True)
+            config = launcher.load_config(path)[1]
             self.assertEqual(config["host_share"], root / "source")
             self.assertEqual(config["policy"], root / "policy.yaml")
 

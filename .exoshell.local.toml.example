@@ -31,9 +31,9 @@ providers = ["exoshell-github", "exoshell-gws"]
 # Add "exoshell-tavily-search" to the common providers array above.
 
 # Optional integrations are disabled when omitted.
-# policy = "policies/policy.yaml"
+# policy = "builtin:policy"
 # For trusted workloads only: also allows Google, GitHub and GitLab.com writes.
-# policy = "policies/permissive.yaml"
+# policy = "builtin:permissive"
 # kubeconfig = "/home/you/.kube/config"
 # github_host = "github.example.com"
 # gitlab_host = "gitlab.example.com"

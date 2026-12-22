@@ -8,6 +8,9 @@ topics:
 
 # 58. Treat a working-directory configuration as untrusted until the user trusts it
 
+> Amended by [ADR-0081](adr0081-refuse-links-leaving-the-share.md): links that leave the
+> share are refused, and the trust prompt shows every setting.
+
 ## Context
 
 [ADR-0034](adr0034-launcher-config-discovery.md) selects the caller's

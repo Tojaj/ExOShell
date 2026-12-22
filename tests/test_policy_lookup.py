@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import os
 import tempfile
 import unittest
@@ -50,6 +51,42 @@ class PolicyLookupTests(unittest.TestCase):
             policy = self.settings("--policy", "policies/policy.yaml")["policy"]
         self.assertEqual(policy, (ROOT / "policies/policy.yaml").resolve())
 
+    def test_builtin_policy_ignores_the_working_directory(self) -> None:
+        (self.cwd / "policies").mkdir()
+        (self.cwd / "policies/policy.yaml").write_text("version: 2\n")
+        config = self.cwd / "exoshell.local.toml"
+        config.write_text('policy = "builtin:policy"\n')
+        wanted = (self.data / "policies/policy.yaml").resolve()
+        self.assertEqual(self.settings("--policy", "builtin:policy")["policy"], wanted)
+        self.assertEqual(launcher.load_config(config)[1]["policy"], wanted)
+
+    def test_unknown_builtin_policy_lists_the_available_ones(self) -> None:
+        for name in ("nothing", "", "../policies/policy", "policy.yaml"):
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(
+                    launcher.LauncherError, "available: .*builtin:policy"
+                ),
+            ):
+                self.settings("--policy", f"builtin:{name}")
+
+    def test_warns_only_when_the_agent_could_change_the_policy(self) -> None:
+        share = self.cwd / "project"
+        share.mkdir()
+        shared = share / "policy.yaml"
+        shared.write_text("version: 1\n")
+        outside = self.data / "policies/policy.yaml"
+        link = share / "link.yaml"
+        link.symlink_to(outside)
+        for policy, warned in ((shared, True), (link, True), (outside, False)):
+            args = launcher.parser().parse_args(["--policy", str(policy), str(share)])
+            with (
+                self.subTest(policy=policy),
+                mock.patch("sys.stderr", new=io.StringIO()) as stderr,
+            ):
+                launcher.resolve_settings(args, {}, cwd=self.cwd)
+                self.assertEqual("shared directory" in stderr.getvalue(), warned)
+
     def test_absolute_and_home_paths_are_never_searched(self) -> None:
         missing = self.cwd / "nowhere/policy.yaml"
         with self.assertRaisesRegex(launcher.LauncherError, "does not exist"):
@@ -69,7 +106,7 @@ class PolicyLookupTests(unittest.TestCase):
         config = self.cwd / "config" / "exoshell.local.toml"
         config.parent.mkdir()
         config.write_text('policy = "policies/policy.yaml"\n')
-        data = launcher.load_config(config, required=True)
+        data = launcher.load_config(config)[1]
         self.assertEqual(data["policy"], self.data / "policies/policy.yaml")
 
 
