@@ -14,11 +14,11 @@
 # approval actions, or GraphQL mutations.
 #
 # Apply:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> gitlab-com-issues-mrs.yaml
+#   exoshell policy apply --sandbox <sandbox-name> gitlab-com-issues-mrs
 # Combine with push:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> gitlab-com-issues-mrs.yaml gitlab-com-push.yaml
+#   exoshell policy apply --sandbox <sandbox-name> gitlab-com-issues-mrs gitlab-com-push
 # Revoke:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+#   exoshell policy apply --sandbox <sandbox-name> --revert
 network_policies:
   # Whole-entry replacement: do not rely on fields from policy.yaml.
   gitlab_com_graphql:

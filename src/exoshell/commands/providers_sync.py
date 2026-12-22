@@ -1,8 +1,8 @@
 """Bring imported provider profiles up to date with the ExOShell definitions.
 
-Profile import is create-only, so syncing means: export the live profile, copy
-the definition's description, endpoints and binaries over it (keeping
-deployment metadata such as resource_version), lint, and update. Profiles are
+Profile import is create-only, so syncing means: export the live profile,
+replace it with the definition (keeping what the gateway owns, such as
+resource_version, and your own annotations), lint, and update. Profiles are
 compared as data, so formatting differences never count as changes. The diff is
 shown by default; prompts can be skipped with --yes. Never imports profiles or
 creates instances (see `exoshell providers add`). Credentials that can be

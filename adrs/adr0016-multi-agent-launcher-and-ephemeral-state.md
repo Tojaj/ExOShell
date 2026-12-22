@@ -44,7 +44,7 @@ will not be used.
 
 ## References
 
-- [Generic launcher](../run-exoshell-agent.sh)
+- [Generic launcher](../bin/exoshell)
 - [Launcher implementation](../src/exoshell/launcher.py)
 - [Provider setup](../docs/integrations/index.md)
 - [ADR-0053](adr0053-claude-code-subscription-setup-token.md) — subscription

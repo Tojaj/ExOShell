@@ -97,38 +97,6 @@ def credential_slots(profile: dict[str, Any]) -> list[Slot]:
     return slots
 
 
-def discovery_slots(profile: dict[str, Any]) -> list[Slot]:
-    """Best-effort slots for discovery-only profiles (no credentials block).
-
-    The discovery section references credential names; without a credentials
-    block there are no env_vars to look up, so each entry is prompted by name
-    and used as its own environment variable (uppercased when it looks like
-    a bare identifier).
-    """
-    discovery = profile.get("discovery")
-    if not isinstance(discovery, dict):
-        return []
-    names = discovery.get("credentials")
-    if not isinstance(names, list):
-        return []
-    slots: list[Slot] = []
-    for entry in names:
-        if isinstance(entry, str) and entry:
-            env = (
-                entry
-                if any(c in entry for c in ("_", "-")) or entry.isupper()
-                else entry.upper()
-            )
-            env = env.replace("-", "_")
-            slots.append((entry, [env]))
-        elif isinstance(entry, dict):
-            for key in ("env_var", "env", "name"):
-                if isinstance(entry.get(key), str) and entry[key]:
-                    slots.append((entry.get("description") or entry[key], [entry[key]]))
-                    break
-    return slots
-
-
 def is_required(profile: dict[str, Any], description: str) -> bool:
     for credential in profile.get("credentials") or []:
         if not isinstance(credential, dict):
@@ -138,16 +106,16 @@ def is_required(profile: dict[str, Any], description: str) -> bool:
     return True
 
 
-def stored_credentials(
-    credential_keys: list[str], profile: dict[str, Any]
-) -> list[Slot]:
-    """Slots of a profile that an instance actually stores, for rotation."""
+def rotation_slots(credential_keys: list[str], profile: dict[str, Any]) -> list[Slot]:
+    """Slots to ask for when rotating: what an instance stores or still needs.
+
+    A stored credential is replaced under the aliases that hold it; a missing
+    required one is set under all of them.
+    """
     stored = set(credential_keys)
-    credentials: list[Slot] = []
-    for credential in profile.get("credentials", []):
-        name = credential["name"]
-        aliases = credential.get("env_vars") or [name]
-        keys = [key for key in aliases if key in stored]
-        if keys:
-            credentials.append((credential.get("description") or name, keys))
-    return credentials
+    slots: list[Slot] = []
+    for description, aliases in credential_slots(profile):
+        held = [key for key in aliases if key in stored]
+        if held or is_required(profile, description):
+            slots.append((description, held or aliases))
+    return slots

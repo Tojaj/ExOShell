@@ -1,7 +1,7 @@
 # Allow APT to download indexes and packages from the official Ubuntu mirrors.
 # Stock Ubuntu sources use HTTP; HTTPS sources are supported too.
 # Apply from the gateway host:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> ubuntu-updates.yaml
+#   exoshell policy apply --sandbox <sandbox-name> ubuntu-updates
 # Network access only; installation still requires existing filesystem grants
 # and sufficient privileges. APT's https helper resolves to the http executable.
 network_policies:

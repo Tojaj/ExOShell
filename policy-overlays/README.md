@@ -21,15 +21,11 @@ OpenShell.
 
 ## Local checks
 
-`apply.py` rejects only stable, actionable invariants:
+`exoshell policy apply` runs `openshell policy lint` on the composed policy
+before it applies or prints it. It also rejects what lint accepts:
 
-1. Two requested overlays cannot define the same policy key.
-2. An endpoint cannot contain both `access` and `rules`.
-3. Two GraphQL endpoints cannot select the same `(host, effective port, path)`.
-
-Run `openshell policy lint` on the composed result (or the baseline) as an
-optional preflight since v0.1.10; it does not replace the strict duplicate-key
-loader or `--base-file`/annotation fallback.
+1. Two requested overlays that define the same policy key.
+2. Two GraphQL endpoints that select the same `(host, effective port, path)`.
 
 The GraphQL check prevents the known intersection problem without requiring a
 GitHub endpoint, so GitLab-only and other valid baselines work. OpenShell remains
@@ -37,51 +33,39 @@ the authority for endpoint-overlap, metadata, and ambiguity validation.
 
 ## Apply and revert
 
-`openshell`, `python3`, and PyYAML are required. Run from the repository root:
+Run on the gateway host, where the `openshell` CLI is available:
 
 ```bash
 # Enable GitHub issue and PR writes.
-./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml
+exoshell policy apply --sandbox <sandbox-name> github-issues-prs
 
 # Combine independent capabilities.
-./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml github-push.yaml
+exoshell policy apply --sandbox <sandbox-name> github-issues-prs github-push
 
-# Restore this sandbox's recorded baseline and remove every active overlay.
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+# Restore the policy the sandbox was created with and remove every active overlay.
+exoshell policy apply --sandbox <sandbox-name> --revert
 
 # Start from the baseline, then enable exactly the named capability.
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert gitlab-com-issues-mrs.yaml
+exoshell policy apply --sandbox <sandbox-name> --revert gitlab-com-issues-mrs
 
 # Inspect the live-to-final change without applying it.
-./policy-overlays/apply.py --sandbox <sandbox-name> --dry-run github-issues-prs.yaml
+exoshell policy apply --sandbox <sandbox-name> --dry-run github-issues-prs
 ```
 
-Bare names are looked up in `policy-overlays/`; the `.yaml` suffix is optional.
+Bare names are looked up in the ExOShell data directories; the `.yaml` suffix is optional.
 A path containing `/` or beginning with `.` is used as-is. Applying the same
 overlay again is idempotent because it replaces the same entry.
 
-`--revert` reads `network_policies` from explicit `--base-file` first, or otherwise
-from the sandbox annotation `exoshell.policy-source-file`. ExOShell records the
-resolved absolute policy path when creating a sandbox with a selected policy.
-This works from any working directory and with downstream policies. It reads
-the file's current contents, not a creation-time snapshot. Its diff always
-compares the original live state with the final composed state.
-
-Sandboxes created before this feature, direct OpenShell launches without the
-annotation, and ExOShell `--no-policy` launches require an explicit baseline:
+`--revert` starts from the `network_policies` the sandbox was created with, which
+OpenShell keeps as the first revision of its policy. Later edits to the policy
+file have no effect; pass `--base-file PATH` to start from a file instead:
 
 ```bash
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert --base-file ./policies/policy.yaml
+exoshell policy apply --sandbox <sandbox-name> --revert --base-file ./policies/policy.yaml
 ```
 
-Missing, malformed, unreadable, or unavailable recorded sources fail with an
-instruction to supply `--base-file`; the helper never guesses from launcher
-configuration or its own checkout. Use an explicit baseline after moving the
-source file or when managing the sandbox from another host. Relative explicit
-paths resolve from the caller's directory. Ordinary overlay application and
-explicit baselines do not request sandbox metadata. OpenShell v0.1.12 is required
-(exclusive target). See [ADR-0044](../adrs/adr0044-sandbox-policy-source-annotations.md) and
-[ADR-0050](../adrs/adr0050-target-openshell-0-1-12.md).
+The printed diff always compares the original live state with the final composed
+state. See [ADR-0078](../adrs/adr0078-policy-apply-command-and-revision-revert.md).
 
 ## GitHub overlays
 
@@ -108,9 +92,9 @@ Debugging only: replaces `github_graphql` with `enforcement: audit` and
 then restore the normal baseline or issue/PR overlay:
 
 ```bash
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert github-graphql-audit.yaml
+exoshell policy apply --sandbox <sandbox-name> --revert github-graphql-audit
 # Run the blocked gh command and inspect: openshell logs <sandbox-name>
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert github-issues-prs.yaml
+exoshell policy apply --sandbox <sandbox-name> --revert github-issues-prs
 ```
 
 ## GitLab.com overlays
@@ -140,7 +124,7 @@ network access; package installation still requires suitable filesystem
 permissions and privileges in the sandbox.
 
 ```bash
-./policy-overlays/apply.py --sandbox <sandbox-name> ubuntu-updates.yaml
+exoshell policy apply --sandbox <sandbox-name> ubuntu-updates
 ```
 
 ## Adding an overlay

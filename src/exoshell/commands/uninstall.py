@@ -16,7 +16,6 @@ Afterwards remove the package with `pipx uninstall exoshell` or
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -58,29 +57,10 @@ def _delete(command: list[str]) -> bool:
 
 
 def find_sandboxes() -> list[str]:
-    result = _run(
-        [
-            "openshell",
-            "sandbox",
-            "list",
-            "--selector",
-            "managed-by=exoshell",
-            "-o",
-            "json",
-        ]
-    )
-    if result is None or result.returncode:
-        return []
     try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError:
+        return sorted(Gateway().sandboxes("managed-by=exoshell"))
+    except (OSError, GatewayError):
         return []
-    if isinstance(payload, dict):
-        payload = next(
-            (payload[k] for k in ("sandboxes", "items", "data") if k in payload), []
-        )
-    names = [e.get("name") for e in payload if isinstance(e, dict)]
-    return sorted(n for n in names if isinstance(n, str))
 
 
 def find_providers(profile_ids: set[str]) -> list[str]:
@@ -102,11 +82,11 @@ def find_images() -> list[str]:
     result = _run(["podman", "images", "--format", "{{.Repository}}:{{.Tag}}"])
     if result is None or result.returncode:
         return []
-    wanted = {images.LEGACY_LOCAL_IMAGE, images.CHECKOUT_BASE_IMAGE}
     return sorted(
         ref
         for ref in set(result.stdout.split())
-        if ref in wanted or ref.startswith(f"{images.REGISTRY_IMAGE}:")
+        if ref == images.CHECKOUT_BASE_IMAGE
+        or ref.startswith(f"{images.REGISTRY_IMAGE}:")
     )
 
 

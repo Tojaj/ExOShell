@@ -3,7 +3,7 @@
 ``exoshell __complete -- WORD...`` prints candidates for the last word, one per
 line, and the scripts from ``exoshell completion bash|zsh`` call it. Commands
 and options come from the registry and each command's ``build_parser()``;
-profile IDs come from the local definitions, with no call to OpenShell, so
+profile IDs and overlay names come from local files, with no call to OpenShell, so
 completion stays instant.
 """
 
@@ -37,6 +37,11 @@ def profile_ids() -> list[str]:
         if isinstance(data, dict) and isinstance(data.get("id"), str):
             ids.append(data["id"])
     return sorted(set(ids))
+
+
+def overlay_names() -> list[str]:
+    names = paths.list_resources("policy-overlays")
+    return [name.removesuffix(".yaml") for name in names]
 
 
 def _match(done: Sequence[str]) -> tuple[Command, list[str]] | None:
@@ -95,6 +100,8 @@ def candidates(words: Sequence[str]) -> list[str]:
         found_values += _names(done)
     if command.name in PROFILE_ID_COMMANDS:
         found_values += profile_ids()
+    if command.name == "policy apply":
+        found_values += overlay_names()
     return [v for v in found_values if v.startswith(current)]
 
 

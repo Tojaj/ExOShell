@@ -30,8 +30,6 @@ class Acquired:
     values: dict[str, str] = field(default_factory=dict)
     # Required slots without a value, as "A or B" over the slot's aliases.
     missing: list[str] = field(default_factory=list)
-    # Create with --from-existing (discovery-only profiles) instead of --credential.
-    from_existing: bool = False
     # The profile defines no credentials at all.
     credential_free: bool = False
 
@@ -92,22 +90,17 @@ class EnvOrPrompt:
     ) -> Acquired:
         profile = definition.profile
         slots = definitions.credential_slots(profile)
-        from_existing = False
         if not slots:
-            slots = definitions.discovery_slots(profile)
-            if not slots:
-                return Acquired(credential_free=True)
-            from_existing = True
-            ui.info("No credentials block; using --from-existing with prompted values.")
+            return Acquired(credential_free=True)
         values: dict[str, str] = {}
         missing: list[str] = []
         for description, aliases in slots:
             value = self._value(description, aliases, ui, env)
             if value.strip():
                 values.update(dict.fromkeys(aliases, value))
-            elif not from_existing and definitions.is_required(profile, description):
+            elif definitions.is_required(profile, description):
                 missing.append(" or ".join(aliases))
-        return Acquired(values, missing, from_existing)
+        return Acquired(values, missing)
 
     def replacement(
         self,

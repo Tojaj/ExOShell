@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 WORKSPACE = Path("/workspace")
@@ -29,6 +31,24 @@ OPENCODE_ATLASSIAN_SERVER = {
 def fail(message: str) -> None:
     print(f"exoshell-agent: {message}", file=sys.stderr)
     raise SystemExit(2)
+
+
+def write_atomically(target: Path, content: bytes) -> None:
+    """Replace a file as a whole, private to the user (0600), or leave it alone."""
+    # NamedTemporaryFile creates its file with mode 0600.
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            output.write(content)
+            output.flush()
+            os.fsync(output.fileno())
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def write_json(target: Path, value: dict) -> None:
+    write_atomically(target, json.dumps(value).encode("utf-8") + b"\n")
 
 
 def initialize_instructions(
@@ -63,16 +83,9 @@ def initialize_instructions(
         existing = b""
     if existing == content or existing.endswith(b"\n\n" + content):
         return
-    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as output:
-        temporary = Path(output.name)
-        try:
-            if existing:
-                output.write(existing.rstrip(b"\n") + b"\n\n")
-            output.write(content)
-            output.flush()
-            os.replace(temporary, target)
-        finally:
-            temporary.unlink(missing_ok=True)
+    if existing:
+        content = existing.rstrip(b"\n") + b"\n\n" + content
+    write_atomically(target, content)
 
 
 def initialize_skills(
@@ -108,8 +121,21 @@ def initialize_skills(
 def object_field(config: dict, key: str) -> dict:
     value = config.setdefault(key, {})
     if not isinstance(value, dict):
-        fail(f"MCP configuration field '{key}' must be an object")
+        fail(f"configuration field '{key}' must be an object")
     return value
+
+
+@contextmanager
+def opencode_config(environment: dict[str, str]) -> Iterator[dict]:
+    """Edit OpenCode's inline configuration; a failure leaves it unchanged."""
+    try:
+        config = json.loads(environment.get("OPENCODE_CONFIG_CONTENT") or "{}")
+    except ValueError:
+        config = None
+    if not isinstance(config, dict):
+        fail("OPENCODE_CONFIG_CONTENT must be a JSON object")
+    yield config
+    environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
 
 
 def initialize_codex_auth(
@@ -136,12 +162,18 @@ def initialize_codex_auth(
         fail("could not initialize Codex API-key login")
 
 
-def initialize_claude_mcp(
+def initialize_claude(
     environment: dict[str, str],
     project: Path,
     enabled: bool,
     template: Path = CLAUDE_MCP_TEMPLATE,
 ) -> None:
+    """Prepare Claude's disposable state in one write.
+
+    Registers or removes the Atlassian server, marks onboarding complete,
+    defaults the theme to match the terminal (an existing choice is kept), and
+    trusts only the selected project path.
+    """
     directory = (
         Path(
             environment.get("CLAUDE_CONFIG_DIR")
@@ -151,14 +183,13 @@ def initialize_claude_mcp(
         .resolve()
     )
     target = directory / ".claude.json"
-    temporary = None
     try:
         try:
             config = json.loads(target.read_text(encoding="utf-8"))
         except FileNotFoundError:
             config = {}
         if not isinstance(config, dict):
-            fail("Claude MCP configuration must be an object")
+            fail("Claude configuration must be an object")
         servers = object_field(config, "mcpServers")
         projects = object_field(config, "projects")
         state = object_field(projects, str(project))
@@ -184,64 +215,15 @@ def initialize_claude_mcp(
             local_servers.pop("atlassian", None)
             state["disabledMcpServers"].append("atlassian")
 
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=directory, delete=False
-        ) as file:
-            temporary = Path(file.name)
-            os.fchmod(file.fileno(), 0o600)
-            json.dump(config, file)
-            file.write("\n")
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temporary, target)
-    except (OSError, UnicodeError, ValueError, KeyError, TypeError):
-        fail("could not prepare Claude MCP configuration")
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
-    environment["CLAUDE_CONFIG_DIR"] = str(directory)
-
-
-def initialize_claude_onboarding(environment: dict[str, str], project: Path) -> None:
-    """Skip first-run prompts in the disposable Claude state.
-
-    Sets onboarding complete, defaults the theme to match the terminal (an
-    existing choice is kept), and trusts only the selected project path.
-    Runs after initialize_claude_mcp, which has resolved CLAUDE_CONFIG_DIR.
-    """
-    directory = Path(environment["CLAUDE_CONFIG_DIR"])
-    target = directory / ".claude.json"
-    temporary = None
-    try:
-        try:
-            config = json.loads(target.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            config = {}
-        if not isinstance(config, dict):
-            fail("Claude configuration must be an object")
         config["hasCompletedOnboarding"] = True
         config.setdefault("theme", "auto")
-        projects = object_field(config, "projects")
-        state = object_field(projects, str(project))
         state["hasTrustDialogAccepted"] = True
 
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=directory, delete=False
-        ) as file:
-            temporary = Path(file.name)
-            os.fchmod(file.fileno(), 0o600)
-            json.dump(config, file)
-            file.write("\n")
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temporary, target)
+        write_json(target, config)
     except (OSError, UnicodeError, ValueError, KeyError, TypeError):
-        fail("could not prepare Claude onboarding configuration")
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+        fail("could not prepare Claude configuration")
+    environment["CLAUDE_CONFIG_DIR"] = str(directory)
 
 
 def initialize_atlassian_mcp(
@@ -260,26 +242,19 @@ def initialize_atlassian_mcp(
             f"mcp_servers.atlassian.enabled={str(enabled).lower()}",
         ]
     elif agent == "opencode":
-        try:
-            config = json.loads(environment.get("OPENCODE_CONFIG_CONTENT") or "{}")
-        except (ValueError, TypeError):
-            fail("OPENCODE_CONFIG_CONTENT must be a JSON object")
-        if not isinstance(config, dict):
-            fail("OPENCODE_CONFIG_CONTENT must be a JSON object")
-        servers = object_field(object_field(config, "mcp"), "servers")
-        server = object_field(servers, "atlassian")
-        if not isinstance(server.get("type"), str) or not server["type"]:
-            # A higher-precedence layer replaces the whole server object, so a
-            # partial entry would discard the image definition. Install the
-            # canonical definition and preserve a complete custom one.
-            server.clear()
-            server.update(copy.deepcopy(OPENCODE_ATLASSIAN_SERVER))
-        server.pop("enabled", None)
-        server["disabled"] = not enabled
-        environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+        with opencode_config(environment) as config:
+            servers = object_field(object_field(config, "mcp"), "servers")
+            server = object_field(servers, "atlassian")
+            if not isinstance(server.get("type"), str) or not server["type"]:
+                # A higher-precedence layer replaces the whole server object, so a
+                # partial entry would discard the image definition. Install the
+                # canonical definition and preserve a complete custom one.
+                server.clear()
+                server.update(copy.deepcopy(OPENCODE_ATLASSIAN_SERVER))
+            server.pop("enabled", None)
+            server["disabled"] = not enabled
     elif agent == "claude":
-        initialize_claude_mcp(environment, project, enabled)
-        initialize_claude_onboarding(environment, project)
+        initialize_claude(environment, project, enabled)
     return command
 
 
@@ -309,15 +284,12 @@ def initialize_opencode_defaults(
         selected = (
             defaults["model"] if variant is None else f"{defaults['model']}#{variant}"
         )
-        config = json.loads(environment.get("OPENCODE_CONFIG_CONTENT") or "{}")
-        if not isinstance(config, dict):
-            fail("OPENCODE_CONFIG_CONTENT must be a JSON object")
-        agents = object_field(config, "agents")
-        for name in ("build", "plan"):
-            entry = object_field(agents, name)
-            entry.pop("variant", None)
-            entry["model"] = selected
-        environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+        with opencode_config(environment) as config:
+            agents = object_field(config, "agents")
+            for name in ("build", "plan"):
+                entry = object_field(agents, name)
+                entry.pop("variant", None)
+                entry["model"] = selected
     except (ValueError, TypeError):
         fail("could not prepare OpenCode model defaults")
 
@@ -328,19 +300,13 @@ def initialize_opencode_websearch(
     """Select attached Tavily without copying its credential into configuration."""
     if Path(command[0]).name != "opencode" or not environment.get("TAVILY_API_KEY"):
         return
-    try:
-        config = json.loads(environment.get("OPENCODE_CONFIG_CONTENT") or "{}")
-    except (ValueError, TypeError):
-        fail("OPENCODE_CONFIG_CONTENT must be a JSON object")
-    if not isinstance(config, dict):
-        fail("OPENCODE_CONFIG_CONTENT must be a JSON object")
-    search = config.setdefault("websearch", {})
-    if search is False:
-        return
-    if not isinstance(search, dict):
-        fail("OpenCode websearch configuration must be an object or false")
-    search.setdefault("provider", "tavily")
-    environment["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+    with opencode_config(environment) as config:
+        search = config.setdefault("websearch", {})
+        if search is False:
+            return
+        if not isinstance(search, dict):
+            fail("OpenCode websearch configuration must be an object or false")
+        search.setdefault("provider", "tavily")
 
 
 def initialize_gws(environment: dict[str, str], directory: Path = GWS_DIR) -> None:
@@ -371,23 +337,10 @@ def initialize_gws(environment: dict[str, str], directory: Path = GWS_DIR) -> No
         "refresh_token": environment["GWS_REFRESH_TOKEN"],
     }
     target = directory / "credentials.json"
-    temporary = None
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=directory, delete=False
-        ) as file:
-            temporary = Path(file.name)
-            os.fchmod(file.fileno(), 0o600)
-            json.dump(credentials, file)
-            file.write("\n")
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temporary, target)
+        write_json(target, credentials)
     except (OSError, UnicodeError):
         fail("could not write GWS credentials file")
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
 
     environment["GOOGLE_WORKSPACE_CLI_CONFIG_DIR"] = str(config_dir)
     environment["GOOGLE_WORKSPACE_CLI_CREDENTIALS_FILE"] = str(target)

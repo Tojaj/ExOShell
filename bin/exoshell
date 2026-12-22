@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Development entry point: runs the `exoshell` command from this checkout
-# without installing it, for example `bin/exoshell providers update --check`.
+# without installing it, for example `bin/exoshell providers sync --check`.
 
 set -euo pipefail
 

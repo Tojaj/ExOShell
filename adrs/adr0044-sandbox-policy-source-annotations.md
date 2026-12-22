@@ -1,12 +1,15 @@
 ---
-status: accepted
+status: superseded
 date: 2026-10-22
 topics:
   - launcher
   - policy
+superseded-by: adr0078-policy-apply-command-and-revision-revert.md
 ---
 
 # 44. Record the selected policy source on each sandbox
+
+Superseded by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md).
 
 ## Context
 

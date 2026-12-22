@@ -115,11 +115,8 @@ when no other policy source exists; see its
 [default-policy documentation](https://docs.nvidia.com/openshell/how-it-works/policies/default-policy)
 and [ADR-0035](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0035-explicit-launcher-policy-selection.md).
 
-The launcher records the selected policy path in the sandbox annotation
-`exoshell.policy-source-file`. A [policy overlay](../customize/overlays.md)
-reverts to that recorded source unless `--base-file` overrides it. Sandboxes
-without the annotation, including `--no-policy` launches, require
-`--base-file`; the overlay helper does not guess from launcher configuration.
+[Policy overlays](../customize/overlays.md) change the network rules of a running
+sandbox. Reverting them restores the policy it was created with.
 
 ## Compose providers
 

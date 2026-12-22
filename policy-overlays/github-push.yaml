@@ -11,11 +11,11 @@
 # Read will cause GitHub to reject the push even when OpenShell permits it.
 #
 # Apply:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> github-push.yaml
+#   exoshell policy apply --sandbox <sandbox-name> github-push
 # or combine with issues/PRs:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml github-push.yaml
+#   exoshell policy apply --sandbox <sandbox-name> github-issues-prs github-push
 # Revoke:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+#   exoshell policy apply --sandbox <sandbox-name> --revert
 network_policies:
   github_push:
     name: github-push

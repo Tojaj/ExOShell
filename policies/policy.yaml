@@ -82,7 +82,7 @@ network_policies:
   # provider profile). The exoshell-github-cli profile deliberately omits its /graphql
   # endpoint so overlays can replace it wholesale. A second /graphql entry
   # intersects with this one, so the stricter rule always wins. Keeping the
-  # endpoint here lets `apply.py --revert` drop back to read-only instantly.
+  # endpoint here lets `exoshell policy apply --revert` drop back to read-only instantly.
   #
   # Baseline: access: read-only -> queries only (expands to operation_type: query).
   # `gh auth status` sends query UserCurrent{viewer{login}} - passes here.

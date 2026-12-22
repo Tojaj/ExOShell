@@ -141,7 +141,7 @@ composition time and refuses to apply if more than one endpoint with
 
 - [`provider-profiles/provider-github-cli.yaml`](../provider-profiles/provider-github-cli.yaml) — the custom profile
 - [`policy-overlays/github-issues-prs.yaml`](../policy-overlays/github-issues-prs.yaml) — the write overlay
-- [`policy-overlays/apply.py`](../policy-overlays/apply.py) — overlay script
+- [`exoshell policy apply`](../src/exoshell/commands/policy_apply.py) — overlay script
 - OpenShell source: `crates/openshell-policy/src/ambiguity.rs:88-97`
 - OpenShell source: `crates/openshell-server/src/grpc/policy.rs:2839,2970`
 - OpenShell source: `crates/openshell-supervisor-network/data/sandbox-policy.rego:355-361,740`

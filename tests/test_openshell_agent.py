@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -135,7 +136,7 @@ class DiscoveryTests(unittest.TestCase):
                     [], "no sandbox policy selected"
                 )
         with (
-            mock.patch.object(sys, "argv", ["run-exoshell-agent.sh"]),
+            mock.patch.object(sys, "argv", ["exoshell"]),
             mock.patch.object(Path, "cwd", return_value=self.cwd),
             mock.patch.object(sys, "stderr", new_callable=io.StringIO) as stderr,
             mock.patch.object(launcher.subprocess, "run") as execute,
@@ -185,18 +186,10 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertEqual(
                     command[command.index("--policy") + 1], str(cli_policy)
                 )
-                self.assertEqual(
-                    command[command.index("--annotation") + 1],
-                    f"exoshell.policy-source-file={cli_policy}",
-                )
                 self.user.write_text(f'policy = "{relative}"\n')
                 command = self.command("--config", str(self.user))
                 self.assertEqual(
                     command[command.index("--policy") + 1], str(configured_policy)
-                )
-                self.assertEqual(
-                    command[command.index("--annotation") + 1],
-                    f"exoshell.policy-source-file={configured_policy}",
                 )
 
     def test_cli_policy_override_and_opt_out_ignore_invalid_configured_path(
@@ -207,12 +200,7 @@ class DiscoveryTests(unittest.TestCase):
         replacement.write_text("network_policies: {}\n")
         command = self.command("--policy", replacement.name)
         self.assertEqual(command[command.index("--policy") + 1], str(replacement))
-        self.assertEqual(
-            command[command.index("--annotation") + 1],
-            f"exoshell.policy-source-file={replacement}",
-        )
         self.assertNotIn("--policy", self.command("--no-policy"))
-        self.assertNotIn("--annotation", self.command("--no-policy"))
         self.local.unlink()
         self.assertNotIn("--policy", self.command("--no-policy"))
 
@@ -424,20 +412,20 @@ class DiscoveryTests(unittest.TestCase):
         expected = {
             "config": "built-in defaults",
             "agent": "codex",
-            "model": None,
-            "effort": None,
             "image": launcher.DEFAULTS["image"],
-            "providers": ["exoshell-codex"],
+            "host_share": str(self.cwd),
             "policy": None,
+            "providers": ["exoshell-codex"],
             "kubeconfig": None,
+            "skills": [],
             "github_host": None,
             "gitlab_host": None,
             "keep": False,
+            "model": None,
+            "effort": None,
             "no_share": False,
-            "host_share": str(self.cwd),
             "project": str(self.cwd),
             "container_project": "/workspace",
-            "skills": [],
             "instruction_inputs": [],
         }
         for arguments in (("-v",), ("--verbose",), ("-v", "--verbose")):
@@ -445,6 +433,15 @@ class DiscoveryTests(unittest.TestCase):
                 values = self.verbose_values("--no-policy", *arguments)
                 self.assertEqual(values, expected)
                 self.assertEqual(list(values), list(expected))
+
+    def test_example_configuration_shows_every_key(self) -> None:
+        example = (ROOT / ".exoshell.local.toml.example").read_text()
+        shown = set(re.findall(r"^(?:# )?(\w+) = ", example, re.MULTILINE))
+        self.assertEqual(
+            shown, (launcher.CONFIG.keys() - {"agents"}) | launcher.AGENT_CONFIG.keys()
+        )
+        for agent in launcher.AGENTS:
+            self.assertIn(f"[agents.{agent}]", example)
 
     def test_verbose_selected_discovered_and_explicit_config_paths(self) -> None:
         for path in (self.local, self.user, self.system):
@@ -1032,7 +1029,8 @@ class LauncherIntegrationTests(unittest.TestCase):
                 )
                 result = subprocess.run(
                     [
-                        str(ROOT / "run-exoshell-agent.sh"),
+                        str(ROOT / "bin/exoshell"),
+                        "agent",
                         "--config",
                         str(config),
                         "--no-share",
@@ -1081,7 +1079,8 @@ class LauncherIntegrationTests(unittest.TestCase):
             for flags in ([], ["-v"], ["--verbose"]):
                 result = subprocess.run(
                     [
-                        str(ROOT / "run-exoshell-agent.sh"),
+                        str(ROOT / "bin/exoshell"),
+                        "agent",
                         "--config",
                         str(config),
                         *flags,
@@ -1124,7 +1123,7 @@ class LauncherIntegrationTests(unittest.TestCase):
             root = Path(temporary)
             checkout = root / "checkout"
             checkout.mkdir()
-            shutil.copy2(ROOT / "run-exoshell-agent.sh", checkout)
+            shutil.copytree(ROOT / "bin", checkout / "bin")
             shutil.copytree(
                 ROOT / "src",
                 checkout / "src",
@@ -1149,7 +1148,8 @@ class LauncherIntegrationTests(unittest.TestCase):
                 with self.subTest(expected=expected):
                     result = subprocess.run(
                         [
-                            str(checkout / "run-exoshell-agent.sh"),
+                            str(checkout / "bin/exoshell"),
+                            "agent",
                             "--trust-config",
                             "--no-policy",
                             str(project),
@@ -1191,7 +1191,8 @@ class LauncherIntegrationTests(unittest.TestCase):
             environment, capture, _ = self.fake_environment(root)
             result = subprocess.run(
                 [
-                    str(ROOT / "run-exoshell-agent.sh"),
+                    str(ROOT / "bin/exoshell"),
+                    "agent",
                     "--config",
                     str(config),
                     "--agent",

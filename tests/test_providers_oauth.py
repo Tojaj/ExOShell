@@ -75,8 +75,7 @@ class TemporaryStore(unittest.TestCase):
         self.root = Path(temporary.name)
         self.notes: list[str] = []
         self.path = self.root / "state" / "oauth" / "atlassian-mcp.json"
-        self.legacy = self.root / "config" / "openshell" / "atlassian-mcp-oauth.json"
-        self.store = oauth.StateStore(self.path, self.legacy, self.notes.append)
+        self.store = oauth.StateStore(self.path, self.notes.append)
 
     def mode(self, path: Path) -> int:
         return stat.S_IMODE(os.lstat(path).st_mode)
@@ -158,62 +157,13 @@ class StateStoreTests(TemporaryStore):
             with self.subTest(text=text), self.assertRaises(oauth.OAuthError):
                 self.store.get("one")
 
-    def test_keyed_legacy_state_moves_to_the_new_place(self) -> None:
-        self.legacy.parent.mkdir(parents=True)
-        self.legacy.write_text(
-            json.dumps(
-                {"providers": {"exoshell-atlassian-mcp": {"refresh_token": "r"}}}
-            )
-        )
-        os.chmod(self.legacy, 0o644)
-        self.assertEqual(
-            self.store.get("exoshell-atlassian-mcp"), {"refresh_token": "r"}
-        )
-        self.assertFalse(self.legacy.exists())
-        self.assertEqual(self.mode(self.path), 0o600)
-        self.assertEqual(self.mode(self.path.parent), 0o700)
-        self.assertEqual(len([n for n in self.notes if n.startswith("note: moved")]), 1)
-
-    def test_unkeyed_legacy_state_belongs_to_the_old_default_instance(self) -> None:
-        self.legacy.parent.mkdir(parents=True)
-        self.legacy.write_text(json.dumps({"client_id": "c", "refresh_token": "r"}))
-        self.assertEqual(
-            self.store.get(oauth.LEGACY_PROVIDER),
-            {"client_id": "c", "refresh_token": "r"},
-        )
-        self.assertFalse(self.legacy.exists())
-        self.assertEqual(self.mode(self.path), 0o600)
-
-    def test_bad_legacy_state_is_left_alone(self) -> None:
-        self.legacy.parent.mkdir(parents=True)
-        for text in ("not json", "[]"):
-            self.legacy.write_text(text)
-            with self.subTest(text=text):
-                self.assertEqual(self.store.get("x"), {})
-                self.assertTrue(self.legacy.exists())
-                self.assertFalse(self.path.exists())
-        self.assertEqual(len(self.notes), 2)
-
-    def test_existing_new_state_wins_over_legacy(self) -> None:
-        self.store.update("one", a="new")
-        self.legacy.parent.mkdir(parents=True)
-        self.legacy.write_text(json.dumps({"providers": {"one": {"a": "old"}}}))
-        self.assertEqual(self.store.get("one"), {"a": "new"})
-        self.assertTrue(self.legacy.exists())
-
     def test_default_paths_follow_the_xdg_variables(self) -> None:
         with mock.patch.dict(
             os.environ,
-            {
-                "XDG_STATE_HOME": str(self.root / "s"),
-                "XDG_CONFIG_HOME": str(self.root / "c"),
-            },
+            {"XDG_STATE_HOME": str(self.root / "s")},
         ):
             store = oauth.StateStore()
         self.assertEqual(store.path, self.root / "s/exoshell/oauth/atlassian-mcp.json")
-        self.assertEqual(
-            store.legacy, self.root / "c/openshell/atlassian-mcp-oauth.json"
-        )
 
 
 class PkceTests(unittest.TestCase):

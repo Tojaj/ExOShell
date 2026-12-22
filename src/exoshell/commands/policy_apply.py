@@ -1,53 +1,34 @@
-#!/usr/bin/env python3
-"""Compose and load an OpenShell sandbox network policy from overlays.
+"""Apply policy overlays to a running sandbox, or revert them.
 
-Usage
------
-  apply.py --sandbox NAME [OVERLAY ...]              apply overlays to live policy
-  apply.py --sandbox NAME --revert [OVERLAY ...]     start from BASE_FILE policy
+  exoshell policy apply -s NAME OVERLAY ...           add overlays to the live policy
+  exoshell policy apply -s NAME --revert              restore the creation-time policy
+  exoshell policy apply -s NAME --revert OVERLAY ...  restore it, then add overlays
+  exoshell policy apply -s NAME --dry-run OVERLAY ... show the result only
 
-Overlay resolution
-------------------
-  - A bare name (no slashes, no .yaml suffix) -> <repo>/policy-overlays/<name>.yaml
-  - A bare name with .yaml -> <repo>/policy-overlays/<name>
-  - Any path containing a slash or starting with . -> used as-is
+An overlay is a bare name looked up in the `policy-overlays` data directories
+(the .yaml suffix is optional), or a path containing a slash or starting with
+a dot. Its only root key is `network_policies`. Each entry replaces the live
+entry of the same name as a whole; entries with distinct names compose.
 
-Composition semantics
----------------------
-  Each overlay entry replaces the `network_policies` entry with the same name
-  as a whole. Entries with distinct names compose. Overlay files must contain
-  exactly one root key, `network_policies`.
-
-Static-section handling
------------------------
-  The sandbox supervisor enriches filesystem paths at startup, and policy set
-  validates that existing paths are not removed. This script always derives the
-  static sections (filesystem_policy, landlock, process) from the LIVE policy
-  (`openshell policy get --base -o json`). Only `network_policies` is composed.
+Only `network_policies` changes. The other sections always come from the live
+policy, because the supervisor adds filesystem paths at startup and OpenShell
+rejects a policy that removes them.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-try:
-    import yaml
-except ImportError:  # pragma: no cover
-    sys.exit("pyyaml is required: pip install pyyaml")
+import yaml
 
-_SRC = Path(__file__).resolve().parent.parent / "src"
-if _SRC.is_dir():
-    sys.path.insert(0, str(_SRC))
-from exoshell import paths as exoshell_paths
-
-POLICY_SOURCE_ANNOTATION = "exoshell.policy-source-file"
+from exoshell import paths
 
 
 class PolicyError(ValueError):
@@ -147,7 +128,7 @@ def load_overlay(path: Path) -> dict[str, dict[str, Any]]:
 
 
 def load_base_network_policies(path: Path) -> dict[str, dict[str, Any]]:
-    """Load the network portion of a full policy file used by --revert."""
+    """Load the network portion of a full policy file used by --base-file."""
     return validate_network_policies(load_yaml(path), str(path), overlay=False)
 
 
@@ -165,7 +146,7 @@ def resolve_overlay(name: str) -> Path:
         return path.resolve()
 
     filename = name if name.endswith(".yaml") else f"{name}.yaml"
-    candidate = exoshell_paths.find_resource("policy-overlays", filename)
+    candidate = paths.find_resource("policy-overlays", filename)
     if candidate is None:
         raise PolicyError(f"overlay not found: {name}")
     return candidate.resolve()
@@ -216,15 +197,14 @@ def effective_ports(endpoint: dict[str, Any], field: str) -> list[int]:
 
 
 def validate_invariants(network_policies: dict[str, dict[str, Any]]) -> None:
-    """Check stable local invariants; OpenShell remains the ambiguity authority."""
+    """Reject two GraphQL endpoints for one target, which `policy lint` accepts.
+
+    OpenShell intersects them, so the narrower one silently wins (ADR-0001).
+    """
     graphql_selectors: dict[tuple[str, int, str], str] = {}
     for key, entry in network_policies.items():
         for index, endpoint in enumerate(entry.get("endpoints", [])):
             field = f"network_policies.{key}.endpoints[{index}]"
-            if "access" in endpoint and "rules" in endpoint:
-                raise PolicyError(
-                    f"{field}: 'access' and 'rules' are mutually exclusive"
-                )
             if endpoint.get("protocol") != "graphql":
                 continue
 
@@ -263,15 +243,23 @@ def summarise_diff(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
     return lines or ["  (no network_policies changes)"]
 
 
-def get_live_policy(sandbox: str) -> dict[str, Any]:
-    """Fetch the live policy so static sections remain untouched."""
-    # Use the installed OpenShell CLI and pass the sandbox name as an argument.
-    result = subprocess.run(  # noqa: S603
-        ["openshell", "policy", "get", sandbox, "--base", "-o", "json"],  # noqa: S607
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+def _openshell(*arguments: str) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(  # noqa: S603
+            ["openshell", *arguments],  # noqa: S607
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        raise PolicyError(
+            "'openshell' CLI not found; run this on the gateway host."
+        ) from error
+
+
+def get_policy(sandbox: str, *options: str) -> dict[str, Any]:
+    """Fetch a sandbox policy without the rules its providers add."""
+    result = _openshell("policy", "get", sandbox, *options, "--base", "-o", "json")
     if result.returncode != 0:
         raise PolicyError(f"openshell policy get failed:\n{result.stderr.strip()}")
     try:
@@ -283,150 +271,120 @@ def get_live_policy(sandbox: str) -> dict[str, Any]:
     return policy
 
 
-def revert_base_file(sandbox: str, explicit: str | None) -> Path:
-    """Use an explicit baseline or the source recorded by the sandbox launcher."""
-    if explicit is not None:
-        return Path(explicit).expanduser()
-    # Use the installed OpenShell CLI and pass the sandbox name as an argument.
-    result = subprocess.run(  # noqa: S603
-        ["openshell", "sandbox", "get", sandbox, "-o", "json"],  # noqa: S607
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+def get_creation_network_policies(sandbox: str) -> dict[str, dict[str, Any]]:
+    """The network policies the sandbox started with: its first policy revision."""
+    try:
+        return validate_network_policies(
+            get_policy(sandbox, "--rev", "1"), "policy revision 1", overlay=False
+        )
+    except PolicyError as error:
+        raise PolicyError(
+            f"cannot read the creation-time policy: {error}; supply --base-file PATH"
+        ) from error
+
+
+def lint_policy(path: Path) -> None:
+    result = _openshell("policy", "lint", str(path))
     if result.returncode != 0:
-        raise PolicyError(
-            f"cannot read sandbox policy-source metadata: {result.stderr.strip()}; "
-            "supply --base-file PATH"
-        )
-    try:
-        annotations = json.loads(result.stdout)["annotations"]
-        source = annotations[POLICY_SOURCE_ANNOTATION]
-    except (json.JSONDecodeError, KeyError, TypeError) as error:
-        raise PolicyError(
-            "sandbox has no valid policy-source metadata; supply --base-file PATH"
-        ) from error
-    if not isinstance(source, str) or not source or "\0" in source:
-        raise PolicyError("invalid policy-source annotation; supply --base-file PATH")
-    path = Path(source)
-    if not path.is_absolute():
-        raise PolicyError(
-            "policy-source annotation must be absolute; supply --base-file PATH"
-        )
-    try:
-        available = path.is_file()
-    except OSError as error:
-        raise PolicyError(
-            f"cannot access recorded policy source {path}: {error}; supply --base-file PATH"
-        ) from error
-    if not available:
-        raise PolicyError(
-            f"recorded policy source is unavailable: {path}; supply --base-file PATH"
-        )
-    return path
+        detail = (result.stderr or result.stdout).strip()
+        raise PolicyError(f"openshell policy lint rejected the result:\n{detail}")
 
 
-def apply_policy(
-    policy: dict[str, Any], sandbox: str, *, wait: bool, timeout: int
-) -> None:
-    """Write the policy temporarily and hand it to the OpenShell CLI."""
-    # Close before the external CLI reads it; unlink separately in finally.
-    temporary = tempfile.NamedTemporaryFile(  # noqa: SIM115
-        suffix=".yaml", mode="w", delete=False, encoding="utf-8"
+def set_policy(path: Path, sandbox: str, *, wait: bool, timeout: int) -> int:
+    """Hand the policy to OpenShell, showing its output; return its exit status."""
+    command = ["openshell", "policy", "set", sandbox, "--policy", str(path)]
+    if wait:
+        command += ["--wait", "--timeout", str(timeout)]
+    return subprocess.run(command, check=False).returncode  # noqa: S603
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="exoshell policy apply",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    try:
-        yaml.safe_dump(policy, temporary, sort_keys=False)
-        temporary.close()
-        command = ["openshell", "policy", "set", sandbox, "--policy", temporary.name]
-        if wait:
-            command += ["--wait", "--timeout", str(timeout)]
-        # Pass the sandbox name and temporary policy path as OpenShell arguments.
-        result = subprocess.run(command, check=False)  # noqa: S603
-        if result.returncode != 0:
-            raise SystemExit(result.returncode)
-    finally:
-        try:
-            os.unlink(temporary.name)
-        except OSError:
-            pass
-
-
-def parser() -> argparse.ArgumentParser:
-    """Build the command-line parser without consulting launcher configuration."""
-    argument_parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    parser.add_argument("overlays", nargs="*", metavar="OVERLAY")
+    parser.add_argument("-s", "--sandbox", required=True, metavar="NAME")
+    parser.add_argument(
+        "--revert",
+        action="store_true",
+        help="start from the policy the sandbox was created with",
     )
-    argument_parser.add_argument("overlays", nargs="*", metavar="OVERLAY")
-    argument_parser.add_argument("-s", "--sandbox", required=True, metavar="NAME")
-    argument_parser.add_argument(
+    parser.add_argument(
         "-b",
         "--base-file",
-        help="base policy file for --revert (default: sandbox policy-source annotation)",
+        type=Path,
+        metavar="PATH",
+        help="with --revert, start from this policy file instead",
     )
-    argument_parser.add_argument("--revert", action="store_true")
-    argument_parser.add_argument("-n", "--dry-run", action="store_true")
-    argument_parser.add_argument("--print", action="store_true", dest="print_yaml")
-    argument_parser.add_argument("--no-wait", action="store_true")
-    argument_parser.add_argument("--timeout", type=int, default=60, metavar="N")
-    return argument_parser
+    parser.add_argument(
+        "-n", "--dry-run", action="store_true", help="print the policy, change nothing"
+    )
+    parser.add_argument(
+        "--print", action="store_true", dest="print_yaml", help="also print the policy"
+    )
+    parser.add_argument(
+        "--no-wait", action="store_true", help="do not wait until the policy is active"
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=60, metavar="N", help="seconds to wait"
+    )
+    return parser
 
 
-def main() -> None:
-    try:
-        args = parser().parse_args()
-        print(
-            f"Fetching live base policy for sandbox '{args.sandbox}' ...",
-            file=sys.stderr,
-        )
-        live_policy = get_live_policy(args.sandbox)
-        live_network = validate_network_policies(
-            live_policy, "live policy", overlay=False
-        )
+def _apply(args: argparse.Namespace) -> int:
+    live_policy = get_policy(args.sandbox)
+    live_network = validate_network_policies(live_policy, "live policy", overlay=False)
+    if not args.revert:
+        base = live_network
+    elif args.base_file is not None:
+        base = load_base_network_policies(args.base_file.expanduser())
+    else:
+        base = get_creation_network_policies(args.sandbox)
 
-        if args.revert:
-            base_file = revert_base_file(args.sandbox, args.base_file)
-            try:
-                composed_base = load_base_network_policies(base_file)
-            except PolicyError as error:
-                raise PolicyError(
-                    f"{error}; supply --base-file PATH to select another baseline"
-                ) from error
-            print(
-                f"--revert: starting from network_policies in '{base_file}'",
-                file=sys.stderr,
-            )
-        else:
-            composed_base = live_network
+    overlays = [(path, load_overlay(path)) for path in resolve_overlays(args.overlays)]
+    composed = compose_network_policies(base, overlays)
+    validate_invariants(composed)
+    for path, policies in overlays:
+        print(f"Overlay: {path.name} ({', '.join(policies)})", file=sys.stderr)
+    print("network_policies changes:", file=sys.stderr)
+    for line in summarise_diff(live_network, composed):
+        print(line, file=sys.stderr)
 
-        overlay_paths = resolve_overlays(args.overlays)
-        overlays = [(path, load_overlay(path)) for path in overlay_paths]
-        composed_network = compose_network_policies(composed_base, overlays)
-        validate_invariants(composed_network)
-
-        for path, policies in overlays:
-            print(
-                f"Applied overlay: {path.name} ({', '.join(policies)})", file=sys.stderr
-            )
-
-        final_policy = dict(live_policy)
-        final_policy["network_policies"] = composed_network
-        print("network_policies changes:", file=sys.stderr)
-        for line in summarise_diff(live_network, composed_network):
-            print(line, file=sys.stderr)
-
+    text = yaml.safe_dump(
+        {**live_policy, "network_policies": composed}, sort_keys=False
+    )
+    with tempfile.TemporaryDirectory(prefix="exoshell-policy-") as directory:
+        path = Path(directory) / "policy.yaml"
+        path.write_text(text, encoding="utf-8")
+        lint_policy(path)
         if args.print_yaml or args.dry_run:
-            print(yaml.safe_dump(final_policy, sort_keys=False))
+            print(text)
         if args.dry_run:
             print("(dry run - not applied)", file=sys.stderr)
-            return
-
-        apply_policy(
-            final_policy, args.sandbox, wait=not args.no_wait, timeout=args.timeout
+            return 0
+        status = set_policy(
+            path, args.sandbox, wait=not args.no_wait, timeout=args.timeout
         )
+    if status == 0:
         print(f"Policy applied to sandbox '{args.sandbox}'.", file=sys.stderr)
+    return status
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.base_file is not None and not args.revert:
+        parser.error("--base-file needs --revert")
+    if not args.overlays and not args.revert:
+        parser.error("name an overlay or use --revert")
+    try:
+        return _apply(args)
     except PolicyError as error:
-        sys.exit(str(error))
+        print(f"error: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

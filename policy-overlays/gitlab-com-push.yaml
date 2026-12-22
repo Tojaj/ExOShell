@@ -4,9 +4,9 @@
 # are broader than issue and merge-request authorship.
 #
 # Apply:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> gitlab-com-push.yaml
+#   exoshell policy apply --sandbox <sandbox-name> gitlab-com-push
 # Revoke:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+#   exoshell policy apply --sandbox <sandbox-name> --revert
 network_policies:
   gitlab_com_push:
     name: gitlab-com-push

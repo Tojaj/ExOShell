@@ -29,8 +29,6 @@ READABLE = (
     "/etc/claude-code/CLAUDE.md",
     "/etc/exoshell/claude-atlassian.json",
     "/etc/exoshell/instructions/openshell-sandbox.md",
-    "/etc/exoshell/instructions-import-v1",
-    "/etc/exoshell/skills-import-v1",
     "/usr/local/lib/exoshell/render-agent-instructions.py",
 )
 

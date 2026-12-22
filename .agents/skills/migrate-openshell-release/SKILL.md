@@ -60,8 +60,8 @@ lifecycle/names/labels, storage/mounts.
 ## 5. ExOShell audit — full surface
 
 For each upstream change, assess impact on providers, `policies/policy.yaml`,
-overlays (`apply.py` composition, `--base-file`,
-`exoshell.policy-source-file`), gateway setup (`userns`, bind-mount admission,
+overlays (`exoshell policy apply` composition, `--revert` from policy revision 1,
+`--base-file`), gateway setup (`userns`, bind-mount admission,
 CA bundle), images/build, launcher (policy selection, providers,
 skills/instructions snapshots, model/effort, `--no-share`, `--keep`, Git
 identity, diagnostics), `ARCHITECTURE.md`, docs, and tests. Cite affected

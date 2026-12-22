@@ -141,7 +141,7 @@ read-only in the baseline, write overlay in `policy-overlays/`, documented in
 
 - [`policy.yaml`](../policies/policy.yaml) — portable baseline policy (read-only for external services)
 - [`policy-overlays/README.md`](../policy-overlays/README.md) — overlay documentation and invariants
-- [`policy-overlays/apply.py`](../policy-overlays/apply.py) — overlay composition and application script
+- [`exoshell policy apply`](../src/exoshell/commands/policy_apply.py) — overlay composition and application script
 - [`policy-overlays/github-issues-prs.yaml`](../policy-overlays/github-issues-prs.yaml) — GitHub issue/PR write overlay
 - [`policy-overlays/github-push.yaml`](../policy-overlays/github-push.yaml) — GitHub push overlay
 - [ADR 1](adr0001-graphql-endpoint-declared-once-in-user-policy.md) — single `/graphql` endpoint invariant (prerequisite for overlay-based GraphQL toggling)

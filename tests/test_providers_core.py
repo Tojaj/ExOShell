@@ -32,31 +32,24 @@ def page(providers: list, token: str) -> mock.Mock:
 
 
 class GatewayProfileTests(unittest.TestCase):
-    def test_imported_profiles_from_json_shapes_and_text_table(self) -> None:
-        for stdout, expected in (
-            ('{"profiles": [{"id": "a"}, {"name": "b"}]}', {"a", "b"}),
-            ('["a", {"profile_id": "b"}]', {"a", "b"}),
-            ('{"a": {"id": "a"}, "b": {"id": "b"}}', {"a", "b"}),
-        ):
-            with (
-                self.subTest(stdout=stdout),
-                mock.patch.object(
-                    subprocess, "run", return_value=completed(stdout=stdout)
-                ),
-            ):
-                self.assertEqual(Gateway().imported_profile_ids(), expected)
-        table = completed(stdout="ID  NAME\na  A\n\nb  B\n")
-        with mock.patch.object(
-            subprocess, "run", side_effect=[completed(returncode=1), table]
-        ):
+    def test_imported_profiles_come_from_the_json_array(self) -> None:
+        listed = completed(stdout='[{"id": "a"}, {"id": "b", "display_name": "B"}]')
+        with mock.patch.object(subprocess, "run", return_value=listed):
             self.assertEqual(Gateway().imported_profile_ids(), {"a", "b"})
 
-    def test_imported_profiles_fail_when_the_table_fails_too(self) -> None:
-        with (
-            mock.patch.object(subprocess, "run", return_value=completed(returncode=3)),
-            self.assertRaisesRegex(GatewayError, "exit 3"),
+    def test_unexpected_profile_lists_are_errors(self) -> None:
+        for response, message in (
+            (completed(returncode=3), "exit 3"),
+            (completed(stdout="ID  NAME"), "invalid JSON"),
+            (completed(stdout='{"profiles": []}'), "unexpected response"),
+            (completed(stdout='["a"]'), "unexpected response"),
         ):
-            Gateway().imported_profile_ids()
+            with (
+                self.subTest(message=message),
+                mock.patch.object(subprocess, "run", return_value=response),
+                self.assertRaisesRegex(GatewayError, message),
+            ):
+                Gateway().imported_profile_ids()
 
     def test_missing_openshell_is_reported(self) -> None:
         error = FileNotFoundError(2, "missing", "openshell")
@@ -141,13 +134,25 @@ class GatewayInstanceTests(unittest.TestCase):
                 Gateway().instances()
 
 
+class GatewaySandboxTests(unittest.TestCase):
+    def test_sandboxes_follow_pages(self) -> None:
+        pages = [
+            completed(stdout=json.dumps({"sandboxes": s, "next_page_token": t}))
+            for s, t in (([{"name": "one"}], "n"), ([{"name": "two"}], ""))
+        ]
+        with mock.patch.object(subprocess, "run", side_effect=pages) as execute:
+            self.assertEqual(Gateway().sandboxes("a=b"), ["one", "two"])
+        command = execute.call_args.args[0]
+        self.assertEqual(command[3:5], ["--selector", "a=b"])
+        self.assertEqual(command[-2:], ["--page-token", "n"])
+
+
 class GatewaySecretTests(unittest.TestCase):
     def test_secrets_travel_in_the_environment_only(self) -> None:
         with mock.patch.object(subprocess, "run", return_value=completed()) as execute:
             Gateway().create("n", "t", {"B": "two", "A": "one"})
             Gateway().set_credentials("n", {"A": "one"})
-            Gateway().create("n", "t", {"A": "one"}, from_existing=True)
-        create, update, existing = execute.call_args_list
+        create, update = execute.call_args_list
         self.assertEqual(
             create.args[0],
             ["openshell", "provider", "create", "--name", "n", "--type", "t"]
@@ -157,7 +162,6 @@ class GatewaySecretTests(unittest.TestCase):
             update.args[0],
             ["openshell", "provider", "update", "n", "--credential", "A"],
         )
-        self.assertEqual(existing.args[0][-1], "--from-existing")
         for call in (create, update):
             self.assertNotIn("one", call.args[0])
             self.assertEqual(call.kwargs["env"]["A"], "one")
@@ -172,17 +176,20 @@ class GatewaySecretTests(unittest.TestCase):
 
 
 class DefinitionTests(unittest.TestCase):
-    def test_stored_credentials_pick_only_stored_aliases(self) -> None:
+    def test_rotation_slots_are_the_stored_and_the_missing_required_ones(self) -> None:
         profile = {
             "credentials": [
                 {"name": "token", "env_vars": ["A", "B"], "description": "Token"},
-                {"name": "other"},
+                {"name": "other", "required": False},
             ]
         }
-        self.assertEqual(
-            definitions.stored_credentials(["B", "C"], profile), [("Token", ["B"])]
-        )
-        self.assertEqual(definitions.stored_credentials([], profile), [])
+        for stored, expected in (
+            (["B", "C"], [("Token", ["B"])]),
+            (["other"], [("Token", ["A", "B"]), ("other", ["other"])]),
+            ([], [("Token", ["A", "B"])]),
+        ):
+            with self.subTest(stored=stored):
+                self.assertEqual(definitions.rotation_slots(stored, profile), expected)
 
     def test_load_profiles_without_a_warning_callback(self) -> None:
         import tempfile

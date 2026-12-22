@@ -35,9 +35,9 @@ rather than `curl` for those writes.
 
 ## Apply and revert
 
-The helper needs `openshell`, `python3`, and PyYAML on the gateway host. Launch
-the sandbox with `--keep` so it outlives the agent, look up the name OpenShell
-assigned to it, then apply overlays from your ExOShell checkout:
+Run these commands on the gateway host. Launch the sandbox with `--keep` so it
+outlives the agent, look up the name OpenShell assigned to it, then apply
+overlays:
 
 ```bash
 exoshell agent --keep --policy policies/policy.yaml /path/to/project
@@ -46,22 +46,22 @@ openshell sandbox list --selector managed-by=exoshell
 
 ```bash
 # Enable GitHub issue and PR writes.
-./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml
+exoshell policy apply --sandbox <sandbox-name> github-issues-prs
 
 # Combine independent capabilities.
-./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml github-push.yaml
+exoshell policy apply --sandbox <sandbox-name> github-issues-prs github-push
 
 # Inspect the live-to-final change without applying it.
-./policy-overlays/apply.py --sandbox <sandbox-name> --dry-run github-issues-prs.yaml
+exoshell policy apply --sandbox <sandbox-name> --dry-run github-issues-prs
 
-# Restore this sandbox's recorded baseline and remove every active overlay.
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+# Restore the policy the sandbox was created with and remove every active overlay.
+exoshell policy apply --sandbox <sandbox-name> --revert
 
 # Start from the baseline, then enable exactly the named capability.
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert github-issues-prs.yaml
+exoshell policy apply --sandbox <sandbox-name> --revert github-issues-prs
 ```
 
-Bare names are looked up in `policy-overlays/` and the `.yaml` suffix is
+Bare names are looked up in the [ExOShell data directories](../guide/configuration.md) and the `.yaml` suffix is
 optional. Applying the same overlay twice is idempotent. Delete the retained
 sandbox when the work is finished; overlays live only as long as it does.
 
@@ -72,23 +72,15 @@ sandbox when the work is finished; overlays live only as long as it does.
 
 ## Where `--revert` finds the baseline
 
-`--revert` reads `network_policies` from an explicit `--base-file`, or otherwise
-from the sandbox annotation `exoshell.policy-source-file`. The launcher records
-the resolved absolute policy path there when it creates a sandbox with a
-selected policy, so revert works from any working directory. It reads the file's
-current contents rather than a creation-time snapshot.
-
-Sandboxes created before that feature, direct OpenShell launches, and
-`--no-policy` launches carry no annotation and need an explicit baseline:
+`--revert` starts from the `network_policies` the sandbox was created with.
+OpenShell keeps them as the first revision of the sandbox's policy
+(`openshell policy list <sandbox-name>`), so revert works from any directory or
+host and also for `--no-policy` launches. Later edits to the policy file have no
+effect. Pass a file to start from that instead:
 
 ```bash
-./policy-overlays/apply.py --sandbox <sandbox-name> --revert --base-file ./policies/policy.yaml
+exoshell policy apply --sandbox <sandbox-name> --revert --base-file ./policies/policy.yaml
 ```
-
-The helper fails with an instruction to supply `--base-file` rather than
-guessing from launcher configuration. Supply one explicitly after moving the
-policy file or when managing a sandbox from another host, because the
-annotation records a path on the launching host.
 
 ## Write your own
 
@@ -97,11 +89,10 @@ does not merge recursively with the live or baseline entry. Repeat every field
 the replacement entry needs. Entries with distinct names compose. For another
 GitLab or GitHub Enterprise instance, add a separate provider profile, baseline
 policy key, and host-specific overlays instead of substituting hostnames, so
-each instance's grants stay auditable. Since v0.1.10, run
-`openshell policy lint` on the composed result as an optional preflight
-(see ADR-0050); it does not replace the strict loader or `--base-file` fallback.
+each instance's grants stay auditable. The
+command runs `openshell policy lint` on the composed result before applying it.
 
 For the complete composition rules, local validation checks, and instructions
 for contributing an overlay, see
 [`policy-overlays/README.md`](https://github.com/Tojaj/ExOShell/blob/main/policy-overlays/README.md)
-and [ADR-0044](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0044-sandbox-policy-source-annotations.md).
+and [ADR-0078](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0078-policy-apply-command-and-revision-revert.md).

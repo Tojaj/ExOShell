@@ -22,8 +22,7 @@ Install OpenShell 0.1.12 from `ai-openshell/openshell` (the repository moved
 from `NVIDIA/OpenShell`; install from
 `raw.githubusercontent.com/ai-openshell/openshell/main/install.sh`).
 If upgrading an existing installation, follow the [0.1.12 migration
-guide](reference/upgrade-openshell-0.1.12.md) (the [0.1.5
-guide](reference/upgrade-openshell-0.1.5.md) remains for history only).
+guide](reference/upgrade-openshell-0.1.12.md).
 
 ```bash
 git clone https://github.com/Tojaj/ExOShell.git
@@ -36,8 +35,7 @@ openshell status
 This installs the `exoshell` command. It is not on PyPI yet, so install from
 the checkout. For Tab completion, add `eval "$(exoshell completion bash)"` to `~/.bashrc`
 (zsh: `exoshell completion zsh`). To run from the checkout without installing (for development),
-use `bin/exoshell` wherever this guide says `exoshell` (`./run-exoshell-agent.sh`
-still runs `exoshell agent`).
+use `bin/exoshell` wherever this guide says `exoshell`.
 
 ## 2. Configure the gateway
 

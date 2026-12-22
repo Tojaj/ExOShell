@@ -88,8 +88,4 @@ binaries:
   - /usr/bin/opencode
   - /usr/lib/node_modules/@opencode/cli/bin/opencode.exe
   - /usr/lib/node_modules/@opencode/**
-  - /usr/local/bin/goose
-  - /usr/bin/goose
-  - /usr/local/bin/pi
-  - /usr/bin/pi
   - /usr/bin/curl

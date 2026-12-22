@@ -42,34 +42,6 @@ class HelperTests(unittest.TestCase):
         )
         self.assertEqual(definitions.credential_slots({}), [])
 
-    def test_discovery_slots_derive_environment_names(self) -> None:
-        profile = {
-            "discovery": {
-                "credentials": [
-                    "token",
-                    "API_KEY",
-                    "refresh-token",
-                    {"env_var": "EXPLICIT", "description": "Explicit"},
-                    {"name": "named"},
-                    "",
-                    7,
-                ]
-            }
-        }
-        self.assertEqual(
-            definitions.discovery_slots(profile),
-            [
-                ("token", ["TOKEN"]),
-                ("API_KEY", ["API_KEY"]),
-                ("refresh-token", ["refresh_token"]),
-                ("Explicit", ["EXPLICIT"]),
-                ("named", ["named"]),
-            ],
-        )
-        for profile in ({}, {"discovery": []}, {"discovery": {"credentials": "x"}}):
-            with self.subTest(profile=profile):
-                self.assertEqual(definitions.discovery_slots(profile), [])
-
     def test_required_defaults_to_true(self) -> None:
         profile = {
             "credentials": [
@@ -111,8 +83,8 @@ class HelperTests(unittest.TestCase):
                     self.assertEqual(len(slots), len(profile["credentials"]))
                     for _, env_vars in slots:
                         self.assertTrue(all(name.strip() for name in env_vars))
-                elif profile.get("discovery"):
-                    self.assertTrue(definitions.discovery_slots(profile))
+                else:
+                    self.assertNotIn("discovery", profile)
 
 
 if __name__ == "__main__":

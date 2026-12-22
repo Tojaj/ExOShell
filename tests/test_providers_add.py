@@ -37,7 +37,7 @@ FAKE_OPENSHELL = textwrap.dedent(f"""\
     if arguments == ["--help"]:
         pass
     elif arguments == ["provider", "profile", "list", "-o", "json"]:
-        print(json.dumps({{"profiles": [{{"id": i}} for i in state["imported"]]}}))
+        print(json.dumps([{{"id": i}} for i in state["imported"]]))
     elif arguments[:3] == ["provider", "profile", "lint"]:
         pass
     elif arguments[:3] == ["provider", "profile", "import"]:
@@ -70,10 +70,6 @@ PROFILES = {
             {"name": "api_key", "env_vars": ["CRED_KEY", "CRED_KEY_ALIAS"]},
         ],
     },
-    "disco.yaml": {
-        "id": "exoshell-disco",
-        "discovery": {"credentials": ["disco-token"]},
-    },
 }
 
 
@@ -104,7 +100,6 @@ class AddCommandTests(unittest.TestCase):
                     "watched_environment": [
                         "CRED_KEY",
                         "CRED_KEY_ALIAS",
-                        "disco_token",
                     ],
                 }
             )
@@ -118,7 +113,7 @@ class AddCommandTests(unittest.TestCase):
         base = {
             key: value
             for key, value in os.environ.items()
-            if not key.startswith(("CRED_", "disco_"))
+            if not key.startswith("CRED_")
         }
         return subprocess.run(
             [
@@ -161,7 +156,7 @@ class AddCommandTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("needs profile IDs", result.stderr)
         result = self.run_add(
-            "--yes", "--name", "x", "exoshell-free-ro", "exoshell-disco"
+            "--yes", "--name", "x", "exoshell-free-ro", "exoshell-cred-cli"
         )
         self.assertEqual(result.returncode, 2)
         self.assertIn("exactly one profile ID", result.stderr)
@@ -190,9 +185,7 @@ class AddCommandTests(unittest.TestCase):
         result = self.run_add(
             "--yes",
             "exoshell-cred-cli",
-            "exoshell-disco",
             CRED_KEY="secret-value",
-            disco_token="discovered-value",  # noqa: S106
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("secret-value", result.stdout + result.stderr)
@@ -212,12 +205,6 @@ class AddCommandTests(unittest.TestCase):
         environment = created["exoshell-cred-cli"]["environment"]
         self.assertEqual(environment["CRED_KEY"], "secret-value")
         self.assertEqual(environment["CRED_KEY_ALIAS"], "secret-value")
-        self.assertEqual(
-            created["exoshell-disco"]["arguments"][-1:], ["--from-existing"]
-        )
-        self.assertEqual(
-            created["exoshell-disco"]["environment"]["disco_token"], "discovered-value"
-        )
 
     def test_yes_without_required_credentials_fails_that_item_only(self) -> None:
         result = self.run_add("--yes", "exoshell-cred-cli", "exoshell-free-ro")
@@ -280,8 +267,8 @@ class FakeGateway:
         self.imported.add(yaml.safe_load(path.read_text())["id"])
         return ImportResult(True)
 
-    def create(self, name, profile_id, secrets, *, from_existing=False):
-        self.created.append((name, profile_id, dict(secrets), from_existing))
+    def create(self, name, profile_id, secrets):
+        self.created.append((name, profile_id, dict(secrets)))
 
 
 def definitions_for(*names: str) -> dict:
@@ -317,7 +304,6 @@ class AddFlowTests(unittest.TestCase):
                     "exoshell-cred",
                     "exoshell-cred-cli",
                     {"CRED_KEY": "typed-secret", "CRED_KEY_ALIAS": "typed-secret"},
-                    False,
                 )
             ],
         )

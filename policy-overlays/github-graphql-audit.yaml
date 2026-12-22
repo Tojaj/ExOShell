@@ -9,9 +9,9 @@
 # repeated here rather than inherited from the baseline.
 #
 # Legal to combine with github-issues-prs.yaml's REST block:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert github-graphql-audit.yaml
+#   exoshell policy apply --sandbox <sandbox-name> --revert github-graphql-audit
 #   # run the blocked gh command, read openshell logs <sandbox-name>
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> github-issues-prs.yaml
+#   exoshell policy apply --sandbox <sandbox-name> github-issues-prs
 #
 # Why audit is safe here while it would be rejected on the REST endpoint:
 # The /graphql endpoint has path specificity 8 (length of non-* chars in
@@ -21,9 +21,9 @@
 # enforcement: enforce on the REST endpoint.
 #
 # Apply:
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert github-graphql-audit.yaml
+#   exoshell policy apply --sandbox <sandbox-name> --revert github-graphql-audit
 # Revoke (restore read-only baseline):
-#   ./policy-overlays/apply.py --sandbox <sandbox-name> --revert
+#   exoshell policy apply --sandbox <sandbox-name> --revert
 network_policies:
   github_graphql:
     name: github-graphql-audit

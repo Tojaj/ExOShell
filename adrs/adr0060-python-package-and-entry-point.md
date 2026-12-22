@@ -35,6 +35,9 @@ exists and the repository root otherwise ([ADR-0059](adr0059-layered-data-direct
 ([ADR-0056](adr0056-python-3-14-minimum.md)). CI builds the wheel and smoke-tests
 it in a clean virtual environment.
 
+Amended 2026-12-22: the shim is removed. `bin/exoshell` runs every command from a
+checkout.
+
 ## Consequences
 
 - A checkout still runs without installing, and an editable install works.

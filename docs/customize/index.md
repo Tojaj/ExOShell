@@ -33,17 +33,15 @@ current customization repository:
 
 ```bash
 exoshell agent --config "$PWD/.exoshell.local.toml" /path/to/project
-../ExOShell/policy-overlays/apply.py --sandbox <sandbox-name> \
+exoshell policy apply --sandbox <sandbox-name> \
   --base-file "$PWD/policies/policy-local.yaml" --revert \
   "$PWD/policy-overlays/example-issues.yaml"
 ```
 
 TOML file paths resolve relative to that file, so `policy =
 "policies/policy-local.yaml"` can stay within the customization repository.
-The [overlay helper](overlays.md) uses the sandbox's recorded policy source for `--revert`.
-Supply `--base-file` to override it or for an unannotated sandbox. The annotation
-is an absolute path on the launching host, so another host needs its own
-explicit baseline. It records provenance, not a copy of the file.
+Without `--base-file`, [`--revert`](overlays.md) restores the policy the sandbox was
+created with.
 
 For image builds, build the public base first, then the organization-specific
 workload; it inherits the fixed `sandbox` identity that the gateway maps onto

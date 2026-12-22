@@ -14,10 +14,10 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from exoshell import images, paths, state
 
@@ -41,24 +41,6 @@ AGENTS: dict[str, dict[str, Any]] = {
         "providers": [],
     },
 }
-DEFAULTS: dict[str, Any] = {
-    "agent": "codex",
-    # The published image; the gateway maps the host user onto `sandbox` (ADR-0070).
-    "image": images.default_image(),
-    "providers": [],
-    "policy": None,
-    "kubeconfig": None,
-    "github_host": None,
-    "gitlab_host": None,
-    "keep": False,
-    "model": None,
-    "effort": None,
-    "skills": [],
-    "instructions": [],
-    "instruction_text": None,
-}
-CONFIG_KEYS = (set(DEFAULTS) - {"keep", "model", "effort"}) | {"agents", "host_share"}
-PATH_KEYS = {"host_share", "policy", "kubeconfig"}
 HOST_RE = re.compile(
     r"(?=.{1,253}\Z)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)"
     r"(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*\Z"
@@ -237,7 +219,41 @@ def _resolve_policy(value: str | Path, base: Path) -> Path:
     return paths.find_relative_file(relative) or resolved
 
 
-def _provider_list(value: Any, key: str) -> list[str]:
+class ConfigKey(NamedTuple):
+    """One configuration file key; ``CONFIG`` lists them all."""
+
+    # Validates the TOML value and resolves its paths against the file's directory.
+    read: Callable[[str, Any, Path], Any]
+    default: Any = None
+    # Shown when the user is asked to trust a configuration.
+    in_trust_summary: bool = True
+
+
+def _read_text(key: str, value: Any, _base: Path) -> str:
+    if type(value) is not str or not value:
+        raise LauncherError(f"configuration key '{key}' must be a non-empty string")
+    return value
+
+
+def _read_path(key: str, value: Any, base: Path) -> Path:
+    return _resolve_path(_read_text(key, value, base), base)
+
+
+def _read_policy(key: str, value: Any, base: Path) -> Path:
+    return _resolve_policy(_read_text(key, value, base), base)
+
+
+def _read_paths(key: str, value: Any, base: Path) -> list[Path]:
+    if not isinstance(value, list) or any(
+        type(item) is not str or not item.strip() for item in value
+    ):
+        raise LauncherError(
+            f"configuration key '{key}' must be an array of non-empty paths"
+        )
+    return [_resolve_path(item, base) for item in value]
+
+
+def _read_providers(key: str, value: Any, _base: Path) -> list[str]:
     if not isinstance(value, list) or any(
         type(item) is not str or not item for item in value
     ):
@@ -246,6 +262,75 @@ def _provider_list(value: Any, key: str) -> list[str]:
         )
     _reject_duplicates(value, "provider")
     return value
+
+
+def _read_agent(key: str, value: Any, _base: Path) -> str:
+    if type(value) is not str or value not in AGENTS:
+        raise LauncherError(
+            f"configuration key '{key}' must be one of: {', '.join(AGENTS)}"
+        )
+    return value
+
+
+def _read_agent_default(key: str, value: Any, _base: Path) -> str:
+    if type(value) is not str or not value.strip():
+        raise LauncherError(f"configuration key '{key}' must be a non-empty string")
+    return value
+
+
+def _read_agents(key: str, value: Any, base: Path) -> dict[str, dict[str, Any]]:
+    if not isinstance(value, dict):
+        raise LauncherError(f"configuration key '{key}' must be a table")
+    unknown = sorted(set(value) - AGENTS.keys())
+    if unknown:
+        raise LauncherError(f"unknown agent configuration(s): {', '.join(unknown)}")
+    result = {}
+    for agent, table in value.items():
+        name = f"{key}.{agent}"
+        if not isinstance(table, dict):
+            raise LauncherError(f"configuration key '{name}' must be a table")
+        unknown = sorted(set(table) - AGENT_CONFIG.keys())
+        if unknown:
+            raise LauncherError(
+                f"unknown configuration key(s) for {name}: {', '.join(unknown)}"
+            )
+        result[agent] = {
+            setting: AGENT_CONFIG[setting](f"{name}.{setting}", item, base)
+            for setting, item in table.items()
+        }
+    return result
+
+
+# The keys of each [agents.NAME] table.
+AGENT_CONFIG: dict[str, Callable[[str, Any, Path], Any]] = {
+    "providers": _read_providers,
+    "model": _read_agent_default,
+    "effort": _read_agent_default,
+}
+# Every configuration file key, in the order the trust summary shows them.
+CONFIG: dict[str, ConfigKey] = {
+    "agent": ConfigKey(_read_agent, "codex", in_trust_summary=False),
+    # The published image; the gateway maps the host user onto `sandbox` (ADR-0070).
+    "image": ConfigKey(_read_text, images.default_image()),
+    "host_share": ConfigKey(_read_path),
+    "policy": ConfigKey(_read_policy),
+    "providers": ConfigKey(_read_providers, []),
+    "kubeconfig": ConfigKey(_read_path),
+    "skills": ConfigKey(_read_paths, []),
+    "instructions": ConfigKey(_read_paths, []),
+    "instruction_text": ConfigKey(_read_text),
+    "github_host": ConfigKey(_read_text),
+    "gitlab_host": ConfigKey(_read_text),
+    # The trust summary lists the providers of each agent separately.
+    "agents": ConfigKey(_read_agents, {}, in_trust_summary=False),
+}
+DEFAULTS: dict[str, Any] = {
+    **{key: entry.default for key, entry in CONFIG.items()},
+    # Options with no top-level configuration key.
+    "keep": False,
+    "model": None,
+    "effort": None,
+}
 
 
 def discover_config(explicit: Path | None, *, cwd: Path) -> Path | None:
@@ -305,20 +390,6 @@ def reject_tracked_config(path: Path) -> None:
             "and not from you. Review it and pass it with --config to use it, or "
             "remove it from the repository"
         )
-
-
-TRUST_SUMMARY_KEYS = (
-    "image",
-    "host_share",
-    "policy",
-    "providers",
-    "kubeconfig",
-    "skills",
-    "instructions",
-    "instruction_text",
-    "github_host",
-    "gitlab_host",
-)
 
 
 def trust_store_path() -> Path:
@@ -386,8 +457,8 @@ def require_trusted_config(
         return
     print(f"The configuration {path} is not trusted yet.", file=sys.stderr)
     print("It controls what the sandbox can reach. Its settings:", file=sys.stderr)
-    for key in TRUST_SUMMARY_KEYS:
-        if key in config:
+    for key, entry in CONFIG.items():
+        if entry.in_trust_summary and key in config:
             value = "<inline text>" if key == "instruction_text" else config[key]
             print(f"  {key} = {value}", file=sys.stderr)
     for agent, agent_config in config.get("agents", {}).items():
@@ -429,66 +500,13 @@ def load_config(path: Path, *, required: bool) -> dict[str, Any]:
             data = tomllib.load(stream)
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise LauncherError(f"cannot load configuration {path}: {error}") from error
-    unknown = sorted(set(data) - CONFIG_KEYS)
+    unknown = sorted(set(data) - CONFIG.keys())
     if unknown:
         raise LauncherError(f"unknown configuration key(s): {', '.join(unknown)}")
 
-    for key, value in data.items():
-        if key in ("skills", "instructions"):
-            if not isinstance(value, list) or any(
-                type(item) is not str or not item.strip() for item in value
-            ):
-                raise LauncherError(
-                    f"configuration key '{key}' must be an array of non-empty paths"
-                )
-        elif key == "providers":
-            _provider_list(value, key)
-        elif key == "agents":
-            if not isinstance(value, dict):
-                raise LauncherError("configuration key 'agents' must be a table")
-            unknown_agents = sorted(set(value) - AGENTS.keys())
-            if unknown_agents:
-                raise LauncherError(
-                    f"unknown agent configuration(s): {', '.join(unknown_agents)}"
-                )
-            for agent, agent_config in value.items():
-                if not isinstance(agent_config, dict):
-                    raise LauncherError(
-                        f"configuration key 'agents.{agent}' must be a table"
-                    )
-                unknown_agent_keys = sorted(
-                    set(agent_config) - {"providers", "model", "effort"}
-                )
-                if unknown_agent_keys:
-                    raise LauncherError(
-                        f"unknown configuration key(s) for agents.{agent}: {', '.join(unknown_agent_keys)}"
-                    )
-                if "providers" in agent_config:
-                    _provider_list(
-                        agent_config["providers"], f"agents.{agent}.providers"
-                    )
-                for setting in ("model", "effort"):
-                    if setting in agent_config:
-                        selected = agent_config[setting]
-                        if type(selected) is not str or not selected.strip():
-                            raise LauncherError(
-                                f"configuration key 'agents.{agent}.{setting}' must be a non-empty string"
-                            )
-        elif key == "agent":
-            if type(value) is not str or value not in AGENTS:
-                raise LauncherError(
-                    f"configuration key 'agent' must be one of: {', '.join(AGENTS)}"
-                )
-        elif type(value) is not str or not value:
-            raise LauncherError(f"configuration key '{key}' must be a non-empty string")
-
-    for key in PATH_KEYS & data.keys():
-        resolve = _resolve_policy if key == "policy" else _resolve_path
-        data[key] = resolve(data[key], path.parent)
-    for key in ("skills", "instructions"):
-        if key in data:
-            data[key] = [_resolve_path(item, path.parent) for item in data[key]]
-    return data
+    return {
+        key: CONFIG[key].read(key, value, path.parent) for key, value in data.items()
+    }
 
 
 def _reject_duplicates(values: Sequence[str], label: str) -> None:
@@ -1104,9 +1122,6 @@ def create_command(
         command.extend(["--provider", provider])
     if settings["policy"] is not None:
         command.extend(["--policy", str(settings["policy"])])
-        command.extend(
-            ["--annotation", f"exoshell.policy-source-file={settings['policy']}"]
-        )
     selected_command, environment_settings = agent_command(settings, agent_args)
     command.extend(environment_args(environment_settings, name, email))
     if settings.get("skills_snapshot") is not None:
@@ -1120,24 +1135,6 @@ def create_command(
     if settings.get("instruction_snapshot") is not None:
         command.extend(["--env", "EXOSHELL_IMPORT_INSTRUCTIONS=1"])
     command.append("--")
-    # Fail explicitly when an older image cannot consume a requested snapshot.
-    for key, marker, label in (
-        ("skills_snapshot", "skills-import-v1", "skill"),
-        ("instruction_snapshot", "instructions-import-v1", "instruction"),
-    ):
-        if settings.get(key) is not None:
-            command.extend(
-                [
-                    "/bin/sh",
-                    "-c",
-                    (
-                        f"if [ ! -f /etc/exoshell/{marker} ]; then "
-                        f'echo "exoshell: image lacks {label} import support; rebuild the sandbox image" >&2; '
-                        'exit 2; fi; exec "$@"'
-                    ),
-                    f"exoshell-{label}s",
-                ]
-            )
     command.extend(
         [
             "/usr/local/bin/exoshell-agent",
@@ -1197,24 +1194,9 @@ def run(argv: Sequence[str], *, cwd: Path, prog: str = "exoshell agent") -> int:
     settings = resolve_settings(args, config, cwd=cwd)
     agent_command(settings, agent_args)  # Validate before image checks or provisioning.
     if args.verbose:
-        for key in (
-            "agent",
-            "model",
-            "effort",
-            "image",
-            "providers",
-            "policy",
-            "kubeconfig",
-            "github_host",
-            "gitlab_host",
-            "keep",
-            "no_share",
-            "host_share",
-            "project",
-            "container_project",
-            "skills",
-        ):
-            _verbose_value(key, settings[key])
+        for key, value in settings.items():
+            if key != "instruction_inputs":
+                _verbose_value(key, value)
         _verbose_value(
             "instruction_inputs",
             [
