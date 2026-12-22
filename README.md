@@ -118,7 +118,7 @@ exoshell agent --help
 ```
 
 Install the command from a checkout with `uv tool install .` or `pipx install .`
-(see [Get started](docs/get-started.md)); `./run-exoshell-agent.sh` runs the same
+(see [Get started](docs/get-started.md)); `bin/exoshell agent` runs the same
 launcher from a checkout without installing. Edits to the mounted project persist;
 sandbox and agent state are discarded on exit. See
 [Daily use](docs/guide/run-an-agent.md) for options.

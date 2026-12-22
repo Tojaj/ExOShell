@@ -6,8 +6,22 @@ All notable changes are recorded here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- `exoshell policy apply` adds policy overlays to a running sandbox and reverts them.
+  It replaces `policy-overlays/apply.py` and has the same options. `--revert` now
+  restores the policy the sandbox was created with (ADR-0078).
+
 ### Removed
 
+- Compatibility with versions from before the first release: images without the
+  current label, the old Atlassian OAuth file and old local image names (ADR-0076).
+  Update the image and the `exoshell` command together. The upgrade guide lists the
+  steps.
+- `run-exoshell-agent.sh`; use `bin/exoshell agent` in a checkout. The forwarding
+  pages `CUSTOMIZATION.md` and `providers.md` and the OpenShell 0.1.5 guide are gone too.
+- The GitHub and GitLab profiles no longer admit the `goose` and `pi` agents, which the
+  image does not contain.
 - `exoshell image build` and the `sandboxes/local-user` layer. The published image
   is the default and the gateway's `userns = "keep-id:uid=1000,gid=1000"` maps
   your host user onto its `sandbox` account (ADR-0070). `./build.sh` now only
@@ -16,6 +30,9 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- `exoshell providers sync` updates every field of a profile, not only its rules and
+  binaries, and warns when a credential changes (ADR-0077).
+- `exoshell providers rotate` also asks for required credentials that are missing.
 - The `main` base image is rebuilt when it changes and once a day, instead of on every
   push. Only commits that change the image get a `sha-` tag (ADR-0075).
 - The base image build checks every directly downloaded tool against a SHA-256 stored

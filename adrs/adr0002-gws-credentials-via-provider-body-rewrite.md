@@ -103,7 +103,7 @@ file is written at sandbox startup.
 ## References
 
 - [`provider-profiles/provider-gws-oauth.yaml`](../provider-profiles/provider-gws-oauth.yaml) — provider profile
-- [`run-exoshell-agent.sh`](../run-exoshell-agent.sh) — launcher script
+- [`bin/exoshell`](../bin/exoshell) — launcher script
 - [`policy.yaml`](../policies/policy.yaml) — portable sandbox policy
 - [ARCHITECTURE.md](../ARCHITECTURE.md) — invariants; [THREAT_MODEL.md](../THREAT_MODEL.md)
 - googleworkspace/cli#857 — env-var precedence bug

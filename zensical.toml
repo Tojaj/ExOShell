@@ -41,7 +41,6 @@ nav = [
     { "Architecture" = "reference/architecture.md" },
     { "Glossary" = "glossary.md" },
     { "Acceptance checks" = "reference/acceptance.md" },
-    { "Upgrade ExOShell to OpenShell v0.1.5" = "reference/upgrade-openshell-0.1.5.md" },
     { "Upgrade ExOShell to OpenShell v0.1.12" = "reference/upgrade-openshell-0.1.12.md" },
     { "Threat model" = "https://github.com/Tojaj/ExOShell/blob/main/THREAT_MODEL.md" },
     { "Design decisions" = "https://github.com/Tojaj/ExOShell/tree/main/adrs" },

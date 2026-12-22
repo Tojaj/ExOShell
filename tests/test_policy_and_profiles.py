@@ -12,10 +12,53 @@ PROFILES = sorted((ROOT / "provider-profiles").glob("provider-*.yaml"))
 BODY_REWRITE_PROFILES = {"provider-gws-cli.yaml"}
 ANTHROPIC_HOSTS = ["api.anthropic.com", "platform.claude.com"]
 CLAUDE_BINARIES = ("/usr/bin/claude", "/usr/local/bin/claude", "/usr/bin/node")
+# Where the base image and npm install each agent; OpenShell matches the binary that
+# opens the connection. A rule that misses one of them fails only on some installs.
+AGENT_BINARIES = {
+    "codex": {
+        "/usr/bin/codex",
+        "/usr/local/bin/codex",
+        "/usr/lib/node_modules/@openai/**",
+    },
+    "claude": {"/usr/bin/claude", "/usr/local/bin/claude"},
+    "opencode": {
+        "/usr/bin/opencode",
+        "/usr/local/bin/opencode",
+        "/usr/lib/node_modules/@opencode/cli/bin/opencode.exe",
+        "/usr/lib/node_modules/@opencode/**",
+    },
+}
+
+
+def binary_lists() -> dict[str, set[str]]:
+    """The binaries of every profile and of every baseline and overlay rule."""
+    found = {path.name: set(load_profile(path)["binaries"]) for path in PROFILES}
+    policies = [
+        ROOT / "policies/policy.yaml",
+        *(ROOT / "policy-overlays").glob("*.yaml"),
+    ]
+    for path in policies:
+        for name, rule in load_profile(path)["network_policies"].items():
+            found[f"{path.name}:{name}"] = {item["path"] for item in rule["binaries"]}
+    return found
 
 
 def load_profile(path: Path) -> dict:
     return yaml.safe_load(path.read_text())
+
+
+class AgentBinaryTests(unittest.TestCase):
+    def test_rules_name_every_path_of_an_agent_or_none(self) -> None:
+        for source, binaries in binary_lists().items():
+            for agent, expected in AGENT_BINARIES.items():
+                with self.subTest(source=source, agent=agent):
+                    self.assertIn(binaries & expected, (set(), expected))
+
+    def test_shared_profiles_admit_every_agent(self) -> None:
+        for source, binaries in binary_lists().items():
+            agents = {name for name, own in AGENT_BINARIES.items() if own <= binaries}
+            with self.subTest(source=source):
+                self.assertNotEqual(len(agents), 2)
 
 
 class BaselinePolicyTests(unittest.TestCase):

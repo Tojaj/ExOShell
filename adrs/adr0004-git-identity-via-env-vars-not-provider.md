@@ -86,4 +86,4 @@ conceptual overhead without a security payoff.
 
 ## References
 
-- [`run-exoshell-agent.sh`](../run-exoshell-agent.sh) — launcher script
+- [`bin/exoshell`](../bin/exoshell) — launcher script

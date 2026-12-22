@@ -2,9 +2,8 @@
 
 ExOShell targets OpenShell **0.1.12** exclusively. v0.1.5 support is dropped.
 This guide covers the breaking changes since v0.1.5 that require ExOShell
-operator action. The [v0.1.5 guide](upgrade-openshell-0.1.5.md) remains for
-history only; do not mix its Podman CA key with the new canonical key without
-reading the transition note below.
+operator action. Do not mix the v0.1.5 Podman CA key with the new canonical key
+without reading the transition note below.
 
 Upstream SHAs (exact): v0.1.5 `bdb956f2cd65a635f1294fccf1d138d263bf650f`,
 v0.1.12 `2b9b535669d7348d109ca3193a8114eb30d53435`.

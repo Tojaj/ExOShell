@@ -136,7 +136,7 @@ class DiscoveryTests(unittest.TestCase):
                     [], "no sandbox policy selected"
                 )
         with (
-            mock.patch.object(sys, "argv", ["run-exoshell-agent.sh"]),
+            mock.patch.object(sys, "argv", ["exoshell"]),
             mock.patch.object(Path, "cwd", return_value=self.cwd),
             mock.patch.object(sys, "stderr", new_callable=io.StringIO) as stderr,
             mock.patch.object(launcher.subprocess, "run") as execute,
@@ -1029,7 +1029,8 @@ class LauncherIntegrationTests(unittest.TestCase):
                 )
                 result = subprocess.run(
                     [
-                        str(ROOT / "run-exoshell-agent.sh"),
+                        str(ROOT / "bin/exoshell"),
+                        "agent",
                         "--config",
                         str(config),
                         "--no-share",
@@ -1078,7 +1079,8 @@ class LauncherIntegrationTests(unittest.TestCase):
             for flags in ([], ["-v"], ["--verbose"]):
                 result = subprocess.run(
                     [
-                        str(ROOT / "run-exoshell-agent.sh"),
+                        str(ROOT / "bin/exoshell"),
+                        "agent",
                         "--config",
                         str(config),
                         *flags,
@@ -1121,7 +1123,7 @@ class LauncherIntegrationTests(unittest.TestCase):
             root = Path(temporary)
             checkout = root / "checkout"
             checkout.mkdir()
-            shutil.copy2(ROOT / "run-exoshell-agent.sh", checkout)
+            shutil.copytree(ROOT / "bin", checkout / "bin")
             shutil.copytree(
                 ROOT / "src",
                 checkout / "src",
@@ -1146,7 +1148,8 @@ class LauncherIntegrationTests(unittest.TestCase):
                 with self.subTest(expected=expected):
                     result = subprocess.run(
                         [
-                            str(checkout / "run-exoshell-agent.sh"),
+                            str(checkout / "bin/exoshell"),
+                            "agent",
                             "--trust-config",
                             "--no-policy",
                             str(project),
@@ -1188,7 +1191,8 @@ class LauncherIntegrationTests(unittest.TestCase):
             environment, capture, _ = self.fake_environment(root)
             result = subprocess.run(
                 [
-                    str(ROOT / "run-exoshell-agent.sh"),
+                    str(ROOT / "bin/exoshell"),
+                    "agent",
                     "--config",
                     str(config),
                     "--agent",

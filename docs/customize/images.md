@@ -190,8 +190,7 @@ requests and clients that use the image's trust store. Keep private certificate
 sources and host paths in the customization repository or machine-local setup.
 See ADR-0050 and the
 [0.1.12 upgrade guide](../reference/upgrade-openshell-0.1.12.md) (`proxy_ca_bundle` remains the
-separate option for corporate forward proxies; [0.1.5
-guide](../reference/upgrade-openshell-0.1.5.md) retained for history).
+separate option for corporate forward proxies).
 
 ## Image requirements
 
