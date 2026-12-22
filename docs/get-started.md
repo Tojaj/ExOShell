@@ -18,6 +18,13 @@ You need:
   for Claude Code only, a subscription setup token from `claude setup-token`
   on a Pro/Max/Ultra/Team/Enterprise plan.
 
+The gateway talks to Podman through its API socket, which the `podman` command
+itself does not need. Enable it for your user:
+
+```bash
+systemctl --user enable --now podman.socket
+```
+
 Install OpenShell 0.1.12 from `ai-openshell/openshell` (the repository moved
 from `NVIDIA/OpenShell`; install from
 `raw.githubusercontent.com/ai-openshell/openshell/main/install.sh`).

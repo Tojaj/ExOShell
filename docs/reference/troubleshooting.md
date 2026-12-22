@@ -94,6 +94,27 @@ above.
 `--no-policy` delegates to OpenShell, which may choose an environment or image
 policy. See [configuration](../guide/configuration.md).
 
+## Sandbox create cannot reach the Podman socket
+
+`exoshell agent` fails with `connection error: .../podman/podman.sock: No such
+file or directory`, while `podman` commands and `openshell status` still work.
+The gateway needs Podman's API socket. Enable it, and restart it in case the
+unit is active but its socket file is gone:
+
+```bash
+systemctl --user enable --now podman.socket
+systemctl --user restart podman.socket
+```
+
+If you set `socket_path` under `[openshell.drivers.podman]` or
+`OPENSHELL_PODMAN_SOCKET` for the gateway, check that path instead.
+`exoshell doctor` tries to connect to the socket.
+
+The error may end with `cleanup after failed create remains pending`. The
+gateway keeps the failed sandbox marked as deleting and removes it once Podman
+answers again, which can take a few minutes. If `openshell sandbox list` still
+shows it after that, run `openshell sandbox delete <name>`.
+
 ## Image unavailable or project not writable
 
 Run `exoshell doctor` on the gateway host. A project that the sandbox cannot

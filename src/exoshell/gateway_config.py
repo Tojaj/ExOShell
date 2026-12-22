@@ -1,4 +1,4 @@
-"""Read the Podman ``userns`` setting from a local OpenShell gateway config.
+"""Read Podman driver settings from a local OpenShell gateway config.
 
 Follows the gateway's own discovery (OpenShell 0.1.12): the base file is
 ``$OPENSHELL_GATEWAY_CONFIG`` or ``$XDG_CONFIG_HOME/openshell/gateway.toml``, and
@@ -17,9 +17,9 @@ from typing import Any
 
 
 @dataclass(frozen=True)
-class UsernsSetting:
+class PodmanSetting:
     value: str | None
-    """The effective ``[openshell.drivers.podman] userns``; None when unset."""
+    """The effective ``[openshell.drivers.podman]`` value; None when unset."""
     sources: tuple[Path, ...]
     """Config files that were read; empty when none was found."""
 
@@ -53,28 +53,32 @@ def sources() -> list[Path]:
     return found
 
 
-def _userns(data: dict[str, Any]) -> tuple[bool, Any]:
+def _lookup(data: dict[str, Any], name: str) -> tuple[bool, Any]:
     table: Any = data
     for key in ("openshell", "drivers", "podman"):
         if not isinstance(table, dict) or key not in table:
             return False, None
         table = table[key]
-    if isinstance(table, dict) and "userns" in table:
-        return True, table["userns"]
+    if isinstance(table, dict) and name in table:
+        return True, table[name]
     return False, None
 
 
-def read_userns() -> UsernsSetting:
-    """Return the effective ``userns``; unreadable files raise ``OSError``/``ValueError``."""
+def read_setting(name: str) -> PodmanSetting:
+    """Return the effective value; unreadable files raise ``OSError``/``ValueError``."""
     value: str | None = None
     paths = sources()
     for path in paths:
         with path.open("rb") as stream:
             data = tomllib.load(stream)
-        present, found = _userns(data)
+        present, found = _lookup(data, name)
         if present:
             value = str(found)
-    return UsernsSetting(value, tuple(paths))
+    return PodmanSetting(value, tuple(paths))
+
+
+def read_userns() -> PodmanSetting:
+    return read_setting("userns")
 
 
 def same_userns(left: str | None, right: str) -> bool:
