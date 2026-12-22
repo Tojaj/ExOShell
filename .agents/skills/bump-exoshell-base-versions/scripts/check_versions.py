@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only release check for the version ARGs in exoshell-base/Dockerfile."""
+"""Check the version ARGs in exoshell-base/Dockerfile for newer releases.
+
+The check is read-only. --set PIN=VERSION edits the Dockerfile instead: it writes the
+version and, for direct downloads, the checksums the project publishes (ADR-0074).
+"""
 
 import argparse
 import json
@@ -68,6 +72,42 @@ PINS = tuple(
         )
     )
 )
+
+# Published SHA-256 list for each file the Dockerfile downloads directly:
+# (list URL, amd64 file name, arm64 file name). {arch} is the mirror directory.
+CHECKSUMS = {
+    "NODE_VERSION": (
+        "https://nodejs.org/dist/v{v}/SHASUMS256.txt",
+        "node-v{v}-linux-x64.tar.gz",
+        "node-v{v}-linux-arm64.tar.gz",
+    ),
+    "GH_VERSION": (
+        "https://github.com/cli/cli/releases/download/v{v}/gh_{v}_checksums.txt",
+        *GITHUB["GH_VERSION"][1],
+    ),
+    "GLAB_VERSION": (
+        "https://gitlab.com/gitlab-org/cli/-/releases/v{v}/downloads/checksums.txt",
+        "glab_{v}_linux_amd64.tar.gz",
+        "glab_{v}_linux_arm64.tar.gz",
+    ),
+    "OC_VERSION": (
+        "https://mirror.openshift.com/pub/openshift-v4/{arch}/clients/ocp/{v}/sha256sum.txt",
+        "openshift-client-linux-{v}.tar.gz",
+        "openshift-client-linux-{v}.tar.gz",
+    ),
+    "ORAS_VERSION": (
+        "https://github.com/oras-project/oras/releases/download/v{v}/oras_{v}_checksums.txt",
+        *GITHUB["ORAS_VERSION"][1],
+    ),
+    "YQ_VERSION": (
+        "https://github.com/mikefarah/yq/releases/download/v{v}/checksums",
+        *GITHUB["YQ_VERSION"][1],
+    ),
+    "TKN_VERSION": (
+        "https://github.com/tektoncd/cli/releases/download/v{v}/checksums.txt",
+        *GITHUB["TKN_VERSION"][1],
+    ),
+}
 
 
 Getter = Callable[..., Any]
@@ -705,6 +745,93 @@ def check(
     return row
 
 
+def listed_sha256(text: str, name: str, order: Sequence[str] | None = None) -> str:
+    """Find the SHA-256 of `name` in a published checksum list.
+
+    Lists use `HASH  NAME` lines. yq publishes `NAME HASH HASH ...` instead, where
+    `order` names the algorithm of each hash.
+    """
+    for line in text.splitlines():
+        fields = line.split()
+        if order is not None:
+            if fields[:1] != [name] or len(fields) != len(order) + 1:
+                continue
+            value = fields[1 + order.index("SHA-256")]
+        elif len(fields) == 2 and fields[1].removeprefix("*") == name:
+            value = fields[0]
+        else:
+            continue
+        if re.fullmatch(r"[0-9a-f]{64}", value):
+            return value
+    raise LookupError(f"no published SHA-256 for {name}")
+
+
+def published_checksums(
+    pin: str,
+    version: str,
+    get: Getter = fetch,
+    roundtrip: Roundtrip = http_roundtrip,
+) -> dict[str, str]:
+    """Return the checksum ARGs that belong to one pinned version."""
+    tool = pin.removesuffix("_VERSION")
+    if pin == "UV_VERSION":
+        registry, repo = "ghcr.io", "astral-sh/uv"
+        token = registry_bearer_token(registry, repo, roundtrip)
+        return {
+            "UV_DIGEST": registry_manifest_digest(
+                registry, repo, version, token, roundtrip
+            )
+        }
+    if pin not in CHECKSUMS:
+        return {}
+    url, *names = CHECKSUMS[pin]
+    order = None
+    if pin == "YQ_VERSION":
+        order_url = url.format(v=version) + "_hashes_order"
+        order = get(order_url, json_data=False).split()
+        if "SHA-256" not in order:
+            raise LookupError(f"{order_url}: no SHA-256 column")
+    result = {}
+    for (suffix, arch), name in zip(
+        (("AMD64", "x86_64"), ("ARM64", "aarch64")), names, strict=True
+    ):
+        text = get(url.format(v=version, arch=arch), json_data=False)
+        result[f"{tool}_SHA256_{suffix}"] = listed_sha256(
+            text, name.format(v=version), order
+        )
+    return result
+
+
+def set_versions(
+    text: str,
+    changes: dict[str, str],
+    get: Getter = fetch,
+    roundtrip: Roundtrip = http_roundtrip,
+) -> str:
+    """Return the Dockerfile text with new versions and their checksums."""
+    for pin, version in changes.items():
+        if pin not in PINS:
+            raise ValueError(f"unknown pin: {pin}")
+        if not re.fullmatch(r"\d+(?:\.\d+)+", version):
+            raise ValueError(f"{pin}: not a release version: {version!r}")
+        pinned = dict(re.findall(r"^ARG ([A-Z0-9_]+)=(\S+)", text, re.MULTILINE))
+        values = published_checksums(pin, version, get, roundtrip)
+        for name, value in values.items():
+            # A published release must not change, so never overwrite this silently.
+            if version == pinned.get(pin) and value != pinned.get(name):
+                raise ValueError(
+                    f"{name}: {version} is already pinned as {pinned.get(name)}, "
+                    f"but upstream now publishes {value}"
+                )
+        for name, value in {pin: version, **values}.items():
+            text, count = re.subn(
+                rf"^ARG {name}=\S+", f"ARG {name}={value}", text, flags=re.MULTILINE
+            )
+            if not count:
+                raise ValueError(f"Dockerfile has no ARG {name}")
+    return text
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -717,7 +844,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--json", action="store_true", help="emit machine-readable report"
     )
+    parser.add_argument(
+        "--set",
+        action="append",
+        metavar="PIN=VERSION",
+        help="write this version and its checksums to the Dockerfile (repeatable)",
+    )
     args = parser.parse_args(argv)
+    if args.set:
+        try:
+            changes = dict(item.split("=", 1) for item in args.set)
+            DOCKERFILE.write_text(set_versions(DOCKERFILE.read_text(), changes))
+        except (OSError, LookupError, ValueError) as exc:
+            parser.exit(1, f"nothing changed: {exc}\n")
+        print("Updated " + ", ".join(changes) + "; review with git diff")
+        return 0
     try:
         pins = parse_pins()
     except (OSError, ValueError) as exc:

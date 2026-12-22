@@ -11,6 +11,9 @@
 # OpenShell 0.1.0 `--from` accepts a built image reference, not a build directory.
 #
 # Pin ARG versions (agent CLIs and extra tools). Bump and rebuild to upgrade.
+# Every direct download is checked against a SHA-256 pinned here (ADR-0074). To bump
+# a version and its checksums together, run check_versions.py --set PIN=VERSION from
+# .agents/skills/bump-exoshell-base-versions/scripts.
 #
 # Layers are reproducible (ADR-0072): scripts/build-base-image.sh fixes file
 # timestamps, so a step that produces the same files yields the same layer and
@@ -21,10 +24,11 @@
 
 ARG BASE_IMAGE=nvcr.io/nvidia/base/ubuntu:noble-20261120.1@sha256:83f1b064a50512287718d82b40a56aa22f8bf79d3031aa966cc82ae863bfa01d
 ARG UV_VERSION=0.14.0
+ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
 ARG GH_VERSION=2.108.0
 ARG NODE_VERSION=22.24.0
 
-FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-source
+FROM ghcr.io/astral-sh/uv:${UV_VERSION}@${UV_DIGEST} AS uv-source
 FROM ${BASE_IMAGE}
 
 USER root
@@ -32,7 +36,11 @@ USER root
 # BuildKit and Podman populate this from an explicit target platform.
 ARG TARGETARCH
 ARG GH_VERSION=2.108.0
+ARG GH_SHA256_AMD64=76a64c047e63e296c7dc193ec56918dd852b6da8f1dbeeab5e60eb1faed01b7f
+ARG GH_SHA256_ARM64=dc79baf37de1cd59e48ea51176ab2e2f86822da14fc1f7aec7a9c5f6792843ac
 ARG NODE_VERSION=22.24.0
+ARG NODE_SHA256_AMD64=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
+ARG NODE_SHA256_ARM64=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85
 
 ARG GWS_VERSION=0.22.5
 ARG CODEX_VERSION=0.179.0
@@ -40,10 +48,20 @@ ARG CLAUDE_VERSION=2.1.352
 ARG OPENCODE_VERSION=2.6.4
 ARG OPENCODE_DOUBLE_CTRL_C_VERSION=0.3.2
 ARG GLAB_VERSION=1.140.0
+ARG GLAB_SHA256_AMD64=122d79b077a23cebe169e9fc529b2fb94dcb7591babf9dfd6ece0ef32ef12b3c
+ARG GLAB_SHA256_ARM64=1ba946e3599f9a32ffde4726c11aa9a24e7640ae80c6933a03e754e5600767b5
 ARG OC_VERSION=4.15.59
+ARG OC_SHA256_AMD64=05063b1753dd4537370fec27724a413cfac56dce96da08ef8e88e2f58294bb21
+ARG OC_SHA256_ARM64=baa3652d07c00e17565a41ca6223494941b0ec13a24cd2fc4c7542ab304b33d0
 ARG ORAS_VERSION=1.5.0
+ARG ORAS_SHA256_AMD64=a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
+ARG ORAS_SHA256_ARM64=26a0cc897d9237b828c997b767d096798cdb46184183e20765d623edaf3eba95
 ARG YQ_VERSION=4.55.1
+ARG YQ_SHA256_AMD64=6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
+ARG YQ_SHA256_ARM64=69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9
 ARG TKN_VERSION=0.47.1
+ARG TKN_SHA256_AMD64=0c6eba5fd195831b302a266070fcd819e1bf6ffdbdad2ea58e8ac7624ade5cfc
+ARG TKN_SHA256_ARM64=6a68cb28fac546756754d92ebef881e72640256ae3cc6cbcf29d17050e48f046
 ARG PRE_COMMIT_VERSION=4.7.0
 ARG PYTEST_VERSION=9.2.0
 ARG MYPY_VERSION=2.5.0
@@ -105,9 +123,10 @@ LABEL exoshell.sandbox-uid="${SANDBOX_UID}" \
 RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
-    case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
+    case "$arch" in amd64) node_arch=x64; sha256="${NODE_SHA256_AMD64}" ;; arm64) node_arch=arm64; sha256="${NODE_SHA256_ARM64}" ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
     tmp=$(mktemp -d); \
     curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" -o "$tmp/node.tar.gz"; \
+    echo "$sha256  $tmp/node.tar.gz" | sha256sum -c -; \
     root="node-v${NODE_VERSION}-linux-${node_arch}"; \
     tar -xzf "$tmp/node.tar.gz" -C /usr --strip-components=1 \
         --exclude="$root/include" --exclude="$root/CHANGELOG.md" --exclude="$root/README.md"; \
@@ -124,15 +143,17 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     --mount=type=tmpfs,target=/var/lib/apt/lists \
     set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
-    case "$arch" in amd64) deb_arch=amd64 ;; arm64) deb_arch=arm64 ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
+    case "$arch" in amd64) deb_arch=amd64; sha256="${GH_SHA256_AMD64}" ;; arm64) deb_arch=arm64; sha256="${GH_SHA256_ARM64}" ;; *) echo "unsupported $arch" >&2; exit 1;; esac; \
     tmp=$(mktemp -d); \
     curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${deb_arch}.deb" -o "$tmp/gh.deb"; \
+    echo "$sha256  $tmp/gh.deb" | sha256sum -c -; \
     apt-get update && apt-get install -y --no-install-recommends "$tmp/gh.deb"; \
     gh --version | grep -F "${GH_VERSION}"
 
 # 5. uv + Python 3.14.3 + seeded venv + shell init + skills skeleton
 # (replaces what community base provided: /sandbox/.venv, .bashrc/.profile,
 # UV_PYTHON_INSTALL_DIR, /sandbox/.agents/skills, /sandbox/.claude/skills).
+# --system skips the venv, so the python links keep working if a user deletes it.
 # Set the mode here: a later chmod can store a second copy of uv in its layer.
 COPY --chmod=0755 --from=uv-source /uv /uvx /usr/local/bin/
 ENV UV_PYTHON_INSTALL_DIR=/sandbox/.uv/python \
@@ -142,7 +163,7 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     set -eux; \
     uv python install 3.14.3; \
     uv venv --seed /sandbox/.venv; \
-    UV_PYTHON="$(uv python find 3.14.3)"; \
+    UV_PYTHON="$(uv python find --system --managed-python 3.14.3)"; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python3; \
     ln -sfn "$UV_PYTHON" /usr/local/bin/python; \
     chown -R sandbox:sandbox /sandbox/.venv /sandbox/.uv; \
@@ -211,17 +232,25 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in \
-      amd64) goarch=amd64; xarch=x86_64; oc_dir=x86_64 ;; \
-      arm64) goarch=arm64; xarch=aarch64; oc_dir=aarch64 ;; \
+      amd64) goarch=amd64; xarch=x86_64; oc_dir=x86_64; \
+        glab_sha256="${GLAB_SHA256_AMD64}"; oc_sha256="${OC_SHA256_AMD64}"; \
+        oras_sha256="${ORAS_SHA256_AMD64}"; yq_sha256="${YQ_SHA256_AMD64}"; \
+        tkn_sha256="${TKN_SHA256_AMD64}" ;; \
+      arm64) goarch=arm64; xarch=aarch64; oc_dir=aarch64; \
+        glab_sha256="${GLAB_SHA256_ARM64}"; oc_sha256="${OC_SHA256_ARM64}"; \
+        oras_sha256="${ORAS_SHA256_ARM64}"; yq_sha256="${YQ_SHA256_ARM64}"; \
+        tkn_sha256="${TKN_SHA256_ARM64}" ;; \
       *) echo "unsupported TARGETARCH=$arch" >&2; exit 1 ;; \
     esac; \
     tmp=$(mktemp -d); \
     curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_${goarch}.tar.gz" \
       -o "$tmp/glab.tar.gz"; \
+    echo "$glab_sha256  $tmp/glab.tar.gz" | sha256sum -c -; \
     tar -xzf "$tmp/glab.tar.gz" -C "$tmp"; \
     install -m 0755 "$tmp/bin/glab" /usr/bin/glab; \
     curl -fsSL "https://mirror.openshift.com/pub/openshift-v4/${oc_dir}/clients/ocp/${OC_VERSION}/openshift-client-linux.tar.gz" \
       -o "$tmp/oc.tar.gz"; \
+    echo "$oc_sha256  $tmp/oc.tar.gz" | sha256sum -c -; \
     tar -xzf "$tmp/oc.tar.gz" -C "$tmp" oc kubectl; \
     cmp "$tmp/oc" "$tmp/kubectl"; \
     install -m 0755 "$tmp/oc" /usr/bin/oc; \
@@ -229,14 +258,17 @@ RUN --mount=type=tmpfs,target=/root --mount=type=tmpfs,target=/tmp \
     ln -sfn /usr/bin/kubectl /usr/local/bin/kubectl; \
     curl -fsSL "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_${goarch}.tar.gz" \
       -o "$tmp/oras.tar.gz"; \
+    echo "$oras_sha256  $tmp/oras.tar.gz" | sha256sum -c -; \
     tar -xzf "$tmp/oras.tar.gz" -C "$tmp" oras; \
     install -m 0755 "$tmp/oras" /usr/local/bin/oras; \
     ln -sfn /usr/local/bin/oras /usr/bin/oras; \
     curl -fsSL "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_${goarch}" \
-      -o /usr/bin/yq; \
-    chmod 0755 /usr/bin/yq; \
+      -o "$tmp/yq"; \
+    echo "$yq_sha256  $tmp/yq" | sha256sum -c -; \
+    install -m 0755 "$tmp/yq" /usr/bin/yq; \
     curl -fsSL "https://github.com/tektoncd/cli/releases/download/v${TKN_VERSION}/tkn_${TKN_VERSION}_Linux_${xarch}.tar.gz" \
       -o "$tmp/tkn.tar.gz"; \
+    echo "$tkn_sha256  $tmp/tkn.tar.gz" | sha256sum -c -; \
     tar -xzf "$tmp/tkn.tar.gz" -C "$tmp" tkn; \
     install -m 0755 "$tmp/tkn" /usr/local/bin/tkn; \
     ln -sfn /usr/local/bin/tkn /usr/bin/tkn; \

@@ -16,6 +16,10 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- The base image build checks every directly downloaded tool against a SHA-256 stored
+  in the Dockerfile, and pins the `uv` image by digest (ADR-0074).
+- In the base image, `/usr/local/bin/python3` and `/usr/bin/python3` link to the
+  uv-managed interpreter, so they keep working when `/sandbox/.venv` is deleted.
 - Published base images use zstd-compressed layers, which are about 15% smaller and
   unpack faster (ADR-0073). Pulling them with Docker needs version 23.0 or newer.
 - Published base images have reproducible layers, so `exoshell image pull` downloads
