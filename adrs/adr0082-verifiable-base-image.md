@@ -57,7 +57,8 @@ Options for the scanner: Trivy or Grype. Trivy's releases and actions were
 - Someone who can change `main` can still publish an attested image. Attestation proves
   where an image was built, not that its content is good.
 - Indirect npm and Python dependencies in the image are still resolved at build time.
-- Nothing updates the Grype pin on its own.
+- Nothing updates the Grype pin on its own. The `bump-exoshell-base-versions` skill
+  reports new releases and updates the version and checksum together.
 
 ## References
 
