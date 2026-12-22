@@ -16,6 +16,8 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- The base image no longer includes Node's C headers (`/usr/include/node`). A derived
+  image that compiles native modules lets node-gyp download them or adds them itself.
 - The base image stores OpenCode, Claude Code and `oc`/`kubectl` once each
   instead of keeping unused copies, for a much smaller download. OpenCode comes
   from its npm platform package, so the `opencode2` alias is gone (ADR-0071).
