@@ -4,6 +4,8 @@ PyYAML==6.0.3
 coverage==7.18.0
 # Keep in step with PYTEST_VERSION in sandboxes/exoshell-base/Dockerfile.
 pytest==9.2.0
+# Runs the suite in parallel in CI; not in the image.
+pytest-xdist==3.9.0
 # Make ShellCheck available to actionlint's workflow run-block checks.
 shellcheck-py==0.11.0.1
 # Type checking, configured in mypy.ini. Keep in step with MYPY_VERSION and

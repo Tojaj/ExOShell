@@ -228,7 +228,9 @@ class PkceTests(unittest.TestCase):
         self.assertNotEqual(verifier, oauth.pkce_pair()[0])
 
 
-class ClientTests(TemporaryStore):
+class ClientTestCase(TemporaryStore):
+    """Client, browser and redirect helpers; holds no tests of its own."""
+
     def client(self, http=None, browser=None, **options) -> oauth.OAuthClient:
         self.http = http or FakeHttp()
         self.said: list[str] = []
@@ -280,6 +282,8 @@ class ClientTests(TemporaryStore):
 
         return open_browser
 
+
+class ClientTests(ClientTestCase):
     def test_authorize_runs_the_flow_and_stores_only_what_it_must(self) -> None:
         client = self.client(
             browser=self.browse(
@@ -411,7 +415,7 @@ class ClientTests(TemporaryStore):
         self.assertEqual(default.registration, f"{oauth.MCP_BASE}/v1/register")
 
 
-class RefreshRevokeTests(ClientTests):
+class RefreshRevokeTests(ClientTestCase):
     def stored(self) -> None:
         self.store.update("inst", client_id="c", refresh_token="old-refresh")
 

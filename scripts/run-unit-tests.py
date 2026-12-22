@@ -59,8 +59,10 @@ class PytestCollector:
         path, *names = nodeid.split("::")
         return ".".join([Path(path).stem, *(name.split("[")[0] for name in names)])
 
-    def pytest_collection_finish(self, session: pytest.Session) -> None:
-        self.outcome.tests_run = len(session.items)
+    # Counting starts, not collected items, also works with pytest-xdist, where
+    # only the workers collect.
+    def pytest_runtest_logstart(self) -> None:
+        self.outcome.tests_run += 1
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         test_id = self.node_id(report.nodeid)
@@ -83,6 +85,17 @@ def run_pytest(directory: str, extra: list[str]) -> Outcome:
     # collection or internal error that the recorded outcomes may not show.
     outcome.runner_error = code not in (0, 1, 5)
     return outcome
+
+
+def unexpected_skips(
+    skipped: list[tuple[str, str]], allow_missing_clients: bool
+) -> list[tuple[str, str]]:
+    allowed = MISSING_CLIENT_SKIPS if allow_missing_clients else {}
+    return [
+        (test_id, reason)
+        for test_id, reason in skipped
+        if reason not in allowed.get(test_id, set())
+    ]
 
 
 def main() -> int:
@@ -108,12 +121,7 @@ def main() -> int:
         return 2
     outcome = run_pytest(args.directory, args.pytest_args)
 
-    allowed = MISSING_CLIENT_SKIPS if args.allow_missing_clients else {}
-    unexpected = [
-        (test_id, reason)
-        for test_id, reason in outcome.skipped
-        if reason not in allowed.get(test_id, set())
-    ]
+    unexpected = unexpected_skips(outcome.skipped, args.allow_missing_clients)
     for test_id in outcome.failed:
         print(f"Test failed: {test_id}", file=sys.stderr)
     for test_id, reason in unexpected:

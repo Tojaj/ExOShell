@@ -9,7 +9,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from support import image_helper_command, load_image_helper
+
+pytestmark = pytest.mark.image
 
 STARTUP = load_image_helper()
 INITIALIZE = STARTUP["initialize_opencode_websearch"]

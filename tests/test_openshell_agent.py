@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from support import ROOT, image_helper_command, load_launcher
 
 launcher = load_launcher()
@@ -1237,6 +1238,7 @@ class LauncherIntegrationTests(unittest.TestCase):
             )
 
 
+@pytest.mark.image
 class AgentLaunchHookTests(unittest.TestCase):
     HELPER = ROOT / "sandboxes/exoshell-base/exoshell-agent"
     ARGUMENTS = ("model with spaces", "", "--", "$(touch nope)")
@@ -1365,6 +1367,7 @@ class AgentLaunchHookTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
 
 
+@pytest.mark.image
 class ImageStartupTests(unittest.TestCase):
     HELPER = ROOT / "sandboxes/exoshell-base/exoshell-agent"
 

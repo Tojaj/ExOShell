@@ -68,4 +68,5 @@ We will use option 2 without a cache, so packages are fresh in every build.
 - [`sandboxes/exoshell-base/Dockerfile`](../sandboxes/exoshell-base/Dockerfile)
 - [ADR-0051](adr0051-nvcr-minimal-base-image.md): base image
 - [ADR-0067](adr0067-release-workflow-and-versioning.md): release workflow
+- [ADR-0075](adr0075-faster-ci-without-caches.md): builds on `main` only when the image changes, plus a daily build
 - [Docker: reproducible builds](https://docs.docker.com/build/building/reproducible-builds/)

@@ -78,7 +78,7 @@ jobs:
             --volume "$PWD:/src:ro" \
             --workdir /src \
             --env PYTHONDONTWRITEBYTECODE=1 \
-            exoshell-base:release scripts/run-unit-tests.py tests
+            exoshell-base:release scripts/run-unit-tests.py tests -- -m image
       - name: Push release tags to ghcr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,7 +90,7 @@ jobs:
           image="ghcr.io/${OWNER,,}/exoshell-base"
           printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
           for tag in "${TAG#v}" latest; do
-            skopeo copy --preserve-digests \
+            skopeo copy --retry-times 3 --preserve-digests \
               "oci-archive:$RUNNER_TEMP/image.tar" "docker://$image:$tag"
           done
 

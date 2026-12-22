@@ -16,6 +16,8 @@ All notable changes are recorded here. The project follows
 
 ### Changed
 
+- The `main` base image is rebuilt when it changes and once a day, instead of on every
+  push. Only commits that change the image get a `sha-` tag (ADR-0075).
 - The base image build checks every directly downloaded tool against a SHA-256 stored
   in the Dockerfile, and pins the `uv` image by digest (ADR-0074).
 - In the base image, `/usr/local/bin/python3` and `/usr/bin/python3` link to the

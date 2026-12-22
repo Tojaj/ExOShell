@@ -11,7 +11,7 @@ patch = subprocess
 parallel = true
 
 [report]
-# CI floor, just under the current level (81%); raise it as coverage grows.
-fail_under = 80
+# CI floor, just under the current level (92%); raise it as coverage grows.
+fail_under = 90
 show_missing = true
 skip_empty = true

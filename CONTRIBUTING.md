@@ -52,6 +52,12 @@ ExOShell base image ships, so agents can run the suite inside a sandbox
 without PyPI access. Pass extra pytest arguments after `--`, for example
 `python scripts/run-unit-tests.py tests -- -k policy -x`. Running
 `python -m pytest tests` directly also works but does not check skips.
+Add `-- -n auto` to run the tests in parallel, as CI does (this needs
+`pytest-xdist`, which the image does not ship).
+
+Mark tests that use the image's agent CLIs or startup scripts with
+`pytest.mark.image`; only those also run inside the built image in CI
+([ADR-0075](adrs/adr0075-faster-ci-without-caches.md)).
 
 Run `mypy` to type-check the non-test Python (configured in `mypy.ini`,
 required by CI and shipped in the base image). Functions must be fully
@@ -76,6 +82,9 @@ On a gateway host with OpenShell 0.1.12, also run `openshell policy lint`
 for `policies/policy.yaml` and `openshell provider profile lint -f` for
 changed profiles (offline preflight for placement, websocket, symlink, and
 IP-literal errors).
+
+CI uses prebuilt actionlint and gitleaks binaries. When you update either hook in
+`.pre-commit-config.yaml`, update its version and checksum in `ci.yaml` too.
 
 See the [CI workflow](.github/workflows/ci.yaml) for hosted checks and
 [ADR-0045](adrs/adr0045-unprivileged-first-phase-ci.md) for CI design decisions.
@@ -157,7 +166,7 @@ version.
   `policy`, `provider`, or `runner`.
 - CI checks every non-merge commit in a pull request with the same
   `conventional-pre-commit` hook, so a non-conforming message fails the
-  `commit-messages` job. Trailers such as `Assisted-by:` are fine.
+  `checks` job. Trailers such as `Assisted-by:` are fine.
 - Use imperative mood: "fix" rather than "fixes".
 - Keep the body concise: explain the motivation and reasoning; the diff shows
   what changed. Call out non-obvious consequences for reviewers.

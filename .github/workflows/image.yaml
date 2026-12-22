@@ -5,7 +5,14 @@ on:
     branches: [main]
     paths:
       - 'sandboxes/exoshell-base/**'
-      - 'tests/**'
+      - 'src/exoshell/images.py'
+      # Tests that use the installed agent CLIs, and what they load.
+      - 'tests/test_atlassian_mcp_startup.py'
+      - 'tests/test_codex_auth_startup.py'
+      - 'tests/test_skills.py'
+      - 'tests/conftest.py'
+      - 'tests/support.py'
+      - pytest.ini
       - 'scripts/build-base-image.sh'
       - 'scripts/check-image-identity.py'
       - 'scripts/compare-image-layers.sh'
@@ -13,6 +20,16 @@ on:
       - .github/workflows/image.yaml
   push:
     branches: [main]
+    # Only what changes the image or its checks; other pushes would rebuild it as is.
+    paths:
+      - 'sandboxes/exoshell-base/**'
+      - 'src/exoshell/images.py'
+      - 'scripts/build-base-image.sh'
+      - 'scripts/check-image-identity.py'
+      - .github/workflows/image.yaml
+  schedule:
+    # Daily, so apt packages stay current between image changes (ADR-0075).
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -60,22 +77,14 @@ jobs:
             --volume "$PWD:/src:ro" \
             --workdir /src \
             --env PYTHONDONTWRITEBYTECODE=1 \
-            exoshell-base:ci scripts/run-unit-tests.py tests
-      - name: Run version-check skill tests inside the image
-        run: |
-          docker run --rm \
-            --entrypoint python3 \
-            --volume "$PWD:/src:ro" \
-            --workdir /src \
-            --env PYTHONDONTWRITEBYTECODE=1 \
-            exoshell-base:ci scripts/run-unit-tests.py \
-            .agents/skills/bump-exoshell-base-versions/tests
+            exoshell-base:ci scripts/run-unit-tests.py tests -- -m image
       - name: Push to ghcr
         # Publish only the image that passed the tests, and only from main.
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
+          EVENT: ${{ github.event_name }}
           SHA: ${{ github.sha }}
           OWNER: ${{ github.repository_owner }}
         run: |
@@ -83,7 +92,10 @@ jobs:
           image="ghcr.io/${OWNER,,}/exoshell-base"
           printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$ACTOR" --password-stdin
           # Copy the tested archive as it is: recompressing would change digests.
-          for tag in main "sha-${SHA::12}"; do
-            skopeo copy --preserve-digests \
+          tags=(main)
+          # A scheduled rebuild must not replace the image a commit was tagged with.
+          if [[ "$EVENT" != schedule ]]; then tags+=("sha-${SHA::12}"); fi
+          for tag in "${tags[@]}"; do
+            skopeo copy --retry-times 3 --preserve-digests \
               "oci-archive:$RUNNER_TEMP/image.tar" "docker://$image:$tag"
           done
