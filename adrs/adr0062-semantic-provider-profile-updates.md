@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 topics:
   - providers
@@ -7,6 +7,10 @@ topics:
 ---
 
 # 62. Compare provider profiles as data when updating them
+
+> Amended by [ADR-0068](adr0068-one-providers-group-with-status-as-default.md): the
+> command is now `exoshell providers sync`. Amended by
+> [ADR-0077](adr0077-sync-whole-provider-profiles.md): it refreshes every field.
 
 ## Context
 
@@ -45,5 +49,5 @@ unchanged.
 
 ## References
 
-- [Command](../src/exoshell/commands/providers_update.py)
+- [Command](../src/exoshell/commands/providers_sync.py)
 - [Update provider profiles](../docs/integrations/manage-providers.md)

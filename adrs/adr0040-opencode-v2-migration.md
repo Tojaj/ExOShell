@@ -10,6 +10,9 @@ topics:
 
 # 40. Migrate the Pinned OpenCode 1 Line to OpenCode 2
 
+> Amended by [ADR-0071](adr0071-opencode-platform-package.md): the image installs the
+> OpenCode platform package instead of the `@opencode/cli` wrapper.
+
 ## Context
 
 The image pinned OpenCode 1 (`opencode-ai@1.19.0`, npm). OpenCode 2 ships under

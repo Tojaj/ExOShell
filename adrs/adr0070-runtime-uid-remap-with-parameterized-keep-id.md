@@ -9,6 +9,10 @@ topics:
 
 # 70. Map the host user onto a pinned `sandbox` UID at runtime
 
+> Amended by [ADR-0076](adr0076-drop-pre-release-compatibility.md): uninstall no
+> longer removes `exoshell-local` images. The mapping has shipped, but no result of
+> the Fedora acceptance check below is recorded.
+
 ## Context
 
 [ADR-0015](adr0015-host-uid-remap-not-keep-id.md) keeps a machine-local image
@@ -145,7 +149,7 @@ the existing workspace and git identity flows pass.
 
 - [ADR-0015: host UID remap](adr0015-host-uid-remap-not-keep-id.md)
 - [ADR-0063: published base image and image build command](adr0063-published-base-image-and-image-build-command.md)
-- [Local user image](../sandboxes/local-user/Dockerfile)
+- Local user image: `sandboxes/local-user/Dockerfile` (removed)
 - [Base image user creation](../sandboxes/exoshell-base/Dockerfile)
 - [Doctor](../src/exoshell/commands/doctor.py), [update](../src/exoshell/commands/update.py), [uninstall](../src/exoshell/commands/uninstall.py)
 - [OpenShell v0.1.12 Podman driver config (`userns`)](https://github.com/NVIDIA/OpenShell/blob/v0.1.12/crates/openshell-driver-podman/src/config.rs)

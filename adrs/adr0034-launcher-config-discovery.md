@@ -8,6 +8,11 @@ topics:
 
 # 34. Discover one launcher configuration from the caller and standard locations
 
+> Amended by [ADR-0058](adr0058-untrusted-working-directory-config.md), which requires
+> trust for a configuration in the working directory, and
+> [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md), which replaces the
+> source annotations of ADR-0044.
+
 ## Context
 
 [ADR-0014](adr0014-portable-launcher-and-image-identity.md) introduced local

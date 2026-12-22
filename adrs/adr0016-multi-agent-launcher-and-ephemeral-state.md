@@ -9,6 +9,9 @@ topics:
 
 # 16. Multi-agent Launcher and Ephemeral State
 
+> Amended by [ADR-0019](adr0019-sandbox-lifecycle-for-agent-state.md): agent state
+> stays in the container layer instead of on tmpfs.
+
 ## Context
 
 The image contains Codex, Claude Code, and OpenCode, but the launcher and state

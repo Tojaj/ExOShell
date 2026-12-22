@@ -10,6 +10,10 @@ topics:
 
 # 14. Use stable container paths with local launcher configuration and identity
 
+> Amended by [ADR-0070](adr0070-runtime-uid-remap-with-parameterized-keep-id.md),
+> which replaces the local UID/GID image layer with a gateway user mapping, and
+> [ADR-0056](adr0056-python-3-14-minimum.md), which requires Python 3.14.
+
 ## Context
 
 The original launcher and image encoded one host account's username, workspace
@@ -60,5 +64,5 @@ accepts besides a numeric UID/GID.
 
 - [Launcher](../bin/exoshell)
 - [Generic image](../sandboxes/exoshell-base)
-- [Local identity layer](../sandboxes/local-user)
+- Local identity layer: `sandboxes/local-user` (removed)
 - [ADR-0015](adr0015-host-uid-remap-not-keep-id.md) — why `keep-id` does not replace that layer

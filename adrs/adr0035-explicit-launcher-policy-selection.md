@@ -8,6 +8,11 @@ topics:
 
 # 35. Require a selected launcher policy with an explicit opt-out
 
+> Amended by [ADR-0066](adr0066-policy-lookup-through-data-directories.md), which
+> looks up relative policy paths in the data directories, and
+> [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md), which stops
+> recording the policy source.
+
 ## Context
 
 Launching without a selected policy has been reported to stall provisioning

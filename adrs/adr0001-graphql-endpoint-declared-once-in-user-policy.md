@@ -11,6 +11,10 @@ topics:
 
 # 1. Declare the GitHub /graphql endpoint exactly once, in sandbox policy
 
+> Amended by [ADR-0078](adr0078-policy-apply-command-and-revision-revert.md):
+> `exoshell policy apply` replaces `policy-overlays/apply.py` and keeps the duplicate
+> `/graphql` check.
+
 ## Context
 
 OpenShell enforces REST and GraphQL L7 policies differently. REST allows are a

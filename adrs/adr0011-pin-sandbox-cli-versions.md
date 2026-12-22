@@ -8,6 +8,10 @@ topics:
 
 # 11. Pin sandbox CLI versions in Dockerfile ARGs
 
+> Amended by [ADR-0040](adr0040-opencode-v2-migration.md) and
+> [ADR-0071](adr0071-opencode-platform-package.md): OpenCode is installed from its
+> `@opencode/cli-linux-*` platform package, not from `opencode-ai`.
+
 ## Context
 
 The community OpenShell `base` image preinstalls agent CLIs (Claude Code,
