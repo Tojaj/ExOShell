@@ -109,8 +109,8 @@ paths, `~` paths and paths containing `..` are used exactly as given. A policy i
 still always selected explicitly.
 
 Explicit `--no-policy` clears any configured policy and lets OpenShell select
-one. This can select an environment or inherited image policy, including the
-community base image's policy. OpenShell's restrictive default applies only
+one. This can select an environment or inherited image policy, if the
+image contains one. OpenShell's restrictive default applies only
 when no other policy source exists; see its
 [default-policy documentation](https://docs.nvidia.com/openshell/how-it-works/policies/default-policy)
 and [ADR-0035](https://github.com/Tojaj/ExOShell/blob/main/adrs/adr0035-explicit-launcher-policy-selection.md).

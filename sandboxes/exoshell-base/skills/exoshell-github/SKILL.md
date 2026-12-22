@@ -1,15 +1,14 @@
 ---
 name: exoshell-github
 description: >
-  ExOShell-specific GitHub guidance. Read this in addition to the inherited
-  github skill whenever a GitHub task runs in an ExOShell sandbox, especially
-  for GraphQL, host selection, or policy denials.
+  ExOShell-specific GitHub guidance. Read this whenever a GitHub task runs in an
+  ExOShell sandbox, especially for GraphQL, host selection, or policy denials.
 ---
 
 # ExOShell GitHub
 
-Read the inherited `github` skill for GitHub CLI usage. This skill supersedes
-its blanket GraphQL restriction when running in an ExOShell sandbox.
+Use the installed `gh` CLI; run `gh <command> --help` for its usage. This skill
+covers what differs in an ExOShell sandbox.
 
 ## Authentication and hosts
 

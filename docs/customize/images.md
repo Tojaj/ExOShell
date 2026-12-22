@@ -1,7 +1,7 @@
 # Custom images and CA trust
 
 Start with [`sandboxes/exoshell-base`](https://github.com/Tojaj/ExOShell/tree/main/sandboxes/exoshell-base), which extends the
-OpenShell community image with the agents and CLIs expected by this project.
+stock Ubuntu image that OpenShell uses by default with the agents and CLIs expected by this project.
 Create another layer when you need organization-specific trust roots, extra
 tools, or non-secret client configuration.
 
